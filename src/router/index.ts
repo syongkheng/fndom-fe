@@ -180,6 +180,12 @@ const router = createRouter({
       component: () => import('../components/views/bus/HomeView.vue'),
     },
     {
+      // Public privacy policy (linked from the footer).
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('../components/views/PrivacyPolicyView.vue'),
+    },
+    {
       path: '/404',
       name: '404',
       component: () => import('../components/views/UnauthorizedView.vue'),
