@@ -38,6 +38,9 @@ export const ApiRoute = {
     SEARCH_REQUEST_LOG: (requestId: string) => `/auth/admin/request-logs/${requestId}`,
     RECENT_REQUEST_LOGS: (limit: number) => `/auth/admin/recent-request-logs?limit=${limit}`,
   },
+  CONTACT: {
+    MESSAGE: `/contact/message`,
+  },
   ANALYTICS: {
     COLLECT: `/analytics/collect`,
     SYSTEMS: `/analytics/systems`,

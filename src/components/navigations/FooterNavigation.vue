@@ -39,6 +39,7 @@ const year = new Date().getFullYear()
           <ul class="col-links">
             <li><button type="button" class="footer-link" @click="redirectTo('/')">{{ t('footer.links.home') }}</button></li>
             <li><button type="button" class="footer-link" @click="redirectTo('/profile')">{{ t('footer.links.profile') }}</button></li>
+            <li><button type="button" class="footer-link" @click="redirectTo('/privacy')">{{ t('footer.links.privacy') }}</button></li>
           </ul>
         </div>
       </div>

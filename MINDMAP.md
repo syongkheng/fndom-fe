@@ -33,7 +33,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     .room-marker + .measure-label (Three.js CSS2D elements); Element Plus overrides under
 │   │     `:root, html.dark` (2px radius, no shadows, --el-bg/fill/border/text mapped to --color-*)
 │   ├── typography.css: headings in mono (no longer re-imports base/main)
-│   ├── Fonts: Google Fonts link in index.html
+│   ├── Fonts: self-hosted via @fontsource (Nunito, Noto Sans SC imported in main.ts; Public Sans +
+│   │     JetBrains Mono in ippt/HomeView). NO Google Fonts — privacy page promises no third-party font calls.
 │   ├── Dark mode: .dark on <html>, toggled by theme store
 │   └── Breakpoints: S=425px, M=800px, L=801px+, CALENDAR=1200px+
 │
@@ -64,6 +65,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
+│   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
+│   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
+│   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
+│   │     The Contact section renders components/privacy/ContactForm.vue: email (reply address) +
+│   │     message + hidden `website` honeypot → POST ApiRoute.CONTACT.MESSAGE (qindom /contact/message,
+│   │     relayed to the owner's Telegram, nothing stored). Caps in constants/ContactLimits.ts.
+│   │     Deliberately high-friction: collapsed behind a small text link, then an "I've read the
+│   │     policy" checkbox gate before fields show; 30-char message minimum (frontend only); no
+│   │     "send another" after success.
 │   ├── /404                   404 → UnauthorizedView
 │   │   ├── /travel/v/:shortCode   travel-viewer (featureGuard)
 │   │   ├── /bus                   bus → bus/HomeView — geolocation-based nearest busstop + live LTA arrivals

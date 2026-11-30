@@ -3,6 +3,15 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useIpptStore } from '@/stores/ippt'
 import { ageBand, tierOf, fmtTime } from '@/utilities/ipptScoring'
 import IpptIcon from './IpptIcon.vue'
+// Self-hosted (was a Google Fonts @import): no third-party font requests, see the privacy page.
+import '@fontsource/public-sans/400.css'
+import '@fontsource/public-sans/400-italic.css'
+import '@fontsource/public-sans/500.css'
+import '@fontsource/public-sans/600.css'
+import '@fontsource/public-sans/700.css'
+import '@fontsource/public-sans/800.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/600.css'
 import OnboardingModal from './OnboardingModal.vue'
 import DashboardScreen from './DashboardScreen.vue'
 import LogScreen from './LogScreen.vue'
@@ -186,8 +195,6 @@ const bd = computed(() => store.breakdown)
 
 <!-- Global IPPT design system — intentionally non-scoped so child screens inherit -->
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;600&display=swap');
-
 .ippt-app {
   --bg:           #F5F4EE;
   --bg-deep:      #EBEAE2;
