@@ -37,6 +37,9 @@ export const ApiRoute = {
     UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
     SEARCH_REQUEST_LOG: (requestId: string) => `/auth/admin/request-logs/${requestId}`,
     RECENT_REQUEST_LOGS: (limit: number) => `/auth/admin/recent-request-logs?limit=${limit}`,
+    /** Filtered list over the kept days; build the query with `requestLogListQuery()` (utilities/RequestLogQuery). */
+    LIST_REQUEST_LOGS: (query: string) => `/auth/admin/request-logs${query ? `?${query}` : ''}`,
+    REQUEST_LOG_SUMMARY: `/auth/admin/request-logs/summary`,
   },
   CONTACT: {
     MESSAGE: `/contact/message`,

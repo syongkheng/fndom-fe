@@ -6,20 +6,17 @@ import { useToast } from '@/composables/useToast'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
 import { logStatusIcon } from '@/utilities/LogStatusIcon'
-
-interface RecentLog {
-  timestamp: string
-  method: string
-  path: string
-  statusCode: number | null
-}
+import { errorCount, type RecentRequestLog, type RequestLogDaySummary } from '@/utilities/RequestLogQuery'
 
 const { t } = useI18n()
 const nav = useNav()
 const toast = useToast()
 
 const requestId = ref('')
-const recentLogs = ref<RecentLog[]>([])
+const recentLogs = ref<RecentRequestLog[]>([])
+/** 4xx + 5xx over the kept days; null until (or unless) the summary loads */
+const errors = ref<number | null>(null)
+const keptDays = ref(7)
 
 function search() {
   const id = requestId.value.trim()
@@ -34,19 +31,28 @@ function search() {
   nav.redirectTo('/admin/log-searcher', { query: { requestId: id } })
 }
 
+function openLog(id: string | null) {
+  if (id) nav.redirectTo('/admin/log-searcher', { query: { requestId: id } })
+}
+
 function statusMeta(code: number | null) {
   if (code === null) return null
   const { level, icon } = logStatusIcon(code)
   return { statusClass: `lsc-status--${level}`, icon }
 }
 
-onMounted(async () => {
-  try {
-    const res = await HttpClient.get(ApiRoute.ADMIN.RECENT_REQUEST_LOGS(3))
-    recentLogs.value = res.data.data
-  } catch {
-    // passive background fetch — fail silently, the search box still works
-  }
+// Passive background fetches: on failure the card just shows less, the search box still works
+onMounted(() => {
+  HttpClient.get(ApiRoute.ADMIN.RECENT_REQUEST_LOGS(3))
+    .then((res) => (recentLogs.value = res.data.data))
+    .catch(() => {})
+  HttpClient.get(ApiRoute.ADMIN.REQUEST_LOG_SUMMARY)
+    .then((res) => {
+      const days = res.data.data as RequestLogDaySummary[]
+      keptDays.value = days.length || keptDays.value
+      errors.value = errorCount(days)
+    })
+    .catch(() => {})
 })
 </script>
 
@@ -66,8 +72,24 @@ onMounted(async () => {
       </el-button>
     </div>
 
+    <button
+      v-if="errors !== null"
+      type="button"
+      class="lsc-errors"
+      :class="{ 'lsc-errors--alert': errors > 0 }"
+      @click="nav.redirectTo('/admin/log-searcher')"
+    >
+      {{ errors > 0 ? t('admin.logSearcher.errorsBadge', { n: errors, days: keptDays }) : t('admin.logSearcher.noErrors', { days: keptDays }) }}
+    </button>
+
     <ul v-if="recentLogs.length" class="lsc-recent-list">
-      <li v-for="(log, idx) in recentLogs" :key="idx" class="lsc-recent-row">
+      <li
+        v-for="(log, idx) in recentLogs"
+        :key="idx"
+        class="lsc-recent-row"
+        :class="{ 'lsc-recent-row--link': !!log.requestId }"
+        @click="openLog(log.requestId)"
+      >
         <el-icon v-if="statusMeta(log.statusCode)" :class="statusMeta(log.statusCode)!.statusClass" class="lsc-status-icon">
           <component :is="statusMeta(log.statusCode)!.icon" />
         </el-icon>
@@ -105,6 +127,34 @@ onMounted(async () => {
 .log-search-bar {
   display: flex;
   gap: 8px;
+}
+
+.lsc-errors {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--el-color-success-light-7);
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success-dark-2);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lsc-errors--alert {
+  border-color: var(--el-color-danger-light-7);
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger-dark-2);
+}
+
+.lsc-recent-row--link {
+  cursor: pointer;
+}
+
+.lsc-recent-row--link:hover .lsc-recent-path {
+  color: var(--el-color-primary);
 }
 
 .lsc-recent-list {

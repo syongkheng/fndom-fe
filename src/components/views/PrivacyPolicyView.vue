@@ -11,7 +11,7 @@ const { t } = useI18n()
  * adding the key to both locale files and its name here.
  */
 const SECTIONS: { id: string; paras: string[]; items?: string[]; after?: string[] }[] = [
-  { id: 'analytics', paras: ['p1'], items: ['i1', 'i2', 'i3', 'i4', 'i5'], after: ['p2', 'p3', 'p4'] },
+  { id: 'analytics', paras: ['p1'], items: ['i1', 'i2', 'i3', 'i4', 'i5'], after: ['p3', 'p4'] },
   { id: 'email', paras: ['p1'], items: ['i1', 'i2', 'i3'], after: ['p2', 'p3'] },
   { id: 'cookies', paras: ['p1', 'p2'] },
   { id: 'content', paras: ['p1'] },

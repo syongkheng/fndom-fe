@@ -7,9 +7,21 @@ import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
 import { useToast } from '@/composables/useToast'
 import { logStatusLevel } from '@/utilities/LogStatusIcon'
+import {
+  DEFAULT_REQUEST_LOG_FILTERS,
+  REQUEST_LOG_PATH_MAX_LENGTH,
+  dayCount,
+  formatLogDay,
+  requestLogListQuery,
+  type RecentRequestLog,
+  type RequestLogDaySummary,
+  type RequestLogFilters,
+  type RequestLogListPage,
+  type RequestLogStatusFilter,
+} from '@/utilities/RequestLogQuery'
 import PageBackButton from '@/components/common/PageBackButton.vue'
 
-// ── Shapes returned by qindom (see qindom src/models/dtos/RequestLogDto.ts) ──
+// ── Shapes returned by qindom (see qindom src/utils/logging/RequestLog.types.ts) ──
 
 type PipelineStage = 'middleware' | 'controller' | 'service'
 
@@ -47,13 +59,6 @@ interface RequestLogMatch {
   entry: RequestLogEntry | null
 }
 
-interface RecentRequest {
-  requestId: string | null
-  timestamp: string
-  method: string
-  path: string
-  statusCode: number | null
-}
 
 const { t } = useI18n()
 const toast = useToast()
@@ -135,18 +140,83 @@ function rememberSearch(id: string) {
   }
 }
 
-// ── Latest requests (empty state) ─────────────────────────────────────────
+// ── Browse the kept days (empty state): errors first, filterable, paged ──────
 
-const recentRequests = ref<RecentRequest[]>([])
+const filters = ref<RequestLogFilters>({ ...DEFAULT_REQUEST_LOG_FILTERS })
+const days = ref<RequestLogDaySummary[]>([])
+const retentionDays = ref(7)
+const browseRows = ref<RecentRequestLog[]>([])
+const nextCursor = ref<string | null>(null)
+const browseLoading = ref(false)
+const browseFailed = ref(false)
 
-// Background chatter that would otherwise fill the list (incl. this page's own calls)
-const NOISE_PATHS = ['/analytics/heartbeat', '/auth/admin/request-logs', '/auth/admin/recent-request-logs']
+const STATUS_FILTERS: RequestLogStatusFilter[] = ['errors', '5xx', '4xx', 'all']
+const METHOD_FILTERS = ['GET', 'POST']
+
+// Background chatter that would otherwise fill the "All" list (incl. this page's own calls)
+const NOISE_PATHS = ['/auth/admin/request-logs', '/auth/admin/recent-request-logs']
 const isNoise = (path: string) => NOISE_PATHS.some((p) => path.replace(/^\/api/, '').startsWith(p))
+const visibleRows = computed(() =>
+  filters.value.status === 'all' ? browseRows.value.filter((r) => !isNoise(r.path)) : browseRows.value,
+)
 
-async function loadRecentRequests() {
-  const res = await HttpClient.get(ApiRoute.ADMIN.RECENT_REQUEST_LOGS(20)).catch(() => null)
-  const rows = (res?.data?.data as RecentRequest[] | undefined) ?? []
-  recentRequests.value = rows.filter((r) => !isNoise(r.path)).slice(0, 10)
+async function loadSummary() {
+  const res = await HttpClient.get(ApiRoute.ADMIN.REQUEST_LOG_SUMMARY).catch(() => null)
+  days.value = (res?.data?.data as RequestLogDaySummary[] | undefined) ?? []
+}
+
+// A newer request (filter change) wins over an older one still in flight
+let browseSeq = 0
+async function loadPage(append = false) {
+  const seq = ++browseSeq
+  browseLoading.value = true
+  browseFailed.value = false
+  try {
+    const query = requestLogListQuery(filters.value, append ? nextCursor.value : null)
+    const res = await HttpClient.get(ApiRoute.ADMIN.LIST_REQUEST_LOGS(query))
+    if (seq !== browseSeq) return
+    const page = res.data.data as RequestLogListPage
+    browseRows.value = append ? [...browseRows.value, ...page.items] : page.items
+    nextCursor.value = page.nextCursor
+    retentionDays.value = page.retentionDays
+  } catch {
+    if (seq !== browseSeq) return
+    browseFailed.value = true
+    if (!append) browseRows.value = []
+  } finally {
+    if (seq === browseSeq) browseLoading.value = false
+  }
+}
+
+function setStatus(status: RequestLogStatusFilter) {
+  filters.value = { ...filters.value, status }
+}
+function setDate(date: string | null) {
+  filters.value = { ...filters.value, date }
+}
+function setMethod(method: string | null) {
+  filters.value = { ...filters.value, method }
+}
+
+// Path typing is debounced; the other filters reload at once
+let pathTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => [filters.value.status, filters.value.date, filters.value.method],
+  () => loadPage(),
+)
+watch(
+  () => filters.value.path,
+  () => {
+    clearTimeout(pathTimer)
+    pathTimer = setTimeout(() => loadPage(), 300)
+  },
+)
+
+/** Back from a result to the browse list. */
+function browse() {
+  results.value = null
+  requestId.value = ''
+  if (route.query.requestId) router.replace({ query: { ...route.query, requestId: undefined } })
 }
 
 // ── Formatting helpers ────────────────────────────────────────────────────
@@ -291,7 +361,8 @@ watch(entry, (e) => {
 onMounted(() => {
   const prefill = route.query.requestId
   if (typeof prefill === 'string' && prefill) search(prefill)
-  loadRecentRequests()
+  loadSummary()
+  loadPage()
 })
 
 // Telegram link opened while the page is already showing another request
@@ -327,6 +398,10 @@ watch(
         {{ t('admin.logSearcher.search') }}
       </el-button>
     </div>
+
+    <button v-if="results" type="button" class="ls-browse-link" @click="browse">
+      ← {{ t('admin.logSearcher.backToBrowse') }}
+    </button>
 
     <div v-if="recentSearches.length" class="ls-recent">
       <span class="ls-recent-label">{{ t('admin.logSearcher.recentSearches') }}</span>
@@ -522,23 +597,84 @@ watch(
       <p class="ls-muted">{{ t('admin.logSearcher.notFoundHint') }}</p>
     </div>
 
-    <!-- Nothing searched yet: latest requests -->
-    <section v-if="!loading && !results && recentRequests.length" class="ls-card ls-latest">
-      <h2 class="ls-section-title">{{ t('admin.logSearcher.recentRequests') }}</h2>
-      <p class="ls-muted ls-latest-hint">{{ t('admin.logSearcher.recentRequestsHint') }}</p>
-      <button
-        v-for="(req, idx) in recentRequests"
-        :key="req.requestId ?? idx"
-        type="button"
-        class="ls-row"
-        :disabled="!req.requestId"
-        @click="req.requestId && search(req.requestId)"
+    <!-- Nothing searched yet: browse the kept days, errors first -->
+    <section v-if="!loading && !results" class="ls-card ls-latest">
+      <h2 class="ls-section-title">{{ t('admin.logSearcher.browseTitle', { n: retentionDays }) }}</h2>
+      <p class="ls-muted ls-latest-hint">{{ t('admin.logSearcher.browseHint', { n: retentionDays }) }}</p>
+
+      <div class="ls-filters">
+        <el-segmented
+          :model-value="filters.status"
+          size="small"
+          :options="STATUS_FILTERS.map((value) => ({ value, label: t(`admin.logSearcher.status.${value}`) }))"
+          @update:model-value="setStatus($event as RequestLogStatusFilter)"
+        />
+        <el-select
+          :model-value="filters.method ?? ''"
+          size="small"
+          class="ls-filter-method"
+          @update:model-value="setMethod(($event as string) || null)"
+        >
+          <el-option :label="t('admin.logSearcher.anyMethod')" value="" />
+          <el-option v-for="m in METHOD_FILTERS" :key="m" :label="m" :value="m" />
+        </el-select>
+        <el-input
+          v-model="filters.path"
+          size="small"
+          clearable
+          class="ls-filter-path"
+          :maxlength="REQUEST_LOG_PATH_MAX_LENGTH"
+          :placeholder="t('admin.logSearcher.pathFilter')"
+        />
+      </div>
+
+      <div v-if="days.length" class="ls-days">
+        <button type="button" class="ls-chip" :class="{ 'ls-chip--active': !filters.date }" @click="setDate(null)">
+          {{ t('admin.logSearcher.allDays') }}
+        </button>
+        <button
+          v-for="day in days"
+          :key="day.date"
+          type="button"
+          class="ls-chip"
+          :class="{ 'ls-chip--active': filters.date === day.date }"
+          @click="setDate(day.date)"
+        >
+          {{ formatLogDay(day.date) }}
+          <span
+            class="ls-chip-count"
+            :class="{ 'ls-chip-count--alert': filters.status !== 'all' && dayCount(day, filters.status) > 0 }"
+          >{{ dayCount(day, filters.status) }}</span>
+        </button>
+      </div>
+
+      <el-skeleton v-if="browseLoading && !browseRows.length" :rows="4" animated />
+      <p v-else-if="browseFailed && !browseRows.length" class="ls-muted">{{ t('admin.logSearcher.browseFailed') }}</p>
+      <p v-else-if="!visibleRows.length && !nextCursor" class="ls-muted">{{ t('admin.logSearcher.browseEmpty') }}</p>
+      <template v-else>
+        <button
+          v-for="(req, idx) in visibleRows"
+          :key="req.requestId ?? idx"
+          type="button"
+          class="ls-row"
+          :disabled="!req.requestId"
+          @click="req.requestId && search(req.requestId)"
+        >
+          <span class="ls-pill" :class="`ls-pill--${statusLevel(req.statusCode)}`">{{ req.statusCode ?? '—' }}</span>
+          <span class="ls-row-method">{{ req.method }}</span>
+          <span class="ls-row-path">{{ req.path }}</span>
+          <span class="ls-row-time">{{ formatTimestamp(req.timestamp) }}</span>
+        </button>
+      </template>
+      <!-- Outside the rows branch: under "All" a whole page can be hidden noise, and older pages must stay reachable -->
+      <el-button
+        v-if="nextCursor && !(browseLoading && !browseRows.length)"
+        class="ls-more"
+        :loading="browseLoading"
+        @click="loadPage(true)"
       >
-        <span class="ls-pill" :class="`ls-pill--${statusLevel(req.statusCode)}`">{{ req.statusCode ?? '—' }}</span>
-        <span class="ls-row-method">{{ req.method }}</span>
-        <span class="ls-row-path">{{ req.path }}</span>
-        <span class="ls-row-time">{{ formatTimestamp(req.timestamp) }}</span>
-      </button>
+        {{ t('admin.logSearcher.loadMore') }}
+      </el-button>
     </section>
   </div>
 </template>
@@ -705,6 +841,65 @@ watch(
 
 .ls-latest .ls-row + .ls-row {
   margin-top: 6px;
+}
+
+/* ── Browse panel (kept days) ───────────────────────────── */
+
+.ls-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ls-filter-method {
+  width: 110px;
+}
+
+.ls-filter-path {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.ls-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ls-chip--active {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.ls-chip-count {
+  margin-left: 4px;
+  opacity: 0.6;
+}
+
+.ls-chip-count--alert {
+  color: var(--el-color-danger);
+  opacity: 1;
+  font-weight: 700;
+}
+
+.ls-more {
+  margin-top: 10px;
+  width: 100%;
+}
+
+.ls-browse-link {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--el-color-primary);
+  cursor: pointer;
 }
 
 .ls-row:hover,
