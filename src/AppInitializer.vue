@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTokenVerification } from './hooks/useTokenVerification'
-import { StorageUtils } from './utilities/StorageUtils'
-import { startHeartbeat } from './utilities/HeartbeatUtils'
 import { useAuthenticationStore } from './stores/authentication'
 import { useAnalyticsStore } from './stores/analytics'
 
@@ -19,17 +17,7 @@ watch(
   { immediate: false },
 )
 
-let stopHeartbeat: (() => void) | null = null
-
-onMounted(async () => {
-  const visitorSessionId = StorageUtils.getVisitorSessionId()
-  await verifyToken()
-  stopHeartbeat = startHeartbeat(visitorSessionId)
-})
-
-onUnmounted(() => {
-  stopHeartbeat?.()
-})
+onMounted(() => verifyToken())
 </script>
 
 <template>

@@ -119,3 +119,36 @@ describe('/privacy wiring', () => {
     expect(src).toMatch(/redirectTo\('\/privacy'\)[^<]*>\{\{ t\('footer\.links\.privacy'\) \}\}/)
   })
 })
+
+describe('privacy wording — 7-day logs, masking, no heartbeat', () => {
+  afterEach(() => {
+    i18n.global.locale.value = 'en'
+    document.body.innerHTML = ''
+  })
+
+  it('analytics section has no p2 (heartbeat paragraph) in either locale', () => {
+    for (const msgs of [en.privacy, zh.privacy]) {
+      expect(msgs.sections.analytics).not.toHaveProperty('p2')
+      expect(Object.keys(msgs.sections.analytics).sort()).toEqual(['i1', 'i2', 'i3', 'i4', 'i5', 'p1', 'p3', 'p4', 'title'])
+    }
+  })
+
+  it.each(['en', 'zh'] as const)('rendered %s page no longer mentions a heartbeat', (locale) => {
+    i18n.global.locale.value = locale
+    const w = mount(PrivacyPolicyView, { global: { plugins: [i18n, ElementPlus] } })
+    expect(w.text()).not.toMatch(/heartbeat|心跳/i)
+    expect(w.text()).not.toMatch(/30 seconds|30 秒/)
+    w.unmount()
+  })
+
+  it('retention says server logs are kept for 7 days, in both locales', () => {
+    expect(en.privacy.sections.retention.p1).toMatch(/Server logs are kept for 7 days/)
+    expect(zh.privacy.sections.retention.p1).toContain('服务器日志保留 7 天')
+  })
+
+  it('analytics p3 says personal details are masked before logging, in both locales', () => {
+    expect(en.privacy.sections.analytics.p3).toMatch(/Before anything is written to those logs/)
+    expect(en.privacy.sections.analytics.p3).toMatch(/masked/)
+    expect(zh.privacy.sections.analytics.p3).toContain('遮盖')
+  })
+})

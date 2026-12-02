@@ -146,7 +146,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │         (method + path + colored status icon via
 │   │   │         src/utilities/LogStatusIcon.ts — shared with
 │   │   │         LogSearcherView.vue's tree rendering) below the search box;
-│   │   │         fails silently on error (passive background fetch).
+│   │   │         rows open that request. Also a "N errors in 7 days" badge
+│   │   │         (ADMIN.REQUEST_LOG_SUMMARY) linking to the log browser.
+│   │   │         Both fetches fail silently (passive background fetch).
 │   │   │       • AdminPanelCard.vue (`hasRole('SYSTEM_R5')` only) — a simple
 │   │   │         card linking to /admin.
 │   │   │     useNav().redirectToDashboard() now goes here (used to just
@@ -507,11 +509,17 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     viewers by awense.com username, edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
 │   │   ├── LogSearcherView.vue  (/admin/log-searcher) — paste a req_xxxxx
 │   │   │     Request ID, hits GET ApiRoute.ADMIN.SEARCH_REQUEST_LOG →
-│   │   │     qindom's RequestLogSearch (parses qindom.out.log on the EC2 box,
-│   │   │     no DB/persistence involved). Renders each match's already-redacted
-│   │   │     ASCII tree verbatim in a <pre> block inside el-collapse (newest first).
+│   │   │     qindom's RequestLogSearch (qindom's own daily request-log files,
+│   │   │     kept 7 days then deleted; personal data masked / secrets
+│   │   │     "[Redacted]" by qindom at source, so nothing is redacted here).
+│   │   │     Structured view (stage timeline, "what went wrong" + stack) or raw.
 │   │   │     Reads a ?requestId= query param on mount and auto-searches — used
-│   │   │     by the Dashboard's LogSearchCard "search → redirect here" flow.
+│   │   │     by the Dashboard's LogSearchCard and Telegram alert links.
+│   │   │     Before a search: "Last 7 days" browser — status filter (Errors
+│   │   │     default / 5xx / 4xx / All), method + path filters, day chips with
+│   │   │     counts (ADMIN.REQUEST_LOG_SUMMARY), cursor "Load more"
+│   │   │     (ADMIN.LIST_REQUEST_LOGS; query built by utilities/RequestLogQuery.ts).
+│   │   │     "Browse logs" link returns from a result to the browser.
 │   │   └── TelegramLogSubscriptionView.vue  (/admin/telegram-log-subscriptions) —
 │   │         real matrix: one row per backend module (imghost/analytics/applepay/
 │   │         etc, ~20+ from qindom's TelegramLogModules.ts registry — row label
@@ -702,7 +710,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── DateUtils.ts           — formatting, duration
 │   ├── FileUtils.ts           — file ops
 │   ├── GeneratorUtils.ts      — UUID generation
-│   ├── HeartbeatUtils.ts      — fetch-based heartbeat; sends system='fndom'; active via AppInitializer
 │   ├── ListUtils.ts           — array helpers
 │   └── lunarCalendar.ts       — Chinese lunar calendar conversion
 │
