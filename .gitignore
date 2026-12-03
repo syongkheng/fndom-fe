@@ -30,3 +30,5 @@ coverage
 
 
 dataset/
+test-results
+playwright-report

@@ -19,6 +19,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── 3D: Three.js 0.187 (house planner only; separate vendor-three chunk)
 │   ├── HTTP: Axios (auto-attaches JWT from localStorage)
 │   ├── Deploy: Vercel (vercel.json)
+│   ├── Tests: Vitest (`npm test`, src/**/__tests__) · Playwright (`npm run test:e2e`, e2e/, own dev server on :4174;
+│   │     import `test` from e2e/fixtures.ts, which blocks all non-local requests)
 │   └── Path alias: @/ → src/
 │
 ├── BOOT SEQUENCE (src/main.ts → App.vue → AppInitializer.vue)
