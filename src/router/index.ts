@@ -27,12 +27,6 @@ const router = createRouter({
       meta: { fullbleed: true, hideFooter: true },
     },
     {
-      path: '/todo',
-      name: 'todo',
-      component: () => import('../components/views/todo/TodoView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-    },
-    {
       path: '/camera',
       name: 'camera',
       component: () => import('../components/views/camera/CameraDashboardView.vue'),

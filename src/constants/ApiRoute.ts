@@ -93,14 +93,6 @@ export const ApiRoute = {
     /** WebSocket path, joined onto VITE_SERVER_BASE_URL with ws(s):// */
     WS_DASHBOARD: `/camera/ws/dashboard`,
   },
-  TODO: {
-    GET_ALL: `/todo`,
-    CREATE: `/todo`,
-    REORDER: `/todo/reorder`,
-    UPDATE: (taskId: string) => `/todo/${taskId}/update`,
-    DELETE: (taskId: string) => `/todo/${taskId}/delete`,
-    RESTORE: (taskId: string) => `/todo/${taskId}/restore`,
-  },
   APPLEPAY: {
     GET_ALL: `/applepay`,
     CREATE: `/applepay`,

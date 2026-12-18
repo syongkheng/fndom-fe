@@ -51,12 +51,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     meta: { fullbleed: true, hideFooter: true } — App.vue reads route.meta.fullbleed
 │   │   │     (edge-to-edge, overflow hidden) and route.meta.hideFooter. Lazy chunk; three.js
 │   │   │     is its own manualChunk (vendor-three).
-│   │   │   ├── /todo                  todo → todo/TodoView — personal to-do list. AUTH REQUIRED (authGuard), backed by qindom
-│   │   │     `/todo` (see qindom MINDMAP TODO) — optimistic updates + rollback toast, refetch on focus / every 15s
-│   │   │     while visible (skipped during writes/drags) for cross-device sync. Widget: `scriptable/todo-widget.js`
-│   │   │     (Scriptable accessoryRectangular) reads qindom `GET /v1/ss/todo` with the user's ss_ key. Add, check off, inline edit, delete with
-│   │   │     5s Undo toast, pin max 3 (MAX_PINNED), Pointer-Events drag to reorder (within pinned / unpinned
-│   │   │     group), collapsed Done section with "N done this week". Nav: TopNavigation + MobileNavigation.
 │   │   ├── /camera                camera → camera/CameraDashboardView — live previews + remote start/stop for
 │   │     phones running the fndom-react-native recorder app. AUTH REQUIRED (authGuard). "Add phone" claims the
 │   │     6-digit code shown on the phone (ApiRoute.CAMERA.CLAIM, rate-limited server-side), grid of
@@ -204,7 +198,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         noteItems (add/remove/update/toggle, mirrors packingItems);
 │   │         addQuickAgendaItem(title, {listType?, day?, date?}) — lightweight
 │   │         AgendaItem for the planner's inline quick-add inputs (replaced
-│   │         the old addTodoItem);
+│   │         the old list-add method);
 │   │         assignItemDay(item, date, day) — the "move to a day" action
 │   │         (planner's scheduleItem derives `date` from `day`);
 │   │         `country` is now mapped in retrieveItineraryForUpdate (was the
@@ -231,9 +225,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         restoreTransaction(snapshot) hits APPLEPAY.RESTORE and re-inserts
 │   │         it by occurredDt. Dashboard deletes have NO confirm (row button,
 │   │         sheet button, long swipe) — a 6 s ring toast with Undo instead.
-│   ├── todo.ts             — to-do list: tasks[] (array order = manual order), open (pinned first) / done getters,
-│   │         optimistic add (temp id)/toggle/rename/togglePin/remove+restore (undo snapshot)/move+saveOrder
-│   │         against ApiRoute.TODO.*; fetchTasks(background) skips while inflight/dragging; reset() on sign-out
 │   ├── camera.ts           — camera relay dashboard: devices (GET /camera/device), claim/remove, one WebSocket to
 │   │         `${VITE_SERVER_BASE_URL}/camera/ws/dashboard` (cookie auth; reconnect 1→30 s backoff with jitter),
 │   │         live[deviceId] {online,status,statusAt}; binary frames ([1B len][deviceId][JPEG]) go to per-tile
@@ -738,7 +729,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ```
 
 ## Workbench (2026-11-02, route '/')
-DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `todo` (TodoCard: top 3 open tasks, pinned first, from the todo store), `budget` (BudgetCard: 3 newest tables with
+DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `budget` (BudgetCard: 3 newest tables with
 actual/budget bar, via budget store), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
 store), `itinerary` (ItineraryCard: soonest 3 non-finished trips, HttpClient ITINERARY.GET_ALL, links /travel/:id),
 `adminPanel` + `logSearch` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses

@@ -6,7 +6,6 @@ import { Rank } from '@element-plus/icons-vue'
 import RecentTransactionsCard from './RecentTransactionsCard.vue'
 import HousePlanCard from './HousePlanCard.vue'
 import BudgetCard from './BudgetCard.vue'
-import TodoCard from './TodoCard.vue'
 import ItineraryCard from './ItineraryCard.vue'
 import LogSearchCard from './LogSearchCard.vue'
 import AdminPanelCard from './AdminPanelCard.vue'
@@ -19,18 +18,17 @@ const nav = useNav()
 
 // Workbench panels. Stale ids in localStorage (e.g. the old 'travelPlanning' or
 // 'recentTransactions') are filtered out by loadOrder, and any new id is appended.
-type WidgetId = 'transactions' | 'todo' | 'budget' | 'housePlan' | 'itinerary' | 'adminPanel' | 'logSearch'
+type WidgetId = 'transactions' | 'budget' | 'housePlan' | 'itinerary' | 'adminPanel' | 'logSearch'
 
 const WIDGETS: Record<WidgetId, { component: unknown; requiresRole?: string; span: number }> = {
   transactions: { component: markRaw(RecentTransactionsCard), span: 2 },
-  todo: { component: markRaw(TodoCard), span: 2 },
   budget: { component: markRaw(BudgetCard), span: 2 },
   housePlan: { component: markRaw(HousePlanCard), span: 2 },
   itinerary: { component: markRaw(ItineraryCard), span: 2 },
   adminPanel: { component: markRaw(AdminPanelCard), requiresRole: 'SYSTEM_R5', span: 1 },
   logSearch: { component: markRaw(LogSearchCard), requiresRole: 'SYSTEM_R5', span: 1 },
 }
-const DEFAULT_ORDER: WidgetId[] = ['transactions', 'todo', 'budget', 'housePlan', 'itinerary', 'adminPanel', 'logSearch']
+const DEFAULT_ORDER: WidgetId[] = ['transactions', 'budget', 'housePlan', 'itinerary', 'adminPanel', 'logSearch']
 const MIN_SPAN = 1
 
 const today = computed(() =>
