@@ -1,7 +1,6 @@
 // Define an enum for storage keys
 export enum StorageKey {
   EXISTING_SESSION = 'sessionId',
-  ITINERARY_IDEMPOTENCY_KEY = 'itineraryIdempotencyKey',
   SS_API_KEY = 'ssApiKey',
 }
 

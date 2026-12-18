@@ -87,10 +87,6 @@ export function useNav() {
     redirectTo('/habit')
   }
 
-  const redirectToTravel = () => {
-    redirectTo('/travel/trips')
-  }
-
   return {
     refreshPage,
     redirectTo,
@@ -100,7 +96,6 @@ export function useNav() {
     redirectToDashboard,
     redirectToUnauthorized,
     redirectToProfile,
-    redirectToTravel,
     redirectToHabit,
   }
 }

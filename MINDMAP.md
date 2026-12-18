@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones get `BottomTabBar.vue` (fixed, 4 tabs; `--tabbar-h` var offsets main + /house height). Workbench has hero banner (daily tip), quick-entry tiles + Surprise-me. Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Trips, Apple Pay, Admin. Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Apple Pay, Admin. Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 
 
 ```
@@ -69,7 +69,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     policy" checkbox gate before fields show; 30-char message minimum (frontend only); no
 │   │     "send another" after success.
 │   ├── /404                   404 → UnauthorizedView
-│   │   ├── /travel/v/:shortCode   travel-viewer (featureGuard)
 │   │   ├── /bus                   bus → bus/HomeView — geolocation-based nearest busstop + live LTA arrivals
 │   │
 │   │
@@ -107,7 +106,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     current breakpoint has. Both handles are siblings of the actual
 │   │   │     card component (not descendants), so a card's own click-to-
 │   │   │     navigate keeps working untouched under the handles. Widget card
-│   │   │     components (RecentTransactionsCard/TravelPlanningCard/
+│   │   │     components (RecentTransactionsCard/
 │   │   │     BudgetCard/AdminPanelCard/LogSearchCard) all had their old
 │   │   │     `max-width: 300-340px` cap removed (`width/height: 100%;
 │   │   │     box-sizing: border-box` instead) so they actually grow to fill
@@ -123,8 +122,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │         off getUser(req).id or the api-key-resolved equivalent) —
 │   │   │         see the qindom MINDMAP's SS API KEY MGMT / APPLE PAY
 │   │   │         DASHBOARD sections.
-│   │   │       • TravelPlanningCard.vue (NO LONGER on the dashboard — redesign replaced it with HousePlanCard; file kept) (2026-09-22, always shown, no role
-│   │   │         gate) — simple click-through card → /travel/trips.
 │   │   │       • BudgetCard.vue (2026-09-22, always shown, no role gate) —
 │   │   │         simple click-through card → /budget.
 │   │   │       • LogSearchCard.vue (`hasRole('SYSTEM_R5')` only) — a small
@@ -194,23 +191,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
 │   ├── featureFlags.ts     — fetch + cache feature flags
-│   ├── itinerary.ts        — travel CRUD, collaborators;
-│   │         noteItems (add/remove/update/toggle, mirrors packingItems);
-│   │         addQuickAgendaItem(title, {listType?, day?, date?}) — lightweight
-│   │         AgendaItem for the planner's inline quick-add inputs (replaced
-│   │         the old list-add method);
-│   │         assignItemDay(item, date, day) — the "move to a day" action
-│   │         (planner's scheduleItem derives `date` from `day`);
-│   │         `country` is now mapped in retrieveItineraryForUpdate (was the
-│   │         same silent-reset bug as `destination` below, fixed 2026-11-12);
-│   │         resetItinerary() also clears destination/country/dates/shortCode;
-│   │         retrieveItineraryForUpdate() maps each field individually from
-│   │         the fetched record onto reactive `itinerary` state (not a bulk
-│   │         Object.assign) — `destination` was added to the Itinerary
-│   │         interface/save payload without adding it here, so it silently
-│   │         reset to blank on every page refresh despite being saved fine.
-│   │         New itinerary fields need adding to BOTH this function's
-│   │         mapping list AND the save payload to actually round-trip.
 │   ├── budget.ts           — budget table CRUD (tables/items/collaborators);
 │   │         activeTable holds the currently open table's items in-place so
 │   │         BudgetItemTable's inline el-input/-number edits mutate it directly;
@@ -350,81 +330,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   ├── BusstopInformationComponent.vue
 │   │   └── ResalePriceSection.vue
 │   │
-│   ├── TRAVEL  /travel  — /travel/trips + /travel/:sessionId need auth; /travel/draft is a guest draft
-│   │   ├── TravelListView.vue     — trips grouped Happening now / Upcoming (incl. undated) / Past by
-│   │   │     start/end vs today; cover cards (per-trip tint from destination hash, initial, countdown
-│   │   │     badge "In N days"/"Starts today"/"On now"/"Ended", dates, N days, pax), hover/focus
-│   │   │     actions (view / copy link / delete), 3/2/1-col grid, empty hero with "Create your first
-│   │   │     trip". "New trip" opens CreateTripDialog. "Shared with Me" only renders when the API
-│   │   │     returns shared trips (qindom's add-collaborator is a stub).
-│   │   ├── TravelPlannerView.vue  — DAY-BOARD PLANNER (2026-11-12 redesign; was a 5-section side-nav).
-│   │   │     Three tabs: Plan / Packing / Notes (`activeTab`, counts). Plan = `.plan-grid`:
-│   │   │       • Ideas tray (left, sticky) = unscheduled agenda items (dayOf() undefined), filter
-│   │   │         chips All / Things to do / Places on `listType`. QuickAddInput at the foot (title +
-│   │   │         Enter -> store.addQuickAgendaItem), "Add with details" opens AgendaDrawer. Tray is
-│   │   │         also a drop zone that unschedules.
-│   │   │       • Day board (right) = Day 1..N always rendered (`board` computed; N = durationInDays,
-│   │   │         grown to the max item day on undated trips). Each day: header (badge + date or
-│   │   │         "Day n"), cards sorted by time, QuickAddInput "Add to Day n", HTML5 drop zone.
-│   │   │         `outsideItems` = dated items beyond the trip's dates (dated trips only).
-│   │   │       • Scheduling = `scheduleItem(item, day)` -> store.assignItemDay(item, date, day): sets
-│   │   │         `day` and, when the trip has a start date, the matching `date`. Entry points:
-│   │   │         drag (pointer), DayChipMenu.vue (one-tap Day grid, touch-friendly), AgendaDrawer's
-│   │   │         Day select. Items keep their day number when trip dates change (`onDatesChange`
-│   │   │         pins day then re-derives dates). Header: title, destination, date range, Days
-│   │   │         number (disabled once dated), Pax.
-│   │   │       • Cards: click = edit (AgendaDrawer), chip menu, edit, delete (toast.action Undo
-│   │   │         6 s, restores and un-queues the id from _agendaIdsToDelete). No per-card
-│   │   │         Saved/Unsaved badges any more.
-│   │   │       • Save = AUTOSAVE ONLY (no Save buttons): watch(JSON of itinerary) -> 'pending' ->
-│   │   │         1.5 s -> runSave (re-runs if edits landed mid-flight) ->
-│   │   │         header `save-chip` (pending = click to save now / saving / saved / error).
-│   │   │         beforeunload prompt while pending/saving. Drafts write localStorage instead.
-│   │   │       • Map is progressive: `hasGeo` (any item with coordinates/place/city) gates a
-│   │   │         "Map" toggle (topbar on desktop, FAB on phones; localStorage
-│   │   │         `fndom-planner-map-open`). Desktop = 380px sticky pane, phone = replaces content.
-│   │   │       • Share = TravelShareDialog.vue (link + copy, preview in new tab, access-code
-│   │   │         switch + OtpInput). Nothing auto-opens; PrivacyDialog.vue is no longer mounted.
-│   │   │       • Phone FAB (<=600px, Teleport to body) = "Add" + "Map", bottom offset
-│   │   │         `calc(var(--tabbar-h) + 12px)` so it clears BottomTabBar.
-│   │   │       • Guest draft (/travel/draft): add/edit are NOT auth-gated. Sign-in migrates the draft.
-│   │   │       • Dead code dropped: table mode (TravelPlannerVTableColumns.ts no longer imported),
-│   │   │         PlannerSideNav.vue + PrivacyDialog.vue unused (files kept).
-│   │   ├── QuickAddInput.vue      — dashed one-line input, Enter/plus submits `submit(text)`
-│   │   ├── DayChipMenu.vue        — popover grid of Day 1..N (+ date when dated) + "Remove from schedule"
-│   │   ├── TravelShareDialog.vue  — share sheet (see above); emits update:challenge / login
-│   │   ├── CreateTripDialog.vue   — destination (useGeocode autocomplete,
-│   │   │     resolves country too) + exact-dates-or-days-count; emits a
-│   │   │     CreateTripPayload, caller decides guest-draft vs. authenticated
-│   │   │     create (see TravelLandingView.vue / TravelListView.vue)
-│   │   ├── PackingSuggestionPanel.vue  — "Things to bring" chip suggestions
-│   │   │     (unchanged — not geo-content, stays chip-list + checklist)
-│   │   ├── NoteSuggestionPanel.vue     — "Things to note", fetches
-│   │   │     ApiRoute.SUGGESTION.NOTES(country); mandatory/optional badge +
-│   │   │     deadline copy + "open official site" link — never a submit action
-│   │   ├── TravelViewerView.vue   — public share viewer: full-bleed map hero (title, destination,
-│   │   │     pills: dates / N days / travellers / views), sticky "Day" jump strip (chips scroll to
-│   │   │     `#viewer-day-<key>`, expand a collapsed day first) + expand/collapse all, day timeline
-│   │   │     (date heading + "Day N" sub-label, per-item "Open in Maps" Google Maps link when the
-│   │   │     item has coordinates), bookings (only when returned), i18n'd CTA bar, PIN gate.
-│   │   │     Uses useTravelDayGroups with {startKey, durationInDays} so day numbers match the planner.
-│   │   ├── TravelMapView.vue      — confirmed-items map: day-colored pins/route lines, category+day
-│   │   │     filter chips, fullscreen toggle, stepper nav, `startKey` prop for day numbers.
-│   │   │     TILES (2026-11-12): street = OpenStreetMap standard tiles (default; CARTO Voyager was
-│   │   │     dropped — it now needs an API key and rendered blank), satellite = Esri World Imagery +
-│   │   │     labels. Leaflet attribution control ON (bottom-right, OSM policy) and zoom control
-│   │   │     top-left under the fullscreen button; tile choice persisted in localStorage
-│   │   │     `fndom-travel-map-tiles`. Controls styled with theme tokens (dark-mode safe).
-│   │   │     (`recommendations` prop / ghost pins / place-detail-panel were removed with Trip
-│   │   │     Recommendation.) `fitToVisible()` bounds the confirmed-items `markerGroup`.
-│   │   ├── AgendaDrawer.vue       — props dayCount/startKey (no photo upload); Date field replaced by a
-│   │   │     Day select (0 = unscheduled); the planner derives `date` from `day` on save
-│   │   ├── BookingDrawer.vue      — built, wired in the store, still unmounted (viewer only shows
-│   │   │     Bookings when the API returns some)
-│   │   ├── PrivacyDialog.vue      — unmounted since 2026-11-12 (TravelShareDialog replaced it)
-│   │   ├── PlannerSideNav.vue     — unmounted since 2026-11-12
-│   │   └── TravelPlannerVTableColumns.ts — dead (table mode removed)
-│   │
+│   ├── TRAVEL — removed 2026-12-19 (trip planner, /travel/*); restore from git history if needed
 │   ├── BUDGET  /budget  — auth required
 │   │   ├── BudgetListView.vue     — "My Tables" + "Shared with Me" grids,
 │   │   │     create-table dialog (name + a required main-category/template
@@ -568,7 +474,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         BudgetItemTable above)
 │   ├── navigations/
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (Workbench, House, Budget, Trips, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
+│   │   │     links (Workbench, House, Budget, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
 │   │   │     SVG theme toggle, login/profile, hamburger (<800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
@@ -601,21 +507,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ├── COMPOSABLES (src/composables/)
 │   ├── usePermission.ts       — role-based access (module + system level)
 │   ├── useCityLabel.ts        — city label management
-│   ├── useTravelDayGroups.ts  — DAY MODEL (2026-11-12): useTravelDayGroups(items, ctx?{startKey,
-│   │         durationInDays}) -> dayOf(item) (explicit `day` wins, else date measured from
-│   │         startKey, else legacy distinct-date numbering), groupedByDate (keyed by date, or
-│   │         `__day_N` for undated trips, `__tbc__`), collapse helpers. Standalone exports:
-│   │         resolveStartKey(itineraryDateRaw, startDate) -> local YYYY-MM-DD of day 1,
-│   │         dateKeyForDay, dayForDateKey, formatShortDate, sortByTime, getItemTimeMinutes.
-│   │         Used by planner, viewer and TravelMapView (`startKey` prop). Labels via i18n.global.
-│   ├── useGeocode.ts          — searchPlaces() (proxies /api/geocode, now
-│   │         surfaces `country` too); dead nearbyPOIs()/POICategory direct-
-│   │         to-Nominatim code removed. (useActivitySuggestions.ts /
-│   │         usePlaceSuggestions.ts — the "explore the map" suggestion
-│   │         fetchers for Things-to-do/Places-to-visit — were deleted
-│   │         2026-09-22 with the Trip Recommendation feature; see TRAVEL
-│   │         section above.)
-│   ├── useTravelExport.ts     — export itineraries (JSON/CSV)
 │   ├── usePageTracking.ts     — router.afterEach → Analytics.pageView; called in App.vue
 │   ├── useKeyboardViewport.ts — called once in App.vue. Mirrors window.visualViewport into
 │   │         <html> CSS vars --vv-height / --kb-inset (+ `kb-open` class) so `.el-drawer.btt`
@@ -646,7 +537,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │       ├── /api/auth/*        — preflight, login, register, verify, password
 │       ├── /api/pfp/*         — profile photo, country
 │       ├── /api/lta/*         — bus services, live bus arrival timing (/timing), nearby bus stops, nearest MRT
-│       ├── /api/itinerary/*   — CRUD, share, collaborator, challenge
 │       ├── /api/budget/*      — table CRUD, item CRUD (soft delete + a restore
 │       │         endpoint that flips record_status back to 'A', used by the
 │       │         10s undo-delete toast/Ctrl+Z), collaborator add/remove by
@@ -670,10 +560,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │       ├── /api/sleep/*       — log, bulk, parse-screenshot
 │       ├── /api/iot-key/*     — IoT device API key generate/status/revoke
 │       ├── /api/garmin/*      — today (intraday), summary?days=N (history)
-│       ├── /api/suggestion/packing, /api/suggestion/note — Things-to-bring/
-│       │         Things-to-note suggestions (Packing/Note sub-features only —
-│       │         Suggestion activity/place + /api/places were removed
-│       │         2026-09-22 with the Trip Recommendation admin feature)
 │       └── /v1/llm/models    — the only surviving MARKETPLACE route; the
 │                 rest (wallet/chat/api-key/admin pricing) were never backed
 │                 by a real qindom endpoint — admin pricing UI removed
@@ -696,7 +582,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── lunarCalendar.ts       — Chinese lunar calendar conversion
 │
 ├── INTERFACES (src/interfaces/)  — 16 TypeScript interface files
-│   ├── Itinerary.ts / AgendaItem.ts / ItineraryBooking.ts
 │   ├── ResaleTransaction.model.ts
 │   ├── BusstopInformation.model.ts / BusRouteInformation.model.ts / MrtStationInformation.model.ts / BusArrivalTiming.model.ts
 │   ├── OneMapResult.model.ts
@@ -707,7 +592,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ├── CONSTANTS (src/constants/)
 │   ├── ApiRoute.ts            — all API endpoints
 │   ├── Country.ts             — 197 countries
-│   ├── TravelCategories.ts    — travel categories with emoji
 │   ├── Roles.ts               — role definitions + GRANTABLE_ROLES
 │   └── Breakpoint.ts          — S/M/L/CALENDAR breakpoints
 │
@@ -731,6 +615,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ## Workbench (2026-11-02, route '/')
 DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `budget` (BudgetCard: 3 newest tables with
 actual/budget bar, via budget store), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
-store), `itinerary` (ItineraryCard: soonest 3 non-finished trips, HttpClient ITINERARY.GET_ALL, links /travel/:id),
+store),
 `adminPanel` + `logSearch` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
 `dashboard.workbench.*` keys. At <=500px every slot is forced to span 1 (a span-2 in a 1-col grid would add a column).

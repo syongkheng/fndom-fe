@@ -23,15 +23,6 @@ export const ApiRoute = {
     GET_NEARBY_BUS_STOPS: `/lta/bus-stops/nearby`,
     GET_NEAREST_MRT_STATIONS: `/lta/mrt-stations/nearest`,
   },
-  ITINERARY: {
-    GET_ALL: `/itinerary`,
-    RETRIEVE_BY_ID: (sessionId: string | undefined) => `/itinerary/${sessionId}`,
-    RETRIEVE_BY_SHORT_CODE: (shortCode: string) => `/itinerary/v/${shortCode}`,
-    CREATE: `/itinerary`,
-    MODIFY: (sessionId: string) => `/itinerary/${sessionId}/update`,
-    CHECK_PERMISSION: `/itinerary/challenge`,
-    DELETE: (sessionId: string) => `/itinerary/${sessionId}/delete`,
-  },
   ADMIN: {
     LIST_USERS: `/auth/admin/users`,
     UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
@@ -107,14 +98,6 @@ export const ApiRoute = {
       ADD: `/img/admin/add`,
       REMOVE: `/img/admin/remove`,
     },
-  },
-  SUGGESTION: {
-    PACKING:    `/suggestion/packing`,
-    NOTES:      (country: string) => `/suggestion/note?country=${encodeURIComponent(country)}`,
-    CREATE_PACKING:  `/suggestion/packing`,
-    DELETE_PACKING:  (id: number) => `/suggestion/packing/${id}/delete`,
-    CREATE_NOTE:     `/suggestion/note`,
-    DELETE_NOTE:     (id: number) => `/suggestion/note/${id}/delete`,
   },
   SS_KEY: {
     API_KEY:  `/ss-key/api-key`,

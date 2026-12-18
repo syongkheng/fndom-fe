@@ -57,32 +57,6 @@ const router = createRouter({
       beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
     },
     {
-      path: '/travel',
-      name: 'travel',
-      component: () => import('../components/views/travel/TravelLandingView.vue'),
-    },
-    {
-      path: '/travel/trips',
-      name: 'travel-trips',
-      component: () => import('../components/views/travel/TravelListView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-    },
-    {
-      path: '/travel/v/:shortCode',
-      name: 'travel-viewer',
-      component: () => import('../components/views/travel/TravelViewerView.vue'),
-    },
-    {
-      path: '/travel/draft',
-      name: 'travel-draft',
-      component: () => import('../components/views/travel/TravelPlannerView.vue'),
-    },
-    {
-      path: '/travel/:sessionId',
-      name: 'travel-planner',
-      component: () => import('../components/views/travel/TravelPlannerView.vue'),
-    },
-    {
       path: '/ss-key',
       name: 'ss-key',
       component: () => import('../components/views/ss-key/SsApiKeyView.vue'),

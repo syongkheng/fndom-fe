@@ -14,7 +14,6 @@ const tabs = computed(() => [
   { key: 'workbench', icon: 'lantern', label: t('nav.workbench'), path: '/' },
   { key: 'house', icon: 'home', label: t('nav.house'), path: '/house' },
   { key: 'budget', icon: 'wallet', label: t('nav.budget'), path: '/budget' },
-  { key: 'trips', icon: 'suitcase', label: t('nav.trips'), path: '/travel/trips' },
 ])
 
 const isActive = (path: string) =>

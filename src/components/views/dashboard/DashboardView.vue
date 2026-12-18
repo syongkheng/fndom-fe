@@ -6,7 +6,6 @@ import { Rank } from '@element-plus/icons-vue'
 import RecentTransactionsCard from './RecentTransactionsCard.vue'
 import HousePlanCard from './HousePlanCard.vue'
 import BudgetCard from './BudgetCard.vue'
-import ItineraryCard from './ItineraryCard.vue'
 import LogSearchCard from './LogSearchCard.vue'
 import AdminPanelCard from './AdminPanelCard.vue'
 import { usePermission } from '@/composables/usePermission'
@@ -18,17 +17,16 @@ const nav = useNav()
 
 // Workbench panels. Stale ids in localStorage (e.g. the old 'travelPlanning' or
 // 'recentTransactions') are filtered out by loadOrder, and any new id is appended.
-type WidgetId = 'transactions' | 'budget' | 'housePlan' | 'itinerary' | 'adminPanel' | 'logSearch'
+type WidgetId = 'transactions' | 'budget' | 'housePlan' | 'adminPanel' | 'logSearch'
 
 const WIDGETS: Record<WidgetId, { component: unknown; requiresRole?: string; span: number }> = {
   transactions: { component: markRaw(RecentTransactionsCard), span: 2 },
   budget: { component: markRaw(BudgetCard), span: 2 },
   housePlan: { component: markRaw(HousePlanCard), span: 2 },
-  itinerary: { component: markRaw(ItineraryCard), span: 2 },
   adminPanel: { component: markRaw(AdminPanelCard), requiresRole: 'SYSTEM_R5', span: 1 },
   logSearch: { component: markRaw(LogSearchCard), requiresRole: 'SYSTEM_R5', span: 1 },
 }
-const DEFAULT_ORDER: WidgetId[] = ['transactions', 'budget', 'housePlan', 'itinerary', 'adminPanel', 'logSearch']
+const DEFAULT_ORDER: WidgetId[] = ['transactions', 'budget', 'housePlan', 'adminPanel', 'logSearch']
 const MIN_SPAN = 1
 
 const today = computed(() =>
@@ -45,7 +43,7 @@ const greeting = computed(() => {
 })
 
 // One tip per day, rotating — a small reason to come back and poke around.
-const TIP_COUNT = 5
+const TIP_COUNT = 4
 const tip = computed(() => {
   const day = Math.floor(Date.now() / 86_400_000)
   return t(`dashboard.workbench.tip${(day % TIP_COUNT) + 1}`)
@@ -54,13 +52,12 @@ const tip = computed(() => {
 const TILES = [
   { key: 'house', icon: 'home', path: '/house', tint: '#E8452C' },
   { key: 'budget', icon: 'wallet', path: '/budget', tint: '#F2A81D' },
-  { key: 'trips', icon: 'suitcase', path: '/travel/trips', tint: '#2E9E8F' },
   { key: 'pay', icon: 'card', path: '/apple-pay', tint: '#7A5AF8' },
 ] as const
 
 // "Surprise me" drops people into a random module — nudges exploring.
 const surprise = () => {
-  const pick = TILES[Math.floor(Math.random() * 3)]
+  const pick = TILES[Math.floor(Math.random() * TILES.length)]
   nav.redirectTo(pick.path)
 }
 

@@ -26,22 +26,6 @@ export function useRouteGuards() {
     }
   }
 
-  const collabListGuard = async ({ next }: { next: NavigationGuardNext }) => {
-    try {
-      const { verifyToken } = useTokenVerification()
-      const validity = await verifyToken()
-
-      if (!validity) {
-        useToast().error(t('toast.itineraryAccessDenied'))
-      } else {
-        next()
-      }
-    } catch (error) {
-      console.error('Auth guard error:', error)
-      next('/')
-    }
-  }
-
   const systemR5Guard = async ({ next }: { next: NavigationGuardNext }) => {
     try {
       const { verifyToken } = useTokenVerification()
@@ -79,7 +63,6 @@ export function useRouteGuards() {
   return {
     landingGuard,
     authGuard,
-    collabListGuard,
     systemR5Guard,
   }
 }
