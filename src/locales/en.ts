@@ -464,7 +464,7 @@ export default {
       },
       tools: {
         title: 'Lifestyle Tools',
-        desc: 'HDB housing lookup, IPPT fitness tracker, bus timings — practical tools built for Singapore.',
+        desc: 'HDB housing lookup, bus timings — practical tools built for Singapore.',
       },
     },
     cta: {
@@ -512,7 +512,6 @@ export default {
       flat:        { label: 'Flat Analysis',     desc: 'Search by postal code · MRT and bus stop proximity' },
       travel:      { label: 'Travel',            desc: 'Itinerary planning and collaboration' },
       imghost:     { label: 'Image CDN',         desc: 'Upload an image · Get a shareable CDN link' },
-      ippt:        { label: 'IPPT · Strider',    desc: 'Track push-ups, sit-ups and 2.4km run · Project your score' },
       bus:         { label: 'Bus Timings',       desc: 'Find your nearest bus stop and live arrival times' },
       admin:       { label: 'Admin',             desc: 'Manage users, roles, and system settings' },
     },

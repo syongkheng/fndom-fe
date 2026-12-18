@@ -11,13 +11,13 @@ const { t } = useI18n()
 
 const MODULE_ICONS: Record<string, string> = {
   flat: 'home', travel: 'plane',
-  imghost: 'image', ippt: 'shield', bus: 'bus',
+  imghost: 'image', bus: 'bus',
 }
 const MODULE_PATHS: Record<string, string> = {
   flat: '/flat', travel: '/travel',
-  imghost: '/imghost', ippt: '/ippt', bus: '/bus',
+  imghost: '/imghost', bus: '/bus',
 }
-const MODULE_KEYS = ['flat', 'travel', 'imghost', 'ippt', 'bus'] as const
+const MODULE_KEYS = ['flat', 'travel', 'imghost', 'bus'] as const
 
 const modules = computed(() =>
   MODULE_KEYS.map(key => ({

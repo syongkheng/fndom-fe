@@ -463,7 +463,7 @@ export default {
       },
       tools: {
         title: '生活工具',
-        desc: 'HDB 住房查询、IPPT 体能追踪、巴士时刻查询 — 专为新加坡生活打造的实用工具。',
+        desc: 'HDB 住房查询、巴士时刻查询 — 专为新加坡生活打造的实用工具。',
       },
     },
     cta: {
@@ -511,7 +511,6 @@ export default {
       flat:        { label: '房屋分析',         desc: '按邮编搜索 · 地铁与公交距离' },
       travel:      { label: '旅行',             desc: '行程规划与协作' },
       imghost:     { label: '图片 CDN',         desc: '上传图片 · 获取可分享的 CDN 链接' },
-      ippt:        { label: 'IPPT · 训练',      desc: '追踪俯卧撑、仰卧起坐和 2.4 公里跑' },
       bus:         { label: '公交时刻',         desc: '查找最近的公交站与实时到站时间' },
       admin:       { label: '管理',             desc: '管理用户、角色和系统设置' },
     },

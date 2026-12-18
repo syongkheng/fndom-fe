@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones get `BottomTabBar.vue` (fixed, 4 tabs; `--tabbar-h` var offsets main + /house height). Workbench has hero banner (daily tip), quick-entry tiles + Surprise-me. Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Trips, Apple Pay, Admin. Flat/Bus/IPPT/Imghost/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Trips, Apple Pay, Admin. Flat/Bus/Imghost/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 
 
 ```
@@ -33,8 +33,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     .room-marker + .measure-label (Three.js CSS2D elements); Element Plus overrides under
 │   │     `:root, html.dark` (2px radius, no shadows, --el-bg/fill/border/text mapped to --color-*)
 │   ├── typography.css: headings in mono (no longer re-imports base/main)
-│   ├── Fonts: self-hosted via @fontsource (Nunito, Noto Sans SC imported in main.ts; Public Sans +
-│   │     JetBrains Mono in ippt/HomeView). NO Google Fonts — privacy page promises no third-party font calls.
+│   ├── Fonts: self-hosted via @fontsource (Nunito, Noto Sans SC imported in main.ts).
+│   │     NO Google Fonts — privacy page promises no third-party font calls.
 │   ├── Dark mode: .dark on <html>, toggled by theme store
 │   └── Breakpoints: S=425px, M=800px, L=801px+, CALENDAR=1200px+
 │
@@ -247,7 +247,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         revokeApiKey (stores the raw key in localStorage StorageKey.SS_API_KEY
 │   │         on generate — not that the frontend actually sends it anywhere itself,
 │   │         Shortcuts calls the API directly; this is just for the reveal-once UI)
-│   ├── ippt.ts             — IPPT profile, activity log, badges, plan, events (localStorage persisted)
 │   ├── event.ts            — FND events (commented out)
 │   ├── notice.ts           — FND notices (commented out)
 │   ├── iotDevice.ts        — IoT device API key: fetchApiKeyStatus, generateApiKey(deviceName), revokeApiKey
@@ -489,9 +488,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── IMAGE CDN  /imghost  — SYSTEM_R5
 │   │   └── HomeView.vue           — drag-drop upload → shareable Telegram CDN URL
 │   │
-│   ├── IPPT / STRIDER  /ippt  — SYSTEM_R5 + feature:ippt
-   │   └── HomeView.vue           — single-SFC with 5-tab internal nav (dashboard, log, calculator, schedule, plan) + pushed achievements/profile; onboarding modal on first open
-   │
    ├── ADMIN  /admin  — SYSTEM_R5 only
 │   │   ├── AdminView.vue           — card launchpad; "Marketplace Pricing"
 │   │   │     (/admin/llm-pricing → MarketplacePricingView.vue) and "Trip

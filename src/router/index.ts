@@ -113,12 +113,6 @@ const router = createRouter({
       beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
     },
     {
-      path: '/ippt',
-      name: 'ippt',
-      component: () => import('../components/views/ippt/HomeView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-    },
-    {
       path: '/admin',
       name: 'admin',
       component: () => import('../components/views/admin/AdminView.vue'),
