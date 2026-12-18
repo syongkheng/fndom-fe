@@ -3,15 +3,13 @@ import { ref } from 'vue'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
 import type {
-  AnalyticsGrant,
   AnalyticsSummary,
   AnalyticsSystem,
   AnalyticsSystemAdmin,
 } from '@/interfaces/analytics.model'
 
 /**
- * Analytics dashboards the signed-in user may view. SYSTEM_R5 sees every active system;
- * anyone else sees only systems they've been granted (tb_aa_resource_access).
+ * Analytics dashboards. SYSTEM_R5 sees every active system; anyone else sees none.
  */
 export const useAnalyticsStore = defineStore('analytics', () => {
   const systems = ref<AnalyticsSystem[]>([])
@@ -56,21 +54,6 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     return res.data.data
   }
 
-  async function adminListAccess(key: string): Promise<AnalyticsGrant[]> {
-    const res = await HttpClient.get(ApiRoute.ANALYTICS.ADMIN_ACCESS(key))
-    return res.data.data
-  }
-
-  async function adminGrant(key: string, username: string): Promise<AnalyticsGrant[]> {
-    const res = await HttpClient.post(ApiRoute.ANALYTICS.ADMIN_ACCESS(key), { username })
-    return res.data.data
-  }
-
-  async function adminRevoke(key: string, userId: number): Promise<AnalyticsGrant[]> {
-    const res = await HttpClient.post(ApiRoute.ANALYTICS.ADMIN_REVOKE(key, userId), {})
-    return res.data.data
-  }
-
   return {
     systems,
     loaded,
@@ -79,8 +62,5 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     fetchSummary,
     adminListSystems,
     adminSaveSystem,
-    adminListAccess,
-    adminGrant,
-    adminRevoke,
   }
 })

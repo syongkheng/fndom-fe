@@ -41,9 +41,6 @@ export const ApiRoute = {
     SUMMARY: (key: string, hours: number) =>
       `/analytics/systems/${encodeURIComponent(key)}/summary?hours=${hours}`,
     ADMIN_SYSTEMS: `/analytics/admin/systems`,
-    ADMIN_ACCESS: (key: string) => `/analytics/admin/systems/${encodeURIComponent(key)}/access`,
-    ADMIN_REVOKE: (key: string, userId: number) =>
-      `/analytics/admin/systems/${encodeURIComponent(key)}/access/${userId}/revoke`,
   },
   TELEGRAM_LOG_SUBSCRIPTION: {
     ADMIN_LIST: `/auth/admin/telegram-log-subscriptions`,

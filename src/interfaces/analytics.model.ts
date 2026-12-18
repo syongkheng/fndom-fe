@@ -33,12 +33,3 @@ export interface AnalyticsSummary {
   sizes: AnalyticsBucket[]
   topPages: { page: string; views: number }[]
 }
-
-export interface AnalyticsGrant {
-  userId: number
-  username: string
-  email: string | null
-  system: string
-  accessLevel: string
-  grantedDt: number
-}
