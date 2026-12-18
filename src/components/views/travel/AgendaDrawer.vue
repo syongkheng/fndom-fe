@@ -1,22 +1,17 @@
 <script lang="ts" setup>
 import { useToast } from '@/composables/useToast'
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import type { UploadFile, UploadUserFile } from 'element-plus'
-import { Plus, Close } from '@element-plus/icons-vue'
+import { Close } from '@element-plus/icons-vue'
 import { TRAVEL_CATEGORIES } from '@/constants/TravelCategories'
 import { PIN_ICON_SVG } from '@/constants/TravelIconSvg'
 import TravelIcon from '@/components/icons/TravelIcon.vue'
 import { searchPlaces, type Place } from '@/composables/useGeocode'
 import type { AgendaItem } from '@/interfaces/forms/itinerary/AgendaItem'
-import { FileWithPreview } from '@/interfaces/forms/itinerary/FileWithPreview'
-import { useTgImageUpload } from '@/composables/useTgImageUpload'
-import HttpClient from '@/interceptors/HttpClient'
 import { dateKeyForDay, formatShortDate } from '@/composables/useTravelDayGroups'
 import { AGENDA_TITLE_MAX_LENGTH } from '@/constants/TravelLimits'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   modelValue: boolean
   item: AgendaItem | null
   isNew: boolean
@@ -26,22 +21,17 @@ const props = withDefaults(defineProps<{
   // the calendar date to each option when the trip has real dates.
   dayCount: number
   startKey?: string
-  // Guest drafts cannot upload (the image CDN needs a signed-in session).
-  allowImages?: boolean
-}>(), { allowImages: true })
+}>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   'save': [item: AgendaItem]
   'cancel': []
   'sync': [item: AgendaItem]
-  'uploading': [value: boolean]
 }>()
 
 const { t } = useI18n()
 const toast = useToast()
-const { uploadTgImage } = useTgImageUpload()
-const route = useRoute()
 
 const makeBlankDraft = (): AgendaItem => ({
   _localIndex: `agenda-${Date.now()}`,
@@ -57,10 +47,6 @@ const makeBlankDraft = (): AgendaItem => ({
   unknownTime: true,
   startTime: undefined,
   endTime: undefined,
-  files: [],
-  _fileIdsToDelete: [],
-  _filesToInsert: [],
-  _agendaToFileMapping: [],
 })
 
 // ── Place search ──────────────────────────────────────────────────────────────
@@ -96,136 +82,17 @@ const clearPlace = () => {
   placeOptions.value = []
 }
 
-const FILE_LIMIT = 2
-const FILE_MAX_BYTES = 5 * 1024 * 1024
-
 const drawerForm = ref<AgendaItem>(makeBlankDraft())
-const uploadFileList = ref<UploadUserFile[]>([])
-const uidToUuidMap = new Map<number, string>()
-const uploadingCount = ref(0)
-watch(uploadingCount, (count) => emit('uploading', count > 0))
 
-const resolveFileUrl = (f: FileWithPreview): string => {
-  const tgCode = f.tgShortCode ?? (f as any).tg_short_code
-  if (tgCode) return `${HttpClient.defaults.baseURL ?? ''}/img/${tgCode}`
-  return f.previewUrl
+const resetDraft = (item: AgendaItem | null) => {
+  drawerForm.value = item ? { ...item } : makeBlankDraft()
 }
 
-const syncUploadList = (files: FileWithPreview[]) => {
-  uidToUuidMap.clear()
-  uploadFileList.value = files.map((f, i) => {
-    const uid = Date.now() + i
-    uidToUuidMap.set(uid, f.uuid)
-    return {
-      uid,
-      name: f.name,
-      url: resolveFileUrl(f),
-      status: (f.status === 'uploaded' ? 'success' : 'ready') as UploadUserFile['status'],
-    }
-  })
-}
-
-watch(() => props.item, (newItem) => {
-  if (newItem) {
-    drawerForm.value = {
-      ...newItem,
-      _fileIdsToDelete: newItem._fileIdsToDelete ?? [],
-      _filesToInsert: newItem._filesToInsert ?? [],
-      _agendaToFileMapping: newItem._agendaToFileMapping ?? [],
-      files: (newItem.files ?? []).map((f: any) => ({ ...f, status: f.status ?? 'uploaded' })),
-    }
-    syncUploadList(newItem.files ?? [])
-  } else {
-    drawerForm.value = makeBlankDraft()
-    syncUploadList([])
-  }
-}, { immediate: true })
+watch(() => props.item, resetDraft, { immediate: true })
 
 watch(() => props.modelValue, (val) => {
-  if (!val) return
-  if (props.item) {
-    drawerForm.value = {
-      ...props.item,
-      _fileIdsToDelete: props.item._fileIdsToDelete ?? [],
-      _filesToInsert: props.item._filesToInsert ?? [],
-      _agendaToFileMapping: props.item._agendaToFileMapping ?? [],
-      files: (props.item.files ?? []).map((f: any) => ({ ...f, status: f.status ?? 'uploaded' })),
-    }
-    syncUploadList(props.item.files ?? [])
-  } else {
-    drawerForm.value = makeBlankDraft()
-    syncUploadList([])
-  }
+  if (val) resetDraft(props.item)
 })
-
-const validateImageFile = (file: File): boolean => {
-  if (!file.type.startsWith('image/')) {
-    toast.error(t('travel.agenda.onlyImages'))
-    return false
-  }
-  if (file.size > FILE_MAX_BYTES) {
-    toast.error(t('travel.agenda.fileTooLarge', { name: file.name, size: 5 }))
-    return false
-  }
-  return true
-}
-
-const handleBeforeUpload = (file: File): boolean => validateImageFile(file)
-
-const handleFileChange = async (uploadFile: UploadFile) => {
-  if (!uploadFile.raw) return
-  if (!validateImageFile(uploadFile.raw)) {
-    uploadFileList.value = uploadFileList.value.filter((f) => f.uid !== uploadFile.uid)
-    return
-  }
-
-  const fwp = new FileWithPreview(uploadFile.raw)
-  fwp.status = 'uploading'
-  drawerForm.value.files = [...drawerForm.value.files, fwp]
-  uidToUuidMap.set(uploadFile.uid, fwp.uuid)
-  uploadingCount.value++
-
-  try {
-    const { shortCode } = await uploadTgImage(uploadFile.raw, { sessionId: route.params.sessionId as string | undefined, uuid: fwp.uuid })
-    const idx = drawerForm.value.files.findIndex((f) => f.uuid === fwp.uuid)
-    if (idx !== -1) {
-      drawerForm.value.files[idx].tgShortCode = shortCode
-      drawerForm.value.files[idx].status = 'uploaded'
-    }
-    drawerForm.value._filesToInsert = [
-      ...(drawerForm.value._filesToInsert ?? []),
-      { uuid: fwp.uuid, tgShortCode: shortCode, mimeType: fwp.mimeType, name: fwp.name, sizeInBytes: fwp.sizeInBytes },
-    ]
-    emit('sync', { ...drawerForm.value })
-  } catch {
-    toast.error(t('travel.agenda.uploadFailed', 'Failed to upload image'))
-    drawerForm.value.files = drawerForm.value.files.filter((f) => f.uuid !== fwp.uuid)
-    uploadFileList.value = uploadFileList.value.filter((f) => f.uid !== uploadFile.uid)
-    uidToUuidMap.delete(uploadFile.uid)
-  } finally {
-    uploadingCount.value--
-  }
-}
-
-const handleFileRemove = (uploadFile: UploadFile) => {
-  const uuid = uidToUuidMap.get(uploadFile.uid) ?? String(uploadFile.uid)
-  const removing = drawerForm.value.files.find((f) => f.uuid === uuid)
-
-  if (removing?.status === 'uploaded') {
-    drawerForm.value._fileIdsToDelete = [...drawerForm.value._fileIdsToDelete, removing.uuid]
-  } else {
-    drawerForm.value._filesToInsert = (drawerForm.value._filesToInsert ?? []).filter((f) => f.uuid !== uuid)
-  }
-
-  drawerForm.value.files = drawerForm.value.files.filter((f) => f.uuid !== uuid)
-  uidToUuidMap.delete(uploadFile.uid)
-  emit('sync', { ...drawerForm.value })
-}
-
-const handleExceed = () => {
-  toast.warning(t('travel.agenda.maxImages', { n: FILE_LIMIT }))
-}
-
 
 // Day picker: 0 = unscheduled (the select needs a concrete value), 1..N = trip
 // day. The parent derives the calendar date from the day on save.
@@ -244,10 +111,6 @@ const daySelect = computed({
 })
 
 const save = () => {
-  if (uploadingCount.value > 0) {
-    toast.warning(t('travel.agenda.uploadInProgress', 'Please wait for the photo to finish uploading.'))
-    return
-  }
   if (!drawerForm.value.title.trim()) {
     toast.warning(t('travel.agenda.titleRequired'))
     return
@@ -346,26 +209,10 @@ const cancel = () => {
         <el-input-number v-model="drawerForm.budget" :min="0" style="width: 100%" size="large" placeholder="0.00" />
       </div>
 
-      <!-- Images -->
-      <div v-if="allowImages" class="form-section">
-        <div class="form-label">{{ t('travel.agenda.images') }}</div>
-        <el-upload v-model:file-list="uploadFileList" list-type="picture-card" :auto-upload="false" accept="image/*"
-          :limit="FILE_LIMIT" :before-upload="handleBeforeUpload" :on-change="handleFileChange"
-          :on-remove="handleFileRemove" :on-exceed="handleExceed">
-          <el-icon>
-            <Plus />
-          </el-icon>
-          <template #tip>
-            <div class="el-upload__tip">{{ t('travel.agenda.imagesHint', { n: FILE_LIMIT, size: 5 }) }}</div>
-          </template>
-        </el-upload>
-      </div>
-
       <!-- Actions -->
       <div class="drawer-actions">
         <el-button style="flex: 1" @click="cancel">{{ t('travel.agenda.cancel') }}</el-button>
-        <el-button style="flex: 1" type="primary" @click="save"
-          :loading="uploadingCount > 0" :disabled="uploadingCount > 0">
+        <el-button style="flex: 1" type="primary" @click="save">
           {{ isNew ? t('travel.agenda.addItem') : t('travel.agenda.saveChanges') }}
         </el-button>
       </div>

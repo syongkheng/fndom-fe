@@ -13,10 +13,6 @@ const agendaItem = (extra: Partial<AgendaItem> = {}): AgendaItem => ({
   id: '1',
   title: 'Park',
   unknownTime: true,
-  files: [],
-  _fileIdsToDelete: [],
-  _filesToInsert: [],
-  _agendaToFileMapping: [],
   ...extra,
 })
 

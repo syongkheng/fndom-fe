@@ -109,12 +109,7 @@ export const ApiRoute = {
     UPDATE_CATEGORY: (transactionId: string) => `/applepay/${transactionId}/category`,
     SET_CARD_LABEL: (cardLast4: string) => `/applepay/card-label/${cardLast4}`,
   },
-  FILE: {
-    DELETE: `/file/delete`,
-  },
   TG_IMG: {
-    UPLOAD: `/img/upload`,
-    GET: (shortCode: string) => `/img/${shortCode}`,
     ADMIN: {
       LIST: `/img/admin/list`,
       ADD: `/img/admin/add`,

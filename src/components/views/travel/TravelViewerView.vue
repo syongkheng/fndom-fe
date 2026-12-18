@@ -81,32 +81,11 @@ const verifyChallenge = async () => {
     itinerary.value = res.data.data
     challengeVerified.value = true
     challengeRequired.value = false
-    fetchFileBlobs(res.data.data.agendaItems ?? [])
   } else {
     challengeError.value = true
     challengeDigits.value = ['', '', '', '', '', '']
     nextTick(() => otpRef.value?.focus())
   }
-}
-
-const fileBlobs = ref<Map<string, string>>(new Map())
-
-const fetchFileBlobs = async (items: AgendaRow[]) => {
-  const allFiles = (items ?? []).flatMap((item: AgendaRow) => item.files ?? [])
-  if (!allFiles.length) return
-  await Promise.allSettled(
-    allFiles.map(async (file: any) => {
-      if (!file.uuid || !file.tg_short_code) return
-      const res = await HttpClient.get(ApiRoute.TG_IMG.GET(file.tg_short_code), { responseType: 'arraybuffer' }).catch(() => null)
-      if (res?.data) {
-        const bytes = new Uint8Array(res.data)
-        let binary = ''
-        bytes.forEach(b => binary += String.fromCharCode(b))
-        const mime = ((res.headers?.['content-type'] as string | undefined) ?? 'image/jpeg').split(';')[0]
-        fileBlobs.value.set(file.uuid, `data:${mime};base64,${btoa(binary)}`)
-      }
-    })
-  )
 }
 
 onMounted(async () => {
@@ -116,7 +95,6 @@ onMounted(async () => {
       challengeRequired.value = true
     } else {
       itinerary.value = res.data.data
-      await fetchFileBlobs(res.data.data.agendaItems ?? [])
     }
   } else {
     error.value = true
@@ -385,11 +363,6 @@ const { t } = useI18n()
                 <div v-if="item.desc" class="item-desc">{{ item.desc }}</div>
                 <div v-if="hasAgendaBudget(item.budget)" class="item-budget">
                   <span class="budget-pill"><el-icon><Money /></el-icon> {{ item.budget.toLocaleString() }}</span>
-                </div>
-                <div v-if="item.files?.length" class="item-images">
-                  <el-image v-for="(file, fi) in item.files" :key="fi" :src="fileBlobs.get(file.uuid)"
-                    :preview-src-list="item.files.map((f: any) => fileBlobs.get(f.uuid)).filter(Boolean)"
-                    :initial-index="fi" fit="cover" class="item-image-thumb" preview-teleported />
                 </div>
               </div>
             </div>
@@ -978,29 +951,6 @@ const { t } = useI18n()
 
 .item-budget {
   margin-top: 6px;
-}
-
-.item-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.item-image-thumb {
-  width: 72px;
-  height: 72px;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  cursor: zoom-in;
-  flex-shrink: 0;
-}
-
-.item-image-thumb :deep(img) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .budget-pill {

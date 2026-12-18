@@ -33,10 +33,6 @@ const addAgendaItem = () => {
     title: '',
     desc: '',
     unknownTime: true,
-    files: [],
-    _fileIdsToDelete: [],
-    _filesToInsert: [],
-    _agendaToFileMapping: [],
   });
 };
 

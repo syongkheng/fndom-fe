@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones get `BottomTabBar.vue` (fixed, 4 tabs; `--tabbar-h` var offsets main + /house height). Workbench has hero banner (daily tip), quick-entry tiles + Surprise-me. Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Trips, Apple Pay, Admin. Flat/Bus/Imghost/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Trips, Apple Pay, Admin. Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 
 
 ```
@@ -200,11 +200,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
 │   ├── featureFlags.ts     — fetch + cache feature flags
-│   ├── itinerary.ts        — travel CRUD, file upload, collaborators;
+│   ├── itinerary.ts        — travel CRUD, collaborators;
 │   │         noteItems (add/remove/update/toggle, mirrors packingItems);
 │   │         addQuickAgendaItem(title, {listType?, day?, date?}) — lightweight
 │   │         AgendaItem for the planner's inline quick-add inputs (replaced
-│   │         the old addTodoItem), skips the AgendaDrawer file bookkeeping;
+│   │         the old addTodoItem);
 │   │         assignItemDay(item, date, day) — the "move to a day" action
 │   │         (planner's scheduleItem derives `date` from `day`);
 │   │         `country` is now mapped in retrieveItineraryForUpdate (was the
@@ -386,7 +386,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │         6 s, restores and un-queues the id from _agendaIdsToDelete). No per-card
 │   │   │         Saved/Unsaved badges any more.
 │   │   │       • Save = AUTOSAVE ONLY (no Save buttons): watch(JSON of itinerary) -> 'pending' ->
-│   │   │         1.5 s -> runSave (waits for drawer uploads, re-runs if edits landed mid-flight) ->
+│   │   │         1.5 s -> runSave (re-runs if edits landed mid-flight) ->
 │   │   │         header `save-chip` (pending = click to save now / saving / saved / error).
 │   │   │         beforeunload prompt while pending/saving. Drafts write localStorage instead.
 │   │   │       • Map is progressive: `hasGeo` (any item with coordinates/place/city) gates a
@@ -396,8 +396,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │         switch + OtpInput). Nothing auto-opens; PrivacyDialog.vue is no longer mounted.
 │   │   │       • Phone FAB (<=600px, Teleport to body) = "Add" + "Map", bottom offset
 │   │   │         `calc(var(--tabbar-h) + 12px)` so it clears BottomTabBar.
-│   │   │       • Guest draft (/travel/draft): add/edit are NOT auth-gated; AgendaDrawer gets
-│   │   │         `allow-images=false` (the image CDN needs a session). Sign-in migrates the draft.
+│   │   │       • Guest draft (/travel/draft): add/edit are NOT auth-gated. Sign-in migrates the draft.
 │   │   │       • Dead code dropped: table mode (TravelPlannerVTableColumns.ts no longer imported),
 │   │   │         PlannerSideNav.vue + PrivacyDialog.vue unused (files kept).
 │   │   ├── QuickAddInput.vue      — dashed one-line input, Enter/plus submits `submit(text)`
@@ -427,7 +426,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     `fndom-travel-map-tiles`. Controls styled with theme tokens (dark-mode safe).
 │   │   │     (`recommendations` prop / ghost pins / place-detail-panel were removed with Trip
 │   │   │     Recommendation.) `fitToVisible()` bounds the confirmed-items `markerGroup`.
-│   │   ├── AgendaDrawer.vue       — props dayCount/startKey/allowImages; Date field replaced by a
+│   │   ├── AgendaDrawer.vue       — props dayCount/startKey (no photo upload); Date field replaced by a
 │   │   │     Day select (0 = unscheduled); the planner derives `date` from `day` on save
 │   │   ├── BookingDrawer.vue      — built, wired in the store, still unmounted (viewer only shows
 │   │   │     Bookings when the API returns some)
@@ -484,9 +483,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── SLEEP  /sleep  — auth + feature
 │   │   └── HomeView.vue           — sleep log + AI screenshot parsing
 │   │
-│   │
-│   ├── IMAGE CDN  /imghost  — SYSTEM_R5
-│   │   └── HomeView.vue           — drag-drop upload → shareable Telegram CDN URL
 │   │
    ├── ADMIN  /admin  — SYSTEM_R5 only
 │   │   ├── AdminView.vue           — card launchpad; "Marketplace Pricing"
@@ -677,7 +673,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │       │         ingestion endpoint) — same uuid-as-public-id pattern as
 │       │         budget items; occurred_dt is stamped server-side (Date.now())
 │       │         rather than trusted from the Shortcut's own date format
-│       ├── /api/file          — upload, delete
 │       ├── /api/feature/*     — flags, toggle, admin
 │       ├── /api/auth/admin/*  — user list, role update
 │       ├── /api/meal/*        — log, range, photo
@@ -710,7 +705,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── lunarCalendar.ts       — Chinese lunar calendar conversion
 │
 ├── INTERFACES (src/interfaces/)  — 16 TypeScript interface files
-│   ├── Itinerary.ts / AgendaItem.ts / ItineraryBooking.ts / FileWithPreview.ts
+│   ├── Itinerary.ts / AgendaItem.ts / ItineraryBooking.ts
 │   ├── ResaleTransaction.model.ts
 │   ├── BusstopInformation.model.ts / BusRouteInformation.model.ts / MrtStationInformation.model.ts / BusArrivalTiming.model.ts
 │   ├── OneMapResult.model.ts

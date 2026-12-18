@@ -23,7 +23,6 @@ const row = (id: string, title: string, budget: unknown) => ({
   id,
   title,
   unknownTime: true,
-  files: [],
   ...(budget === 'absent' ? {} : { budget }),
 })
 

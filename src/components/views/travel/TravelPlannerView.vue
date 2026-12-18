@@ -39,7 +39,7 @@ import { useCityLabel } from '@/composables/useCityLabel'
 import { searchPlaces } from '@/composables/useGeocode'
 import { hasAgendaBudget } from '@/utilities/AgendaUtils'
 import { useI18n } from 'vue-i18n'
-import { Delete, Lock, Money, Camera, Check, Link, Edit, Share, MapLocation, Plus, ArrowDown, Sort } from '@element-plus/icons-vue'
+import { Delete, Lock, Money, Check, Link, Edit, Share, MapLocation, Plus, ArrowDown, Sort } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const nav = useNav()
@@ -220,7 +220,6 @@ const drawerVisible = ref(false)
 const drawerIsNew = ref(false)
 const drawerEditKey = ref<string | undefined>()
 const drawerItem = ref<AgendaItem | null>(null)
-const drawerUploading = ref(false)
 
 const makeBlankDraft = (day?: number, listType: 'todo' | 'place' = 'todo'): AgendaItem => ({
   _localIndex: `agenda-${Date.now()}`,
@@ -235,10 +234,6 @@ const makeBlankDraft = (day?: number, listType: 'todo' | 'place' = 'todo'): Agen
   unknownTime: true,
   startTime: undefined,
   endTime: undefined,
-  files: [],
-  _fileIdsToDelete: [],
-  _filesToInsert: [],
-  _agendaToFileMapping: [],
 })
 
 const openAddDrawer = (day?: number, listType: 'todo' | 'place' = 'todo') => {
@@ -264,9 +259,6 @@ const openEditDrawer = (item: AgendaItem) => {
     cityRaw,
     // null when unset: a later "save without touching the place" then sends null (no-op), never drops the key.
     coordinates: item.coordinates ?? null,
-    _filesToInsert: item._filesToInsert ?? [],
-    _fileIdsToDelete: item._fileIdsToDelete ?? [],
-    _agendaToFileMapping: item._agendaToFileMapping ?? [],
   }
   drawerVisible.value = true
 }
@@ -288,7 +280,6 @@ const onDrawerSave = (item: AgendaItem) => {
       if (next.id) { next._isDirty = true; itinerary.value._agendaIdsToUpdate?.push(next.id) }
     }
   }
-  fetchFileBlobs([next])
   drawerVisible.value = false
 }
 
@@ -316,28 +307,6 @@ const getCardTime = (item: AgendaItem) => {
   const end = et ? toHHMM(et) : null
   return end ? `${start} – ${end}` : start
 }
-
-const fileBlobs = ref<Map<string, string>>(new Map())
-const fetchFileBlobs = async (items: AgendaItem[]) => {
-  const allFiles = items.flatMap((item) => item.files ?? [])
-  if (!allFiles.length) return
-  await Promise.allSettled(
-    allFiles.map(async (file: any) => {
-      const shortCode = file.tgShortCode ?? file.tg_short_code
-      if (!file.uuid || !shortCode) return
-      if (fileBlobs.value.has(file.uuid)) return
-      const res = await HttpClient.get(ApiRoute.TG_IMG.GET(shortCode), { responseType: 'arraybuffer' }).catch(() => null)
-      if (res?.data) {
-        const bytes = new Uint8Array(res.data)
-        let binary = ''
-        bytes.forEach((b) => (binary += String.fromCharCode(b)))
-        const mime = ((res.headers?.['content-type'] as string | undefined) ?? 'image/jpeg').split(';')[0]
-        fileBlobs.value.set(file.uuid, `data:${mime};base64,${btoa(binary)}`)
-      }
-    }),
-  )
-}
-const cardImages = (item: AgendaItem) => (item.files ?? []).filter((f: any) => fileBlobs.value.get(f.uuid))
 
 // ── Packing ──────────────────────────────────────────────────────────────────
 const packingDrawerVisible = ref(false)
@@ -443,7 +412,6 @@ onMounted(async () => {
     nav.redirectTo('/travel/trips')
     return
   }
-  fetchFileBlobs(itinerary.value.agendaItems ?? [])
 })
 
 // ── Autosave (the only save path) ────────────────────────────────────────────
@@ -455,7 +423,6 @@ let skipNextWatch = true
 let inflight = false
 
 const runSave = async () => {
-  if (drawerUploading.value) { autoSaveTimer = setTimeout(runSave, 1500); return }
   if (inflight) return
   inflight = true
   saveStatus.value = 'saving'
@@ -743,22 +710,6 @@ const onChallengeChange = (code: string | undefined) => { itinerary.value.challe
                       </template>
                     </div>
                     <div v-if="item.desc" class="card-notes">{{ item.desc }}</div>
-                    <div v-if="cardImages(item).length" class="card-images">
-                      <el-image
-                        v-for="(file, fi) in cardImages(item)"
-                        :key="file.uuid ?? fi"
-                        :src="fileBlobs.get(file.uuid)"
-                        :preview-src-list="cardImages(item).map((f: any) => fileBlobs.get(f.uuid)).filter(Boolean)"
-                        :initial-index="fi"
-                        fit="cover"
-                        class="card-image-thumb"
-                        preview-teleported
-                        @click.stop
-                      />
-                    </div>
-                    <div v-else-if="(item.files ?? []).length" class="card-photo-chip">
-                      <el-icon><Camera /></el-icon> {{ t('travel.planner.photoCount', item.files!.length) }}
-                    </div>
                   </div>
                   <div class="card-actions" @click.stop>
                     <DayChipMenu :day="day.n" :day-count="dayCount" :start-key="startKey" @select="(d) => scheduleItem(item, d)" />
@@ -901,10 +852,8 @@ const onChallengeChange = (code: string | undefined) => { itinerary.value.challe
     :drawer-size="drawerSize"
     :day-count="dayCount"
     :start-key="startKey"
-    :allow-images="!isDraft"
     @save="onDrawerSave"
     @sync="onDrawerSync"
-    @uploading="(v: boolean) => (drawerUploading = v)"
   />
 
   <PackingDrawer
@@ -1450,35 +1399,6 @@ const onChallengeChange = (code: string | undefined) => { itinerary.value.challe
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   line-height: 1.45;
-}
-
-.card-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.card-image-thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  cursor: zoom-in;
-  flex-shrink: 0;
-}
-
-.card-image-thumb :deep(img) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.card-photo-chip {
-  font-size: 0.72rem;
-  color: var(--color-text-secondary, #888);
-  margin-top: 6px;
 }
 
 .card-actions {

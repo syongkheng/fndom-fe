@@ -56,7 +56,7 @@ describe('itinerary store — updateItinerary', () => {
     const store = useItineraryStore()
     store.setSessionId('sess-1')
     store.itinerary.bookings = [{ item: 'Hotel', remarks: null, price: null, nights: null, startDate: null }]
-    store.itinerary.agendaItems = [{ id: '9', title: 'Museum', coordinates: null, files: [] } as never]
+    store.itinerary.agendaItems = [{ id: '9', title: 'Museum', coordinates: null } as never]
 
     await store.updateItinerary()
     const body = wireBody()
@@ -99,7 +99,7 @@ describe('itinerary store — assignItemDay', () => {
 
   it('marks persisted items dirty and queues them for update', () => {
     const store = useItineraryStore()
-    store.itinerary.agendaItems = [{ id: '42', _localIndex: 'l1', title: 'Saved', date: '2026-12-01', day: 1, files: [] } as never]
+    store.itinerary.agendaItems = [{ id: '42', _localIndex: 'l1', title: 'Saved', date: '2026-12-01', day: 1 } as never]
     store.itinerary._agendaIdsToUpdate = []
     store.assignItemDay(store.itinerary.agendaItems[0], undefined, undefined)
 

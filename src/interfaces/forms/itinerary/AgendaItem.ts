@@ -1,12 +1,3 @@
-import type { FileWithPreview } from './FileWithPreview'
-
-interface FileInsertPayload {
-  uuid: string
-  tgShortCode: string
-  mimeType: string
-  name?: string
-  sizeInBytes?: number
-}
 
 interface AgendaItem {
   id?: string
@@ -30,15 +21,11 @@ interface AgendaItem {
   /** 0 is a real value; null = not set / cleared. */
   durationInHours?: number | null
   unknownTime: boolean
-  files: FileWithPreview[]
   /** 0 is a real amount (see hasAgendaBudget); null = not set / cleared (el-input-number emits null). */
   budget?: number | null
   day?: number
   date?: string
-  _fileIdsToDelete: string[]
-  _filesToInsert: FileInsertPayload[]
-  _agendaToFileMapping: string[]
   _isDirty?: boolean
 }
 
-export type { AgendaItem, FileInsertPayload }
+export type { AgendaItem }

@@ -15,7 +15,7 @@ import type { NoteItem } from '@/interfaces/forms/itinerary/NoteItem'
 import { GeneratorUtils } from '@/utilities/GeneratorUtils'
 
 export const useItineraryStore = defineStore('itinerary', () => {
-  const loadingStage = ref<'Storing Itinerary' | 'Uploading Files' | 'Completed' | ''>('')
+  const loadingStage = ref<'Storing Itinerary' | 'Completed' | ''>('')
   const itinerary = reactive<Itinerary>({
     id: undefined,
     idempotencyKey: '',
@@ -66,7 +66,7 @@ export const useItineraryStore = defineStore('itinerary', () => {
 
   const createItinerary = async (): Promise<{
     isSuccess: boolean
-    error: 'itinerary' | 'file' | 'auth' | undefined
+    error: 'itinerary' | 'auth' | undefined
     shortCode: string | undefined
   }> => {
     try {
@@ -77,15 +77,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
           itinerary.destinationRaw?.length > 0
             ? ListUtils.joinWithDelimiter(itinerary.destinationRaw, '-')
             : itinerary.destination,
-        agendaItems: itinerary.agendaItems.map((agendaItem) => ({
-          ...agendaItem,
-          files: [],
-          _agendaToFileMapping: agendaItem.files.map((file: any) => ({
-            uuid: file.uuid,
-            tgShortCode: file.tgShortCode ?? file.tg_short_code,
-          })),
-          _filesToInsert: agendaItem._filesToInsert ?? [],
-        })),
       }
 
       const response = await HttpClient.post(ApiRoute.ITINERARY.CREATE, payload)
@@ -106,9 +97,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
         if (itinerary.agendaItems[index]) {
           itinerary.agendaItems[index].id = String(agendaId)
           itinerary.agendaItems[index]._isDirty = false
-          itinerary.agendaItems[index]._filesToInsert = []
-          itinerary.agendaItems[index]._fileIdsToDelete = []
-          itinerary.agendaItems[index]._agendaToFileMapping = []
         }
       })
 
@@ -121,7 +109,7 @@ export const useItineraryStore = defineStore('itinerary', () => {
 
   const updateItinerary = async (): Promise<{
     isSuccess: boolean
-    error: 'itinerary' | 'file' | 'auth' | undefined
+    error: 'itinerary' | 'auth' | undefined
     shortCode: string | undefined
   }> => {
     try {
@@ -131,41 +119,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
           itinerary.destinationRaw?.length > 0
             ? ListUtils.joinWithDelimiter(itinerary.destinationRaw, '-')
             : itinerary.destination,
-        agendaItems: itinerary.agendaItems.map((agendaItem) => ({
-          ...agendaItem,
-          files: [],
-          _agendaToFileMapping: agendaItem.files.map((file: any) => ({
-            uuid: file.uuid,
-            tgShortCode: file.tgShortCode ?? file.tg_short_code,
-          })),
-          _filesToInsert: agendaItem._filesToInsert ?? [],
-        })),
-      }
-
-      // Handle file deletions
-      const deleteResponses = await Promise.all(
-        payload.agendaItems
-          .filter((agendaItem) => agendaItem._fileIdsToDelete?.length)
-          .map((agendaItem) =>
-            HttpClient.post(ApiRoute.FILE.DELETE, {
-              _fileIdsToDelete: agendaItem._fileIdsToDelete,
-            })
-              .then((res) => {
-                return res
-              })
-              .catch((err) => {
-                return err
-              }),
-          ),
-      )
-
-      // Check for auth errors in deletions
-      const authErrorInDeletions = deleteResponses.some(
-        (response) =>
-          response?.status === 403 && response?.response?.data?.message?.code === 'invalid-token',
-      )
-      if (authErrorInDeletions) {
-        return { isSuccess: false, error: 'auth', shortCode: undefined }
       }
 
       // Update itinerary
@@ -192,9 +145,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
         if (itinerary.agendaItems[index]) {
           itinerary.agendaItems[index].id = String(agendaId)
           itinerary.agendaItems[index]._isDirty = false
-          itinerary.agendaItems[index]._filesToInsert = []
-          itinerary.agendaItems[index]._fileIdsToDelete = []
-          itinerary.agendaItems[index]._agendaToFileMapping = []
         }
       })
 
@@ -207,21 +157,7 @@ export const useItineraryStore = defineStore('itinerary', () => {
         return { isSuccess: false, error: 'auth', shortCode: undefined }
       }
 
-      // Type guard for Axios-style error
-      const isAxiosError = (
-        err: unknown,
-      ): err is { response?: { data?: { shortCode?: string } } } => {
-        return typeof err === 'object' && err !== null && 'response' in err
-      }
-
-      // Extract shortCode safely
-      const shortCode = isAxiosError(error) ? error.response?.data?.shortCode : undefined
-
-      return {
-        isSuccess: false,
-        error: shortCode ? 'file' : 'itinerary',
-        shortCode: shortCode || undefined,
-      }
+      return { isSuccess: false, error: 'itinerary', shortCode: undefined }
     }
   }
 
@@ -229,7 +165,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
     itinerary.agendaItems?.push({ ...agendaItem, _localIndex: new Date().getTime().toString() })
   }
 
-  const getLimitForFileUpload = () => 2
   const setSessionId = (sessionId: string) => (itinerary.sessionId = sessionId)
   const onItineraryDateSelection = (dates: string[]) => {
     if (dates.length !== 2) return
@@ -376,10 +311,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
       unknownTime: true,
       startTime: undefined,
       endTime: undefined,
-      files: [],
-      _fileIdsToDelete: [],
-      _filesToInsert: [],
-      _agendaToFileMapping: [],
     }
     itinerary.agendaItems.push(item)
     return item
@@ -500,10 +431,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
       itinerary.numberOfPax = clonedRetrievedItinerary.numberOfPax
       itinerary.agendaItems = (clonedRetrievedItinerary.agendaItems ?? []).map((item: any) => ({
         ...item,
-        files: item.files ?? [],
-        _fileIdsToDelete: [],
-        _filesToInsert: [],
-        _agendaToFileMapping: [],
       }))
       itinerary.destinationRaw = clonedRetrievedItinerary.destinationRaw
         ? JSON.parse(clonedRetrievedItinerary.destinationRaw)
@@ -537,7 +464,6 @@ export const useItineraryStore = defineStore('itinerary', () => {
     loadingStage,
     itinerary,
     setSessionId,
-    getLimitForFileUpload,
     createItinerary,
     retrieveItinerary,
     resetItinerary,

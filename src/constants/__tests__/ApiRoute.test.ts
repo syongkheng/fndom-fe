@@ -29,10 +29,11 @@ describe('ApiRoute — qindom-aligned paths', () => {
     expect(ApiRoute.LTA.GET_NEAREST_MRT_STATIONS).toBe('/lta/mrt-stations/nearest')
   })
 
-  it('removed PPHS / MCP / FILE.CREATE_TG routes are gone', () => {
+  it('removed PPHS / MCP / FILE / image upload routes are gone', () => {
     expect(ApiRoute).not.toHaveProperty('PPHS')
     expect(ApiRoute).not.toHaveProperty('MCP_KEY')
-    expect(ApiRoute.FILE).not.toHaveProperty('CREATE_TG')
+    expect(ApiRoute).not.toHaveProperty('FILE')
+    expect(ApiRoute.TG_IMG).not.toHaveProperty('UPLOAD')
   })
 
   it('no route uses an underscore in a path segment', () => {

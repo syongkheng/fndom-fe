@@ -9,12 +9,9 @@ import {
   ElButton,
   ElTimePicker,
   ElInput,
-  ElUpload,
-  type UploadUserFile,
 } from 'element-plus'
 import { h } from 'vue'
-import { View, Delete, Upload } from '@element-plus/icons-vue'
-import { FileUtils } from '@/utilities/FileUtils'
+import { View, Delete } from '@element-plus/icons-vue'
 
 export function createTravelPlannerVTableColumns(
   addAgendaItem: () => void,
@@ -154,73 +151,6 @@ export function createTravelPlannerVTableColumns(
           placeholder: 'Remarks',
           size: 'small',
         })
-      },
-    },
-
-    {
-      key: 'Files',
-      title: 'Files',
-      dataKey: 'files',
-      width: 150,
-      cellRenderer: ({ rowData }) => {
-        if (rowData.isAddRow) {
-          return h('span', '')
-        }
-
-        if (!Array.isArray(rowData.files)) {
-          rowData.files = []
-        }
-
-        const fileCount = rowData.files.length
-
-        // Generate file icons
-        const fileIcons = rowData.files.map((_: any, index: any) => h(Document))
-
-        console.log('Rendering files for row:', rowData, 'File Icons:', fileIcons)
-
-        return h(
-          'div',
-          {
-            style: 'display:flex; align-items:center; justify-content:center; gap:6px;',
-          },
-          [
-            h(
-              ElUpload,
-              {
-                fileList: rowData.files,
-                'onUpdate:fileList': async (files: UploadUserFile[]) => {
-                  console.log('File list')
-                  // const processedFile = await FileUtils.convertFileToBase64(files[0].raw as File)
-                  // rowData.files = processedFile.map((f) => ({
-                  //   file: f.raw,
-                  //   previewUrl: URL.createObjectURL(f.raw),
-                  //   name: f.name,
-                  //   mimeType: f.raw.type,
-                  //   sizeInBytes: f.raw.size,
-                  //   status: 'uploaded',
-                  //   blob: processedFile,
-                  // }))
-                },
-                autoUpload: false,
-                showFileList: false,
-                limit: 2,
-              },
-              {
-                default: () =>
-                  h(ElButton, {
-                    size: 'small',
-                    type: 'primary',
-                    icon: Upload,
-                  }),
-              },
-            ),
-
-            // Render icons only if files exist
-            ...(fileCount > 0 ? fileIcons : []),
-
-            h('span', `${fileCount} file(s)`),
-          ],
-        )
       },
     },
 

@@ -28,10 +28,6 @@ const item = (n: number, title: string, budget: unknown) => ({
   title,
   day: 1,
   unknownTime: true,
-  files: [],
-  _fileIdsToDelete: [],
-  _filesToInsert: [],
-  _agendaToFileMapping: [],
   ...(budget === 'absent' ? {} : { budget }),
 })
 

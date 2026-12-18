@@ -163,12 +163,6 @@ const router = createRouter({
       beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
     },
     {
-      path: '/imghost',
-      name: 'imghost',
-      component: () => import('../components/views/imghost/HomeView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-    },
-    {
       path: '/bus',
       name: 'bus',
       component: () => import('../components/views/bus/HomeView.vue'),
