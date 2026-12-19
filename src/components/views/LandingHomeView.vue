@@ -16,7 +16,6 @@ const doorLines = computed(() => plan.walls.filter((w) => w.kind === 'door'))
 
 const modules = [
   { key: 'house', path: '/house' },
-  { key: 'budget', path: '/budget' },
 ] as const
 </script>
 
@@ -31,7 +30,6 @@ const modules = [
           <button type="button" class="bp-btn bp-btn--primary" @click="redirectTo('/house')">
             {{ t('landingHome.ctaPrimary') }} →
           </button>
-          <button type="button" class="bp-btn" @click="redirectTo('/budget')">{{ t('landingHome.ctaSecondary') }}</button>
         </div>
       </div>
 

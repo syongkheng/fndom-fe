@@ -71,15 +71,6 @@ onMounted(async () => {
         <div class="admin-card-arrow">→</div>
       </div>
 
-      <div class="admin-card" @click="router.push('/admin/log-searcher')">
-        <div class="admin-card-icon"><AppIcon name="search" /></div>
-        <div class="admin-card-body">
-          <div class="admin-card-title">{{ t('admin.logSearcher.cardTile') }}</div>
-          <div class="admin-card-desc">{{ t('admin.logSearcher.cardDesc') }}</div>
-        </div>
-        <div class="admin-card-arrow">→</div>
-      </div>
-
       <div class="admin-card" @click="router.push('/admin/telegram-log-subscriptions')">
         <div class="admin-card-icon"><AppIcon name="bell" /></div>
         <div class="admin-card-body">

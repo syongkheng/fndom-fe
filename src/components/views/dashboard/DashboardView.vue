@@ -5,8 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { Rank } from '@element-plus/icons-vue'
 import RecentTransactionsCard from './RecentTransactionsCard.vue'
 import HousePlanCard from './HousePlanCard.vue'
-import BudgetCard from './BudgetCard.vue'
-import LogSearchCard from './LogSearchCard.vue'
 import AdminPanelCard from './AdminPanelCard.vue'
 import { usePermission } from '@/composables/usePermission'
 import { useNav } from '@/hooks/useNav'
@@ -17,16 +15,14 @@ const nav = useNav()
 
 // Workbench panels. Stale ids in localStorage (e.g. the old 'travelPlanning' or
 // 'recentTransactions') are filtered out by loadOrder, and any new id is appended.
-type WidgetId = 'transactions' | 'budget' | 'housePlan' | 'adminPanel' | 'logSearch'
+type WidgetId = 'transactions' | 'housePlan' | 'adminPanel'
 
 const WIDGETS: Record<WidgetId, { component: unknown; requiresRole?: string; span: number }> = {
   transactions: { component: markRaw(RecentTransactionsCard), span: 2 },
-  budget: { component: markRaw(BudgetCard), span: 2 },
   housePlan: { component: markRaw(HousePlanCard), span: 2 },
   adminPanel: { component: markRaw(AdminPanelCard), requiresRole: 'SYSTEM_R5', span: 1 },
-  logSearch: { component: markRaw(LogSearchCard), requiresRole: 'SYSTEM_R5', span: 1 },
 }
-const DEFAULT_ORDER: WidgetId[] = ['transactions', 'budget', 'housePlan', 'adminPanel', 'logSearch']
+const DEFAULT_ORDER: WidgetId[] = ['transactions', 'housePlan', 'adminPanel']
 const MIN_SPAN = 1
 
 const today = computed(() =>
@@ -43,7 +39,7 @@ const greeting = computed(() => {
 })
 
 // One tip per day, rotating — a small reason to come back and poke around.
-const TIP_COUNT = 4
+const TIP_COUNT = 2
 const tip = computed(() => {
   const day = Math.floor(Date.now() / 86_400_000)
   return t(`dashboard.workbench.tip${(day % TIP_COUNT) + 1}`)
@@ -51,7 +47,6 @@ const tip = computed(() => {
 
 const TILES = [
   { key: 'house', icon: 'home', path: '/house', tint: '#E8452C' },
-  { key: 'budget', icon: 'wallet', path: '/budget', tint: '#F2A81D' },
   { key: 'pay', icon: 'card', path: '/apple-pay', tint: '#7A5AF8' },
 ] as const
 
@@ -424,7 +419,7 @@ onBeforeUnmount(() => {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-top: 18px;
 }
@@ -499,12 +494,6 @@ onBeforeUnmount(() => {
   font-size: 1.15rem;
   font-weight: 800;
   color: var(--color-heading);
-}
-
-@media (max-width: 900px) {
-  .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 560px) {

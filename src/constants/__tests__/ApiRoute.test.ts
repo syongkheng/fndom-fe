@@ -2,15 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { ApiRoute } from '@/constants/ApiRoute'
 
 describe('ApiRoute — qindom-aligned paths', () => {
-  it('budget mutations are /:id/update|delete, items /item/:itemId/update, leave is /:id/leave', () => {
-    expect(ApiRoute.BUDGET.RENAME('b1')).toBe('/budget/b1/update')
-    expect(ApiRoute.BUDGET.DELETE('b1')).toBe('/budget/b1/delete')
-    expect(ApiRoute.BUDGET.UPDATE_ITEM('b1', 'i1')).toBe('/budget/b1/item/i1/update')
-    expect(ApiRoute.BUDGET.DELETE_ITEM('b1', 'i1')).toBe('/budget/b1/item/i1/delete')
-    expect(ApiRoute.BUDGET.REMOVE_COLLABORATOR('b1', 5)).toBe('/budget/b1/collaborator/5/delete')
-    expect(ApiRoute.BUDGET.LEAVE('b1')).toBe('/budget/b1/leave')
-  })
-
   it('SS key revoke and LTA nearby routes exist', () => {
     expect(ApiRoute.SS_KEY.REVOKE_API_KEY).toBe('/ss-key/api-key/delete')
     expect(ApiRoute.LTA.GET_NEARBY_BUS_STOPS).toBe('/lta/bus-stops/nearby')
@@ -19,6 +10,7 @@ describe('ApiRoute — qindom-aligned paths', () => {
 
   it('removed PPHS / MCP / FILE / image upload routes are gone', () => {
     expect(ApiRoute).not.toHaveProperty('PPHS')
+    expect(ApiRoute).not.toHaveProperty('BUDGET')
     expect(ApiRoute).not.toHaveProperty('MCP_KEY')
     expect(ApiRoute).not.toHaveProperty('FILE')
     expect(ApiRoute.TG_IMG).not.toHaveProperty('UPLOAD')

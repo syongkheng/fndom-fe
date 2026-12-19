@@ -34,7 +34,6 @@ const route = useRoute()
 const links = computed(() => [
   { key: 'workbench', label: t('nav.workbench'), path: '/', show: true },
   { key: 'house', label: t('nav.house'), path: '/house', show: true },
-  { key: 'budget', label: t('nav.budget'), path: '/budget', show: true },
   { key: 'applePay', label: t('nav.applePay'), path: '/apple-pay', show: isAuthenticated.value },
   { key: 'camera', label: t('nav.camera'), path: '/camera', show: isAuthenticated.value },
   { key: 'analytics', label: t('nav.analytics'), path: '/analytics', show: isAuthenticated.value && analyticsSystems.value.length > 0 },

@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones get `BottomTabBar.vue` (fixed, 4 tabs; `--tabbar-h` var offsets main + /house height). Workbench has hero banner (daily tip), quick-entry tiles + Surprise-me. Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, budget tables, flat plan, itinerary). Nav = Workbench, House, Budget, Apple Pay, Admin. Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Redesign (House + Budget, blueprint style): `/` is now a workbench home (transactions, flat plan). Nav = Workbench, House, Apple Pay, Admin. Budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed). Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 
 
 ```
@@ -107,7 +107,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     card component (not descendants), so a card's own click-to-
 │   │   │     navigate keeps working untouched under the handles. Widget card
 │   │   │     components (RecentTransactionsCard/
-│   │   │     BudgetCard/AdminPanelCard/LogSearchCard) all had their old
+│   │   │     AdminPanelCard) all had their old
 │   │   │     `max-width: 300-340px` cap removed (`width/height: 100%;
 │   │   │     box-sizing: border-box` instead) so they actually grow to fill
 │   │   │     a wider `--col-span` grid cell.
@@ -122,24 +122,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │         off getUser(req).id or the api-key-resolved equivalent) —
 │   │   │         see the qindom MINDMAP's SS API KEY MGMT / APPLE PAY
 │   │   │         DASHBOARD sections.
-│   │   │       • BudgetCard.vue (2026-09-22, always shown, no role gate) —
-│   │   │         simple click-through card → /budget.
-│   │   │       • LogSearchCard.vue (`hasRole('SYSTEM_R5')` only) — a small
-│   │   │         "Request ID → search" input that navigates to
-│   │   │         /admin/log-searcher?requestId=<id> (LogSearcherView auto-runs
-│   │   │         the search from that query param on mount). Same
-│   │   │         admin/SYSTEM_R5 endpoint as the standalone /admin/log-searcher
-│   │   │         page — this is just a shortcut entry point from the
-│   │   │         dashboard, not a separate backend path. Also fetches GET
-│   │   │         ApiRoute.ADMIN.RECENT_REQUEST_LOGS(3) on mount → qindom's
-│   │   │         RequestLogSearch.recent() (newest N requests overall,
-│   │   │         lightweight DTO, no raw tree) and lists them compactly
-│   │   │         (method + path + colored status icon via
-│   │   │         src/utilities/LogStatusIcon.ts — shared with
-│   │   │         LogSearcherView.vue's tree rendering) below the search box;
-│   │   │         rows open that request. Also a "N errors in 7 days" badge
-│   │   │         (ADMIN.REQUEST_LOG_SUMMARY) linking to the log browser.
-│   │   │         Both fetches fail silently (passive background fetch).
 │   │   │       • AdminPanelCard.vue (`hasRole('SYSTEM_R5')` only) — a simple
 │   │   │         card linking to /admin.
 │   │   │     useNav().redirectToDashboard() now goes here (used to just
@@ -158,20 +140,13 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     src/ss-api-key/SsApiKey.*, mounted at /api/ss-key (was /api/baby)
 │   │   ├── /health                health → health/GarminHealthView — personal
 │   │   │     Garmin sleep/stress dashboard, not linked in public footer
-│   │   ├── /budget                budget → budget/BudgetListView — list of
-│   │   │     owned + shared budget tables
-│   │   ├── /budget/:sessionId     budget-table → budget/BudgetTableView —
-│   │   │     Notion-style budgeting table (Category/To Buy/Bought/All tabs),
-│   │   │     soft-deleted rows, owner + collaborator access (see qindom
-│   │   │     MINDMAP's BUDGET section: tb_budget_table/_item/_collaborator)
 │   │   └── /apple-pay             apple-pay → applepay/ApplePayDashboardView
 │   │         — table of transactions logged by the bank-SMS Shortcut
 │   │         (ingested via qindom's api-key-gated /v2/ss/ap/sms, see
 │   │         siri-shortcut/ApplePay.v2.controller.ts; the V1 "When Apple Pay
 │   │         is used" route was removed Nov 2026, old v1 rows still list),
 │   │         plus manual entries, with a per-row
-│   │         category el-select (filterable + allow-create, same pattern as
-│   │         Budget's) and a category filter above the table
+│   │         category el-select (filterable + allow-create, same pattern) and a category filter above the table
 │   │
 │   ├── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │   │   ├── /admin                 admin → AdminView
@@ -191,14 +166,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
 │   ├── featureFlags.ts     — fetch + cache feature flags
-│   ├── budget.ts           — budget table CRUD (tables/items/collaborators);
-│   │         activeTable holds the currently open table's items in-place so
-│   │         BudgetItemTable's inline el-input/-number edits mutate it directly;
-│   │         deleteItem snapshots the deleted item into lastDeletedItem + a
-│   │         10s setTimeout (cleared/replaced on the next delete or on
-│   │         fetchTable for a different session) — undoDelete() (button click
-│   │         or BudgetTableView's Ctrl+Z) hits the restore endpoint and splices
-│   │         the item back into activeTable.items, re-sorted by sortOrder
 │   ├── applepay.ts         — fetch/list Apple Pay transactions + updateCategory
 │   │         (splices the updated row back in by its uuid-based `id`);
 │   │         deleteTransaction returns the removed row snapshot (or null);
@@ -331,38 +298,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   └── ResalePriceSection.vue
 │   │
 │   ├── TRAVEL — removed 2026-12-19 (trip planner, /travel/*); restore from git history if needed
-│   ├── BUDGET  /budget  — auth required
-│   │   ├── BudgetListView.vue     — "My Tables" + "Shared with Me" grids,
-│   │   │     create-table dialog (name + a required main-category/template
-│   │   │     select: home_reno/wedding/travel/other — BudgetTemplates.ts;
-│   │   │     fixes which preset category list the table's items get, see
-│   │   │     BudgetTableView below); template icon (BudgetIconSvg.ts, via
-│   │   │     TravelIcon.vue) shown on each card and in the create dialog
-│   │   ├── BudgetTableView.vue    — table header (inline-editable name, owner
-│   │   │     only, template icon), collaborator avatars + Share dialog (invite
-│   │   │     by email, owner-only add/remove), Category/To Buy/Bought/All tab
-│   │   │     bar, sum-budget/sum-actual footer (per active tab, hidden on
-│   │   │     Category); categoryOptions computed merges the table's template
-│   │   │     preset list with any custom categories already used, passed down
-│   │   │     to every BudgetItemTable instance; window keydown listener
-│   │   │     (mounted/unmounted here, not per-row-table) turns Ctrl/Cmd+Z into
-│   │   │     budgetStore.undoDelete() whenever canUndoDelete is true
-│   │   └── BudgetItemTable.vue    — reusable row renderer (used for the 3 flat
-│   │         tabs and once per category group under Category); every cell is
-│   │         always-editable (el-input/-input-number bound straight to the
-│   │         store item, saved on blur/change — no separate edit-mode toggle);
-│   │         category is an el-select (filterable + allow-create) over the
-│   │         categoryOptions prop, not free text; status is a clickable el-tag
-│   │         toggling to_buy/bought (toast.success on change, via useToast);
-│   │         trailing "+ add" row creates a new item inline; delete calls
-│   │         budgetStore.deleteItem then toast.action(...) — a ring+Undo-button
-│   │         toast (see common/Toast.vue below), duration BUDGET_UNDO_WINDOW_MS,
-│   │         whose button calls budgetStore.undoDelete(). BudgetTableView's
-│   │         window keydown listener (Ctrl/Cmd+Z) calls the same store method
-│   │         independently — both are safe to race (undoDelete() no-ops once
-│   │         lastDeletedItem is already cleared) — and additionally calls
-│   │         toast.dismissActionToasts() so a stale Undo button doesn't linger.
-│   │
 │   ├── APPLE PAY  /apple-pay  — auth required
 │   │   └── ApplePayDashboardView.vue — flat el-table of transactions ingested
 │   │         from the Shortcut, newest first; a category filter (el-select)
@@ -371,8 +306,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         allow-create, categoryOptions merges ApplePayCategories.ts'
 │   │         starter list with whatever's already been used), calling
 │   │         applepay store's updateCategory on change — v-model binds
-│   │         straight to the row object from the store's array, same
-│   │         mutate-in-place pattern as BudgetItemTable
+│   │         straight to the row object from the store's array, mutate-in-place
 │   │
 │   ├── MEAL  /meal  — auth + feature
 │   │   └── HomeView.vue
@@ -395,19 +329,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   ├── UserManagementView.vue
 │   │   ├── TgImageAdminView.vue    (/admin/tg-image)
 │   │   ├── AnalyticsAccessView.vue  (/admin/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
-│   │   ├── LogSearcherView.vue  (/admin/log-searcher) — paste a req_xxxxx
-│   │   │     Request ID, hits GET ApiRoute.ADMIN.SEARCH_REQUEST_LOG →
-│   │   │     qindom's RequestLogSearch (qindom's own daily request-log files,
-│   │   │     kept 7 days then deleted; personal data masked / secrets
-│   │   │     "[Redacted]" by qindom at source, so nothing is redacted here).
-│   │   │     Structured view (stage timeline, "what went wrong" + stack) or raw.
-│   │   │     Reads a ?requestId= query param on mount and auto-searches — used
-│   │   │     by the Dashboard's LogSearchCard and Telegram alert links.
-│   │   │     Before a search: "Last 7 days" browser — status filter (Errors
-│   │   │     default / 5xx / 4xx / All), method + path filters, day chips with
-│   │   │     counts (ADMIN.REQUEST_LOG_SUMMARY), cursor "Load more"
-│   │   │     (ADMIN.LIST_REQUEST_LOGS; query built by utilities/RequestLogQuery.ts).
-│   │   │     "Browse logs" link returns from a result to the browser.
 │   │   └── TelegramLogSubscriptionView.vue  (/admin/telegram-log-subscriptions) —
 │   │         real matrix: one row per backend module (imghost/analytics/applepay/
 │   │         etc, ~20+ from qindom's TelegramLogModules.ts registry — row label
@@ -469,17 +390,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         raw ElMessage lines up with this). This is the app's single
 │   │         standardised toast surface — call useToast() from anywhere
 │   │         instead of ElMessage or a bespoke per-feature toast component
-│   │         (the budget module's delete/undo toast used to be one; see
-│   │         BudgetItemTable above)
 │   ├── navigations/
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (Workbench, House, Budget, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
+│   │   │     links (Workbench, House, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
 │   │   │     SVG theme toggle, login/profile, hamburger (<800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
 │   │   │     listens to scroll).
-│   │   ├── FooterNavigation.vue   — modules (House/Budget/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
-│   │   ├── MobileNavigation.vue   — numbered drawing-index menu: Home, House, Budget, Apple Pay, Admin
+│   │   ├── FooterNavigation.vue   — modules (House/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
+│   │   ├── MobileNavigation.vue   — numbered drawing-index menu: Home, House, Apple Pay, Admin
 │   │   └── SideNavigation.vue     — (commented out)
 │   ├── dialogs/
 │   │   ├── LoadingDialog.vue
@@ -520,7 +439,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │         toast with a button (optional `ring: true` + `duration` to also draw
 │         a countdown ring around the icon — see common/Toast.vue). Rendered
 │         by the single <ToastHost /> mounted in App.vue — this replaced a
-│         mix of raw ElMessage() calls and a one-off budget-only UndoToast
+│         mix of raw ElMessage() calls and a one-off UndoToast
 │         component; new code should call this instead of ElMessage directly
 │
 ├── HOOKS (src/hooks/)
@@ -536,22 +455,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │       ├── /api/auth/*        — preflight, login, register, verify, password
 │       ├── /api/pfp/*         — profile photo, country
 │       ├── /api/lta/*         — bus services, live bus arrival timing (/timing), nearby bus stops, nearest MRT
-│       ├── /api/budget/*      — table CRUD, item CRUD (soft delete + a restore
-│       │         endpoint that flips record_status back to 'A', used by the
-│       │         10s undo-delete toast/Ctrl+Z), collaborator add/remove by
-│       │         email (owner only); owner or active collaborator can
-│       │         read/edit items (see qindom's Budget.service.ts assertAccess).
-│       │         Items never expose their auto-increment DB id — every item
-│       │         response's "id" is actually tb_budget_item.uuid (generated on
-│       │         create, same pattern as tb_budget_table.session_id), and
-│       │         that's what /item/:itemId/... routes match on. Table list
-│       │         summaries (GET /api/budget) similarly carry only sessionId,
-│       │         never the table's own auto-increment id.
 │       ├── /api/applepay/*    — GET list + POST :id/category (mw.auth, the
 │       │         web dashboard), backed by the same ApplePayService as
 │       │         qindom's api-key-gated /v2/ss/ap/sms (the Shortcuts
 │       │         ingestion endpoint) — same uuid-as-public-id pattern as
-│       │         budget items; occurred_dt is stamped server-side (Date.now())
+│       │         the other public ids; occurred_dt is stamped server-side (Date.now())
 │       │         rather than trusted from the Shortcut's own date format
 │       ├── /api/feature/*     — flags, toggle, admin
 │       ├── /api/auth/admin/*  — user list, role update
@@ -612,8 +520,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ```
 
 ## Workbench (2026-11-02, route '/')
-DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `budget` (BudgetCard: 3 newest tables with
-actual/budget bar, via budget store), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
+DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
 store),
-`adminPanel` + `logSearch` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
+`adminPanel` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
 `dashboard.workbench.*` keys. At <=500px every slot is forced to span 1 (a span-2 in a 1-col grid would add a column).

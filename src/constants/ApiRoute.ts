@@ -26,11 +26,6 @@ export const ApiRoute = {
   ADMIN: {
     LIST_USERS: `/auth/admin/users`,
     UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
-    SEARCH_REQUEST_LOG: (requestId: string) => `/auth/admin/request-logs/${requestId}`,
-    RECENT_REQUEST_LOGS: (limit: number) => `/auth/admin/recent-request-logs?limit=${limit}`,
-    /** Filtered list over the kept days; build the query with `requestLogListQuery()` (utilities/RequestLogQuery). */
-    LIST_REQUEST_LOGS: (query: string) => `/auth/admin/request-logs${query ? `?${query}` : ''}`,
-    REQUEST_LOG_SUMMARY: `/auth/admin/request-logs/summary`,
   },
   CONTACT: {
     MESSAGE: `/contact/message`,
@@ -46,20 +41,6 @@ export const ApiRoute = {
     ADMIN_LIST: `/auth/admin/telegram-log-subscriptions`,
     ADMIN_TOGGLE: (chatId: number, moduleKey: string) =>
       `/auth/admin/telegram-log-subscriptions/${chatId}/${moduleKey}`,
-  },
-  BUDGET: {
-    GET_ALL: `/budget`,
-    CREATE: `/budget`,
-    RETRIEVE_BY_ID: (sessionId: string) => `/budget/${sessionId}`,
-    RENAME: (sessionId: string) => `/budget/${sessionId}/update`,
-    DELETE: (sessionId: string) => `/budget/${sessionId}/delete`,
-    CREATE_ITEM: (sessionId: string) => `/budget/${sessionId}/item`,
-    UPDATE_ITEM: (sessionId: string, itemId: string) => `/budget/${sessionId}/item/${itemId}/update`,
-    DELETE_ITEM: (sessionId: string, itemId: string) => `/budget/${sessionId}/item/${itemId}/delete`,
-    RESTORE_ITEM: (sessionId: string, itemId: string) => `/budget/${sessionId}/item/${itemId}/restore`,
-    ADD_COLLABORATOR: (sessionId: string) => `/budget/${sessionId}/collaborator`,
-    REMOVE_COLLABORATOR: (sessionId: string, userId: number) => `/budget/${sessionId}/collaborator/${userId}/delete`,
-    LEAVE: (sessionId: string) => `/budget/${sessionId}/leave`,
   },
   HOUSE_LAYOUT: {
     GET_ALL: `/house-layout`,

@@ -146,8 +146,8 @@ describe('privacy wording — 7-day logs, masking, no heartbeat', () => {
     expect(zh.privacy.sections.retention.p1).toContain('服务器日志保留 7 天')
   })
 
-  it('analytics p3 says personal details are masked before logging, in both locales', () => {
-    expect(en.privacy.sections.analytics.p3).toMatch(/Before anything is written to those logs/)
+  it('analytics p3 says request contents are never logged and personal details are masked, in both locales', () => {
+    expect(en.privacy.sections.analytics.p3).toMatch(/never the contents of what you send/)
     expect(en.privacy.sections.analytics.p3).toMatch(/masked/)
     expect(zh.privacy.sections.analytics.p3).toContain('遮盖')
   })

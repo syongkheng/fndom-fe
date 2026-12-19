@@ -63,18 +63,6 @@ const router = createRouter({
       beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
     },
     {
-      path: '/budget',
-      name: 'budget',
-      component: () => import('../components/views/budget/BudgetListView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-    },
-    {
-      path: '/budget/:sessionId',
-      name: 'budget-table',
-      component: () => import('../components/views/budget/BudgetTableView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-    },
-    {
       path: '/apple-pay',
       name: 'apple-pay',
       component: () => import('../components/views/applepay/ApplePayDashboardView.vue'),
@@ -96,12 +84,6 @@ const router = createRouter({
       path: '/admin/tg-image',
       name: 'admin-tg-image',
       component: () => import('../components/views/admin/TgImageAdminView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-    },
-    {
-      path: '/admin/log-searcher',
-      name: 'admin-log-searcher',
-      component: () => import('../components/views/admin/LogSearcherView.vue'),
       beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
     },
     {
