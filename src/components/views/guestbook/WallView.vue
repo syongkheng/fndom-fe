@@ -321,12 +321,7 @@ onUnmounted(() => {
           <kbd aria-hidden="true">{{ shortcut }}</kbd>
           {{ t(`guestbook.moments.name.${command}`) }}
         </button>
-        <button
-          v-if="index"
-          type="button"
-          class="wall-cue"
-          @click="onFullscreen"
-        >
+        <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
       </div>
