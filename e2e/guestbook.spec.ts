@@ -171,7 +171,25 @@ test.describe('guest phone', () => {
     expect(urls).toEqual([])
   })
 
-  test('tells a full guestbook apart from a full table', async ({ page }) => {
+  for (const [query, label] of [
+    ['', 'no table'],
+    ['?t=99', 'a table that does not exist'],
+  ]) {
+    test(`joins at the entrance with ${label}, without asking`, async ({ page }) => {
+      const { sent } = await stubApi(page)
+      await page.goto(`/g/${TOKEN}${query}`)
+      await expect(page.getByText('Entrance', { exact: true })).toBeVisible()
+      await expect(page.getByRole('combobox')).toHaveCount(0)
+      await page.getByLabel('Your nickname').fill('May')
+      await page.getByRole('button', { name: 'Join the party' }).click()
+      await expect(page.getByRole('button', { name: 'Change look' })).toBeVisible()
+      await expect(page.getByText('Entrance', { exact: true })).toBeVisible()
+      expect(sent.find((r) => r.path.endsWith(TOKEN) && r.body)?.body).toMatchObject({ tableNo: 0 })
+      await shot(page, 'guest-entrance')
+    })
+  }
+
+  test('says when the guestbook is full', async ({ page }) => {
     await stubApi(page)
     await page.route(`${API}/guestbook/join/*`, (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
@@ -328,7 +346,7 @@ test.describe('owner', () => {
     await page.getByRole('button', { name: 'Create guestbook' }).click()
     await expect(page).toHaveURL(/\/guestbook\/5$/)
     expect(posted[0].body).toEqual({ title: 'Mei & Jun', tableCount: 10 })
-    await expect(page.getByRole('img', { name: 'QR code for the guest link' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'QR code for the entrance link' })).toBeVisible()
     await expect(page.getByText(new RegExp(`/g/${TOKEN}$`))).toBeVisible()
   })
 

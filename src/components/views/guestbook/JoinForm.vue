@@ -7,6 +7,7 @@ import type { GuestbookPublicEvent } from '@/interfaces/Guestbook.model'
 import { failureOf, useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import { randomAvatar } from '@/utilities/guestbook/avatar'
 import { parseTableParam } from '@/utilities/guestbook/links'
+import { ENTRANCE_TABLE_NO, seatLabel } from '@/utilities/guestbook/seat'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import AvatarBuilder from './AvatarBuilder.vue'
 
@@ -15,36 +16,26 @@ const { t } = useI18n()
 const toast = useToast()
 const store = useGuestbookGuestStore()
 
+// only the QR says which table; without one (or when it is full) the guest starts at the entrance
 const scanned = parseTableParam(props.tableParam, props.info.tableCount)
-const isFull = (n: number) => props.info.fullTables.includes(n)
+const table = scanned && !props.info.fullTables.includes(scanned) ? scanned : ENTRANCE_TABLE_NO
 
 const nickname = ref('')
-const table = ref<number | undefined>(scanned && !isFull(scanned) ? scanned : undefined)
 const avatar = ref(randomAvatar())
 const sending = ref(false)
 
-// the table from the QR stays fixed unless it cannot be used
-const pickTable = computed(() => !scanned || isFull(scanned))
 const nameTooLong = computed(() => textLength(nickname.value.trim()) > NICKNAME_MAX_LENGTH)
-const canJoin = computed(
-  () => !isBlank(nickname.value) && !nameTooLong.value && !!table.value && !isFull(table.value),
-)
+const canJoin = computed(() => !isBlank(nickname.value) && !nameTooLong.value)
 
 async function submit() {
   if (!canJoin.value || sending.value) return
   sending.value = true
   try {
-    await store.join(nickname.value.trim(), table.value!, avatar.value)
+    await store.join(nickname.value.trim(), table, avatar.value)
   } catch (error) {
-    // two different limits: this table, or the whole guestbook
     const { code, typeOfError } = failureOf(error)
-    let message = 'guestbook.join.failed'
-    if (typeOfError === 'limit' && code === 'invalid_request_tableNo') {
-      table.value = undefined
-      message = 'guestbook.join.tableFull'
-    } else if (typeOfError === 'limit' && code === 'invalid_request_guests') {
-      message = 'guestbook.join.full'
-    }
+    const full = typeOfError === 'limit' && code === 'invalid_request_guests'
+    const message = full ? 'guestbook.join.full' : 'guestbook.join.failed'
     toast.error(t(message))
   } finally {
     sending.value = false
@@ -72,25 +63,7 @@ async function submit() {
       </small>
     </label>
 
-    <div v-if="pickTable" class="join-field">
-      <span>{{ t('guestbook.join.table') }}</span>
-      <p v-if="scanned" class="join-warning" role="alert">{{ t('guestbook.join.tableFull') }}</p>
-      <el-select
-        v-model="table"
-        size="large"
-        :placeholder="t('guestbook.join.chooseTable')"
-        :aria-label="t('guestbook.join.table')"
-      >
-        <el-option
-          v-for="n in info.tableCount"
-          :key="n"
-          :value="n"
-          :label="t(isFull(n) ? 'guestbook.tableIsFull' : 'guestbook.table', { n })"
-          :disabled="isFull(n)"
-        />
-      </el-select>
-    </div>
-    <p v-else class="bp-label">{{ t('guestbook.table', { n: table }) }}</p>
+    <p class="bp-label">{{ seatLabel(t, table, info.tableCount) }}</p>
 
     <h2 class="join-heading">{{ t('guestbook.avatar.title') }}</h2>
     <AvatarBuilder v-model="avatar" />
@@ -112,15 +85,10 @@ async function submit() {
   gap: 16px;
 }
 
-.join-notice,
-.join-warning {
+.join-notice {
   margin: 0;
   font-size: 0.85rem;
   color: var(--color-text-secondary);
-}
-
-.join-warning {
-  color: var(--color-danger);
 }
 
 .join-privacy {
@@ -154,8 +122,7 @@ async function submit() {
   font-size: 1.1rem;
 }
 
-.join :deep(.el-input__wrapper),
-.join :deep(.el-select__wrapper) {
+.join :deep(.el-input__wrapper) {
   min-height: 44px;
 }
 

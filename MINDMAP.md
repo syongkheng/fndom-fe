@@ -65,14 +65,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
 │   ├── /g/:token?t=<table>    guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone:
-│   │     notice, nickname, AvatarBuilder (+ on-device selfie colours), MessageForm (screen text 100 /
+│   │     notice, nickname (never asks for a table: it comes from the QR's `?t`, else the
+│   │     entrance, `utilities/guestbook/seat`), AvatarBuilder (+ on-device selfie colours), MessageForm (screen text 100 /
 │   │     secret note 500, 3 sends), PhoneController (hold-to-walk, say hi / greeting).
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n]` rehearses with fake guests. Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
 │   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
 │   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
-│   │     "not found"): SessionSettings, SessionLinks (general guest link + QR, wall link, printable table
+│   │     "not found"): SessionSettings, SessionLinks (entrance link + QR, wall link, printable table
 │   │     QRs, `qrcode`), ModerationList (incl. secret notes, CSV), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
@@ -181,7 +182,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
-│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement), world (table layout, walking),
+│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement), world (table layout, entrance strip, walking), seat (table or entrance = 0),
 │     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
 │     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
 │

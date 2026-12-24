@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { AVATAR_PARTS, HAIR_PALETTE, SKIN_PALETTE } from '@/constants/Guestbook'
 import { randomAvatar } from '../avatar'
 import { BUBBLE_MS, BubbleQueue, placeBubble, placeNames } from '../bubbles'
+import { createDemo } from '../demo'
+import { ENTRANCE_TABLE_NO, seatOf } from '../seat'
 import { joinLink, parseTableParam, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
@@ -222,5 +224,26 @@ describe('bubbles', () => {
       second.y >= first.y + first.height ||
       second.y + second.height <= first.y
     expect(apart).toBe(true)
+  })
+})
+
+describe('the entrance', () => {
+  it('takes guests without a table, or whose table has gone', () => {
+    expect([seatOf(3, 5), seatOf(5, 5), seatOf(6, 5), seatOf(0, 5)]).toEqual([3, 5, 0, 0])
+  })
+
+  it('has its own strip below every table, for any table count', () => {
+    for (const count of [1, 12, 50]) {
+      const { cells, entrance } = layoutWorld(count, 1512, 982)
+      for (const cell of cells) {
+        expect(cell.cy + cell.height / 2).toBeLessThanOrEqual(entrance.y + 0.5)
+      }
+    }
+  })
+
+  it('is in the demo', () => {
+    const { snapshot } = createDemo({ title: 'T', names: ['a'], messages: ['m'] }, 3)
+    const guests = snapshot.type === 'snapshot' ? snapshot.guests : []
+    expect(guests.filter((g) => g.tableNo === ENTRANCE_TABLE_NO).length).toBeGreaterThan(0)
   })
 })

@@ -1,6 +1,7 @@
 /** Fake guests for rehearsing the wall (`?demo`): no server involved. */
 import type { GuestbookWallServerMessage, GuestbookAction } from '@/interfaces/Guestbook.model'
 import { randomAvatar } from './avatar'
+import { ENTRANCE_TABLE_NO } from './seat'
 
 export interface DemoCopy {
   title: string
@@ -29,7 +30,10 @@ export function createDemo(copy: DemoCopy, tableCount: number, random: () => num
     createdAt: Date.now(),
   })
 
-  const guests = Array.from({ length: tableCount * 4 }, (_, i) => guest((i % tableCount) + 1))
+  const guests = [
+    ...Array.from({ length: tableCount * 4 }, (_, i) => guest((i % tableCount) + 1)),
+    ...Array.from({ length: 6 }, () => guest(ENTRANCE_TABLE_NO)),
+  ]
   const snapshot: GuestbookWallServerMessage = {
     type: 'snapshot',
     title: copy.title,
@@ -46,7 +50,8 @@ export function createDemo(copy: DemoCopy, tableCount: number, random: () => num
     next(): GuestbookWallServerMessage {
       const roll = random()
       if (roll < 0.03 && nextGuestId <= tableCount * 8) {
-        return { type: 'guest_joined', guest: guest(Math.floor(random() * tableCount) + 1) }
+        // some arrive without a table
+        return { type: 'guest_joined', guest: guest(Math.floor(random() * (tableCount + 1))) }
       }
       if (roll < 0.1) return { type: 'message_added', message: message(pick(guestIds)) }
       return { type: 'action', guestId: pick(guestIds), action: pick(ACTIONS) }

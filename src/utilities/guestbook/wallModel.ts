@@ -6,15 +6,18 @@ import type {
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
 import { BubbleQueue } from './bubbles'
-import { ROAM, seatOffset, walk, type Point } from './world'
+import { ENTRANCE_TABLE_NO, seatOf } from './seat'
+import { entranceSpot, ROAM, seatOffset, walk, walkFloor, type Point } from './world'
 
 export const HI_MS = 2500
 
 export interface WallActor {
   guest: GuestbookGuest
-  /** Seat at the table, in arrival order. */
+  /** Where they are: a table number, or 0 for the entrance. */
+  table: number
+  /** Seat at that table (or spot at the entrance), in arrival order. */
   seat: number
-  /** Steps walked away from the seat, in cell fractions. */
+  /** Steps walked away from the seat: cell fractions at a table, floor fractions at the entrance. */
   walked: Point
   /** Where the sprite is drawn now; glides towards seat + walked. */
   position: Point
@@ -31,19 +34,24 @@ export class WallModel {
   /** Highest an avatar may stand, in cell fractions: below it, its head stays out of the row above. */
   private top = -ROAM.y
 
-  /** `height` of a sprite as a fraction of the table's area, known once the screen is laid out. */
-  setSpriteHeight(height: number): void {
+  /** Highest a guest from the entrance may stand, in floor fractions. */
+  private floorTop = 0
+
+  /** A sprite's height as a fraction of a table's area and of the floor, once the screen is laid out. */
+  setSpriteHeight(height: number, floorHeight = 0): void {
     this.top = Math.max(-ROAM.y, height - 0.5)
+    this.floorTop = floorHeight
   }
 
   apply(message: GuestbookWallServerMessage): void {
     switch (message.type) {
       case 'snapshot':
-        this.applySnapshot(message.guests, message.messages)
         this.setState(message)
+        this.applySnapshot(message.guests, message.messages)
         break
       case 'event_updated':
         this.setState(message)
+        this.reseat()
         break
       case 'guest_joined':
       case 'guest_updated':
@@ -99,6 +107,7 @@ export class WallModel {
     else {
       this.actors.set(guest.id, {
         guest,
+        table: ENTRANCE_TABLE_NO,
         seat: -1,
         walked: { x: 0, y: 0 },
         position: { x: 0, y: 0 },
@@ -111,28 +120,41 @@ export class WallModel {
   private reseat(): void {
     const seats = new Map<number, number>()
     for (const actor of [...this.actors.values()].sort((a, b) => a.guest.id - b.guest.id)) {
-      const seat = seats.get(actor.guest.tableNo) ?? 0
-      seats.set(actor.guest.tableNo, seat + 1)
-      if (actor.seat === seat) continue
+      const table = seatOf(actor.guest.tableNo, this.state.tableCount)
+      const seat = seats.get(table) ?? 0
+      seats.set(table, seat + 1)
+      if (actor.seat === seat && actor.table === table) continue
       const isNew = actor.seat < 0
+      // sent to (or back from) the entrance: the steps were measured against another area
+      const moved = !isNew && actor.table !== table
+      actor.table = table
       actor.seat = seat
-      if (isNew) actor.position = this.target(actor)
+      if (moved) actor.walked = { x: 0, y: 0 }
+      if (isNew || moved) actor.position = this.target(actor)
     }
   }
 
+  private home(actor: WallActor): Point {
+    return actor.table === ENTRANCE_TABLE_NO ? entranceSpot(actor.seat) : seatOffset(actor.seat)
+  }
+
   target(actor: WallActor): Point {
-    const home = seatOffset(actor.seat)
-    return { x: home.x + actor.walked.x, y: Math.max(this.top, home.y + actor.walked.y) }
+    const home = this.home(actor)
+    const top = actor.table === ENTRANCE_TABLE_NO ? this.floorTop : this.top
+    return { x: home.x + actor.walked.x, y: Math.max(top, home.y + actor.walked.y) }
   }
 
   private act(guestId: number, action: string): void {
     const actor = this.actors.get(guestId)
     if (!actor || this.state.isPaused) return
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
-      const home = seatOffset(actor.seat)
+      const home = this.home(actor)
       // start from where the avatar is shown, so the first step away from the top edge counts
       const from = { x: actor.walked.x, y: this.target(actor).y - home.y }
-      actor.walked = walk(home, from, action, this.top)
+      actor.walked =
+        actor.table === ENTRANCE_TABLE_NO
+          ? walkFloor(home, from, action, this.floorTop)
+          : walk(home, from, action, this.top)
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
     } else if (action === 'say_greeting') {

@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { MAX_TABLE_COUNT, TITLE_MAX_LENGTH } from '@/constants/Guestbook'
-import { failureOf } from '@/stores/guestbookGuest'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 
@@ -33,10 +32,8 @@ async function save(changes: Parameters<typeof store.save>[0]) {
   try {
     await store.save(changes)
     toast.success(t('guestbook.admin.saved'))
-  } catch (error) {
-    const { code, typeOfError } = failureOf(error)
-    const inUse = code === 'invalid_request_tableCount' && typeOfError === 'limit'
-    toast.error(t(inUse ? 'guestbook.admin.tablesInUse' : 'guestbook.admin.saveFailed'))
+  } catch {
+    toast.error(t('guestbook.admin.saveFailed'))
   } finally {
     saving.value = false
   }

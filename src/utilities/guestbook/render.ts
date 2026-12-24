@@ -23,6 +23,7 @@ const C = {
   name: '#e9e2f2',
   bubble: '#fbf4e8',
   bubbleName: '#9a4a63',
+  rug: '#3d2c42',
 }
 
 const BRIDE: GuestbookAvatar = {
@@ -71,6 +72,16 @@ export function drawBackdrop(
   ctx.fillStyle = C.stageEdge
   ctx.fillRect(stage.x, floorTop + stage.height * 0.34, stage.width, 4)
 
+  // the way in: a rug with a doorpost at each end
+  const door = layout.entrance
+  ctx.fillStyle = C.rug
+  ctx.beginPath()
+  ctx.roundRect(door.x, door.y, door.width, door.height, [18, 18, 0, 0])
+  ctx.fill()
+  ctx.fillStyle = C.stageEdge
+  ctx.fillRect(door.x + 6, door.y, 5, door.height)
+  ctx.fillRect(door.x + door.width - 11, door.y, 5, door.height)
+
   // strings of fairy lights across the top
   ctx.fillStyle = C.light
   const span = width / 6
@@ -105,6 +116,7 @@ function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, label: string): vo
 
 export interface FrameLabels {
   table: (n: number) => string
+  entrance: string
   hi: string
 }
 
@@ -123,9 +135,14 @@ export function drawFrame(
 ): void {
   const { scale, stage, cells } = layout
   const crowd = new Map<number, number>()
-  for (const { guest } of model.actors.values()) {
-    crowd.set(guest.tableNo, (crowd.get(guest.tableNo) ?? 0) + 1)
-  }
+  for (const { table } of model.actors.values()) crowd.set(table, (crowd.get(table) ?? 0) + 1)
+
+  const door = layout.entrance
+  ctx.fillStyle = C.light
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = `800 ${Math.round(Math.max(14, door.height * 0.24))}px ${FONT}`
+  ctx.fillText(labels.entrance, door.x + 24, door.y + door.height / 2, door.width * 0.14)
 
   // the couple on the stage, with the title above them
   const coupleScale = Math.max(2, Math.round(stage.height / 48))
@@ -154,9 +171,9 @@ export function drawFrame(
   const nameSize = Math.max(10, Math.min(16, (cells[0]?.height ?? 0) * 0.065))
 
   for (const actor of model.actors.values()) {
-    const cell = cells[actor.guest.tableNo - 1]
-    if (!cell) continue
-    const { x, y } = feet(actor, cell)
+    const cell = cells[actor.table - 1]
+    if (actor.table && !cell) continue
+    const { x, y } = feet(actor, layout)
     anchors.set(actor.guest.id, { x, head: y - 23 * scale })
     items.push({
       y,
@@ -167,10 +184,14 @@ export function drawFrame(
         drawAvatar(ctx, actor.guest.avatar, x, y - bob, scale, step)
       },
     })
-    if (cell.width >= ROOMY_CELL && (crowd.get(actor.guest.tableNo) ?? 0) <= 12) {
+    // a crowd too thick for names: bubbles still say who is speaking
+    const roomy = cell
+      ? cell.width >= ROOMY_CELL && (crowd.get(actor.table) ?? 0) <= 12
+      : (crowd.get(actor.table) ?? 0) <= 30
+    if (roomy) {
       ctx.font = `700 ${nameSize}px ${FONT}`
       const text = actor.guest.nickname
-      const width = Math.min(ctx.measureText(text).width, cell.width * 0.28)
+      const width = Math.min(ctx.measureText(text).width, cell ? cell.width * 0.28 : 90)
       names.push({ text, x, y: y + 1, width })
     }
   }
@@ -192,11 +213,12 @@ export function drawFrame(
   if (!model.state.isPaused) drawBubbles(ctx, model, anchors, size)
 }
 
-function feet(actor: WallActor, cell: Cell) {
-  return {
-    x: cell.cx + actor.position.x * cell.width,
-    y: cell.cy + actor.position.y * cell.height,
-  }
+function feet(actor: WallActor, { cells, floor }: WorldLayout) {
+  const cell = cells[actor.table - 1]
+  const { x, y } = actor.position
+  return cell
+    ? { x: cell.cx + x * cell.width, y: cell.cy + y * cell.height }
+    : { x: floor.x + x * floor.width, y: floor.y + y * floor.height }
 }
 
 function roundBox(ctx: CanvasRenderingContext2D, box: Box, radius: number): void {

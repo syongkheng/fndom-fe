@@ -88,4 +88,35 @@ describe('WallModel', () => {
     model.tick(0)
     expect(model.bubbles.visible.map((b) => b.messageId)).toEqual([5])
   })
+
+  it('keeps guests without a table at the entrance, free to roam the floor', () => {
+    const model = loaded()
+    model.setSpriteHeight(0.33, 0.1)
+    model.apply({ type: 'guest_joined', guest: guest(3, 0) })
+    const actor = model.actors.get(3)!
+    expect(actor.table).toBe(0)
+    expect(model.target(actor).y).toBeGreaterThan(0.9)
+    for (let i = 0; i < 60; i++) {
+      model.apply({ type: 'action', guestId: 3, action: 'up' })
+      model.apply({ type: 'action', guestId: 3, action: 'left' })
+    }
+    // as far as the far corner, but not onto the stage
+    expect(model.target(actor).y).toBeCloseTo(0.1)
+    expect(model.target(actor).x).toBeCloseTo(0.015)
+    model.apply({ type: 'action', guestId: 3, action: 'down' })
+    expect(model.target(actor).y).toBeGreaterThan(0.1)
+  })
+
+  it('moves guests to the entrance when their table goes, and back when it returns', () => {
+    const model = new WallModel()
+    model.apply({ type: 'snapshot', ...state, guests: [guest(1, 2), guest(2, 0)], messages: [] })
+    model.apply({ type: 'action', guestId: 1, action: 'left' })
+    model.apply({ type: 'event_updated', ...state, tableCount: 1 })
+    const actor = model.actors.get(1)!
+    expect([actor.table, actor.seat, actor.walked]).toEqual([0, 0, { x: 0, y: 0 }])
+    expect(model.actors.get(2)!.seat).toBe(1)
+    expect(actor.position).toEqual(model.target(actor))
+    model.apply({ type: 'event_updated', ...state })
+    expect([actor.table, actor.seat]).toEqual([2, 0])
+  })
 })

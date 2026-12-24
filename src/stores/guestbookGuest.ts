@@ -184,9 +184,6 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       const failure = failureOf(error)
       if (failure.code === 'guestbook_closed') phase.value = 'closed'
       if (failure.status === 404) phase.value = 'invalid'
-      if (failure.code === 'invalid_request_tableNo' && failure.typeOfError === 'limit') {
-        info.value?.fullTables.push(tableNo)
-      }
       throw error
     }
   }

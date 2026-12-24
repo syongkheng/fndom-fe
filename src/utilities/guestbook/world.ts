@@ -17,6 +17,10 @@ export interface Cell {
 export interface WorldLayout {
   stage: { x: number; y: number; width: number; height: number }
   cells: Cell[]
+  /** The whole floor below the stage: where guests at the entrance roam, in fractions of it. */
+  floor: { x: number; y: number; width: number; height: number }
+  /** The strip at the foot of the floor that no table uses. */
+  entrance: { x: number; y: number; width: number; height: number }
   /** Integer pixel size of one sprite pixel. */
   scale: number
 }
@@ -28,7 +32,15 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   const stage = { x: width * 0.2, y: margin, width: width * 0.6, height: stageHeight - margin }
   const top = stageHeight + margin
   const areaWidth = width - margin * 2
-  const areaHeight = height - top - margin
+  const floor = { x: margin, y: top, width: areaWidth, height: height - top - margin }
+  const doorHeight = Math.round(height * 0.11)
+  const entrance = {
+    x: width * 0.18,
+    y: floor.y + floor.height - doorHeight,
+    width: width * 0.64,
+    height: doorHeight,
+  }
+  const areaHeight = floor.height - doorHeight
 
   // the column count whose cells hold the largest 6:5 box
   let columns = 1
@@ -60,7 +72,7 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
     })
   }
   const scale = Math.max(1, Math.min(5, Math.floor(Math.min(cellWidth / 70, cellHeight / 60))))
-  return { stage, cells, scale }
+  return { stage, cells, floor, entrance, scale }
 }
 
 /** Feet position of a seat around the table, in cell fractions from the centre. */
@@ -93,4 +105,30 @@ export function walk(
     x: clamp(home.x + walked.x + dx, ROAM.x) - home.x,
     y: Math.max(top, clamp(home.y + walked.y + dy, ROAM.y)) - home.y,
   }
+}
+
+/** Where the nth guest at the entrance stands, in floor fractions: two rows, filling from the middle, with room for nicknames below. */
+export function entranceSpot(seat: number): Point {
+  const perRow = 10
+  const column = seat % perRow
+  const aside = Math.ceil(column / 2) * (column % 2 ? -1 : 1)
+  const row = Math.floor(seat / perRow) % 2
+  return { x: 0.53 + aside * 0.045, y: 0.95 - row * 0.055 }
+}
+
+const FLOOR_STEP = { x: 0.03, y: 0.045 }
+const FLOOR_EDGE = 0.015
+
+/** Like `walk`, but across the whole floor; `top` keeps a guest off the stage. */
+export function walkFloor(
+  home: Point,
+  walked: Point,
+  direction: 'up' | 'down' | 'left' | 'right',
+  top: number,
+): Point {
+  const dx = direction === 'left' ? -FLOOR_STEP.x : direction === 'right' ? FLOOR_STEP.x : 0
+  const dy = direction === 'up' ? -FLOOR_STEP.y : direction === 'down' ? FLOOR_STEP.y : 0
+  const x = Math.max(FLOOR_EDGE, Math.min(1 - FLOOR_EDGE, home.x + walked.x + dx))
+  const y = Math.max(top, Math.min(1, home.y + walked.y + dy))
+  return { x: x - home.x, y: y - home.y }
 }

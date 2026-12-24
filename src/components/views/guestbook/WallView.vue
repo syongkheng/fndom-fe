@@ -92,7 +92,8 @@ function relayout() {
   el.height = Math.round(size.height * ratio)
   layout = layoutWorld(model.state.tableCount, size.width, size.height)
   const cell = layout.cells[0]
-  if (cell) model.setSpriteHeight((SPRITE_HEIGHT * layout.scale) / cell.height)
+  const sprite = SPRITE_HEIGHT * layout.scale
+  if (cell) model.setSpriteHeight(sprite / cell.height, sprite / layout.floor.height)
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width
@@ -118,6 +119,7 @@ function loop(now: number) {
   ctx.imageSmoothingEnabled = false
   drawFrame(ctx, model, layout, size, now, {
     table: (n) => t('guestbook.table', { n }),
+    entrance: t('guestbook.entrance'),
     hi: t('guestbook.wall.hi'),
   })
 }
