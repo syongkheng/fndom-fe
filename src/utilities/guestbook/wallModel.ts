@@ -1,5 +1,9 @@
-/** The wall's state: applies server messages and advances movement and bubbles. No DOM in here. */
+/**
+ * The wall's state: applies server messages and advances movement, bubbles and the day's moments.
+ * No DOM in here.
+ */
 import type {
+  GuestbookCue,
   GuestbookGuest,
   GuestbookState,
   GuestbookWallMessage,
@@ -7,6 +11,7 @@ import type {
 } from '@/interfaces/Guestbook.model'
 import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
+import { Director } from './moments'
 import { doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './world'
 
 /** How long a name is sure to show after its guest moved, waved or spoke. */
@@ -34,6 +39,7 @@ export class WallModel {
   actors = new Map<number, WallActor>()
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
+  director = new Director()
   private loaded = false
   /** Standing places and the highest an avatar may stand, once the screen is laid out. */
   private spots: Point[] = []
@@ -84,7 +90,19 @@ export class WallModel {
       case 'action':
         this.act(message.guestId, message.action)
         break
+      case 'cue':
+        this.play(message.cue)
+        break
     }
+  }
+
+  /** One of the day's moments, sent by the couple's phone or picked at the screen itself. */
+  play(cue: GuestbookCue): void {
+    this.director.play(cue, this.actors.keys())
+  }
+
+  playAll(): void {
+    this.director.playAll(this.actors.keys())
   }
 
   private setState({ title, tableCount, isOpen, isPaused }: GuestbookState): void {
@@ -156,6 +174,8 @@ export class WallModel {
   }
 
   tick(elapsedMs: number): void {
+    // the couple's own moments go on even while guests' messages are paused
+    this.director.tick(elapsedMs, this.actors.keys())
     const glide = Math.min(1, elapsedMs / 180)
     for (const actor of this.actors.values()) {
       const goal = this.target(actor)
@@ -175,7 +195,9 @@ export class WallModel {
       actor.hiRemaining = Math.max(0, actor.hiRemaining - elapsedMs)
       actor.nameRemaining = Math.max(0, actor.nameRemaining - elapsedMs)
     }
-    // paused: bubbles are held back, their time does not run
-    if (!this.state.isPaused) this.bubbles.tick(elapsedMs, [...this.messages.values()])
+    // paused, or posing for the photo: bubbles are held back, their time does not run
+    if (!this.state.isPaused && !this.director.holdsNotes) {
+      this.bubbles.tick(elapsedMs, [...this.messages.values()])
+    }
   }
 }

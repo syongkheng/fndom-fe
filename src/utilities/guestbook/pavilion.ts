@@ -1,9 +1,18 @@
 /** Original pixel art: the white rotunda the couple stand in, dressed for the day. */
+import { cakeTable, champagneTower, iceBucket } from './banquet'
 import { bush, rose } from './flora'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
-import { pedestal, steps, urn } from './stonework'
+import { steps } from './stonework'
 import type { Area } from './world'
+
+/** Where the cake and the champagne tower stand, either side of the rotunda: their feet, art pixels. */
+export function banquetSpots({ x, y, width, height }: Area) {
+  const cx = Math.round(x + width / 2)
+  const beside = Math.round(width / 2) + 18
+  const foot = Math.round(y + height) + 7
+  return { cake: { x: cx + beside, y: foot }, tower: { x: cx - beside, y: foot } }
+}
 
 /** Fairy lights strung under the roof, in art pixels. */
 export const pavilionLights = ({ x, y, width }: Area) =>
@@ -112,12 +121,10 @@ export function pavilion(b: Brush, box: Area, ground: number, stageHeight: numbe
     b.dot(P.gold[0], x, y)
   }
 
-  // a broad plinth and steps down to the walk, with urns either side
+  // a broad plinth and steps down to the walk, with the reception laid out either side
   steps(b, cx, deck, ground + 2, half * 1.08, half * 1.34, 4)
-  for (const side of [-1, 1]) {
-    const x = cx + side * (half + 16)
-    const height = Math.round(tall * 0.34)
-    pedestal(b, x, deck + 7, 10, height)
-    urn(b, x, deck + 6 - height, 95 + side)
-  }
+  const { cake, tower } = banquetSpots(box)
+  cakeTable(b, cake.x, cake.y)
+  champagneTower(b, tower.x, tower.y)
+  iceBucket(b, tower.x - 22, tower.y + 1)
 }

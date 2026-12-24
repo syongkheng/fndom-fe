@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
-import { BUBBLE_MS, CLOSE_REPLACED, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
+import { BUBBLE_MS, CLOSE_REPLACED, GREET_COOLDOWN_MS, MOMENT_MS } from '@/constants/Guestbook'
 import {
   findSession,
   readSession,
@@ -14,7 +14,9 @@ import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/
 import type {
   GuestbookAction,
   GuestbookAvatar,
+  GuestbookCue,
   GuestbookMe,
+  GuestbookMoment,
   GuestbookOwnMessage,
   GuestbookPhoneServerMessage,
   GuestbookPublicEvent,
@@ -44,6 +46,9 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** Seconds until the wall will take "show my message" again; it ignores a repeat before then. */
   const greetWait = ref(0)
   let greetTimer: ReturnType<typeof setInterval> | undefined
+  /** What is playing on the wall, so a guest knows to look up. */
+  const moment = ref<GuestbookMoment | null>(null)
+  let momentTimer: ReturnType<typeof setTimeout> | undefined
 
   let joinToken = ''
   let guestbookId: number | null = null
@@ -68,6 +73,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       } else if (message.type === 'event_updated') {
         const { title, tableCount, isOpen, isPaused } = message
         me.value.event = { title, tableCount, isOpen, isPaused }
+      } else if (message.type === 'cue') {
+        showMoment(message.cue)
       }
     },
     onRefused(code) {
@@ -97,8 +104,24 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     }, 1000)
   }
 
+  function clearMoment() {
+    clearTimeout(momentTimer)
+    moment.value = null
+  }
+
+  /** Said on the phone for as long as the wall takes to play it. */
+  function showMoment(cue: GuestbookCue) {
+    if (cue === 'lights') return
+    clearMoment()
+    // stopping, or a moment a newer server knows and this phone does not
+    if (cue === 'stop' || !(cue in MOMENT_MS)) return
+    moment.value = cue
+    momentTimer = setTimeout(clearMoment, MOMENT_MS[cue])
+  }
+
   function forget() {
     clearGreetWait()
+    clearMoment()
     socket.close()
     guestToken = null
     me.value = null
@@ -151,6 +174,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     socket.close()
     clearTimeout(retryTimer)
     clearGreetWait()
+    clearMoment()
     joinToken = token
     guestbookId = null
     guestToken = null
@@ -256,6 +280,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     left = true
     clearTimeout(retryTimer)
     clearGreetWait()
+    clearMoment()
     socket.close()
   }
 
@@ -267,6 +292,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     connection,
     replaced,
     greetWait,
+    moment,
     load,
     join,
     resumeStored,

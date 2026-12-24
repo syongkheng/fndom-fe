@@ -7,6 +7,7 @@ import type {
   GuestbookAdminEvent,
   GuestbookAdminGuest,
   GuestbookAdminMessage,
+  GuestbookCue,
   GuestbookSummary,
 } from '@/interfaces/Guestbook.model'
 
@@ -94,6 +95,11 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const rotateJoinLink = () => update(ADMIN.ROTATE_JOIN_LINK)
   const rotateWallKey = () => update(ADMIN.ROTATE_WALL_KEY)
 
+  /** Asks every open wall screen to play something, and says how many heard. */
+  async function playMoment(cue: GuestbookCue): Promise<number> {
+    return (await post(ADMIN.CUE(event.value!.id), { cue })).screens
+  }
+
   async function remove() {
     await post(ADMIN.DELETE(event.value!.id))
     clear()
@@ -135,6 +141,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     save,
     rotateJoinLink,
     rotateWallKey,
+    playMoment,
     remove,
     setHidden,
     deleteMessage,

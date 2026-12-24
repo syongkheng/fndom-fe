@@ -31,6 +31,30 @@ function loaded() {
 }
 
 describe('WallModel', () => {
+  it('plays what the couple send, even while messages are paused', () => {
+    const model = loaded()
+    model.apply({ type: 'event_updated', ...state, isPaused: true })
+    model.apply({ type: 'cue', cue: 'cake' })
+    model.tick(500)
+    expect([model.director.moment, model.director.elapsed]).toEqual(['cake', 500])
+    model.apply({ type: 'cue', cue: 'stop' })
+    expect(model.director.moment).toBeNull()
+  })
+
+  it('holds the notes, and their time, while the photo is taken', () => {
+    const model = loaded()
+    model.apply({ type: 'message_added', message: message(1, 1) })
+    model.tick(0)
+    model.apply({ type: 'cue', cue: 'photo' })
+    model.tick(4000)
+    const left = model.bubbles.visible[0].remaining
+    model.tick(5000)
+    expect(model.bubbles.visible[0].remaining).toBe(left)
+    model.tick(10_000)
+    model.tick(1000)
+    expect(model.bubbles.visible[0]?.remaining ?? 0).toBeLessThan(left)
+  })
+
   it('gives each guest a standing place and ignores ids it does not know', () => {
     const model = loaded()
     expect([...model.actors.values()].map((a) => a.position)).toEqual(SPOTS.slice(0, 2))

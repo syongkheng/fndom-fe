@@ -32,6 +32,15 @@ describe('guestbook owner store', () => {
     ])
   })
 
+  it('sends a moment to the screens and says how many heard', async () => {
+    get.mockImplementation(reply)
+    post.mockReturnValue(ok({ screens: 2 }))
+    const store = useGuestbookAdminStore()
+    await store.load(3)
+    expect(await store.playMoment('cake')).toBe(2)
+    expect(post).toHaveBeenCalledWith('/guestbook/admin/events/3/cue', { cue: 'cake' })
+  })
+
   it('drops a slow answer for a guestbook no longer asked for', async () => {
     let release: (() => void) | undefined
     get.mockImplementation((path: string) =>

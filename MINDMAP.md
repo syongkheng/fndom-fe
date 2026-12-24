@@ -70,12 +70,16 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     notice, AvatarPreview, nickname (one QR per guestbook; no table seats), Join, then AvatarBuilder (+ on-device selfie colours) folded in
 │   │     Collapsible "Change look"; MessageForm (screen text 100 / secret note 500, 3 sends, inline "Sent"),
 │   │     PhoneController (hold-to-walk, say hi / "Show my message" with the wall's cooldown mirrored in the store).
+│   │     While a moment plays on the wall, a line says so (store.moment, from the socket's `cue`).
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
-│   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests. Contract: qindom/docs/guestbook-protocol.md.
+│   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
+│   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
+│   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
 │   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
 │   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
-│   │     "not found"): SessionControls (open/pause), ModerationList (incl. secret notes, CSV;
+│   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
+│   │     POST /guestbook/admin/events/:id/cue), ModerationList (incl. secret notes, CSV;
 │   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
 │   │     SessionLinks (guest QR + link and wall link, each in a Collapsible; Print of the one QR stays
 │   │     outside, `qrcode`), delete.
@@ -186,7 +190,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
-│     movement, bubbles), bubbles (max 3, queue, idle rotation, placement clear of
+│     movement, bubbles, moments), moments (Director: which of MOMENTS plays and for how long, play-all, evening,
+│     bouquet catcher; where it puts the couple), bubbles (max 3, queue, idle rotation, placement clear of
 │     tables/guests, countdown ring), world (scenery tables either side of the walk, entrance, fountain/hedge walls, standing places
 │     among the tables, walking), sprite (original code-drawn avatar, outlined; each look painted once and cached),
 │     render (canvas: backdrop, then each frame), selfie (region average → palette),
@@ -196,7 +201,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │     palette (colour ramps), flora (foliage, roses, cypresses, hedges), stonework (balustrades, urns, steps,
 │     paving), garden (sky, woodland, terraces, lawns, walk, court, aisle), pavilion (rotunda), fountain (+ moving
 │     water), entrance (flower arch, foreground) → the backdrop, painted once per size; tables (+ vase: dressed
-│     table with chairs, one cached image each), ambient (petals, butterflies, lights; off for reduced motion).
+│     table with chairs, one cached image each), ambient (petals, butterflies/fireflies, lights; off for reduced motion).
+│   The couple and the day: couple (bride/groom sprites by pose), banquet (cake, champagne tower, lanterns),
+│     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the
+│     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
+│     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
 │   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session

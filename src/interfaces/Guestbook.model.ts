@@ -1,5 +1,5 @@
 /** Shapes of the digital guestbook API and sockets — see qindom docs/guestbook-protocol.md. */
-import type { AVATAR_PARTS } from '@/constants/Guestbook'
+import type { AVATAR_PARTS, MOMENTS } from '@/constants/Guestbook'
 
 export type HairStyle = (typeof AVATAR_PARTS.hair)[number]
 export type TopStyle = (typeof AVATAR_PARTS.top)[number]
@@ -18,6 +18,10 @@ export interface GuestbookAvatar {
 }
 
 export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say_greeting'
+
+export type GuestbookMoment = (typeof MOMENTS)[number]
+/** What the owner can ask of the wall: a moment, the evening lights, or stop. */
+export type GuestbookCue = GuestbookMoment | 'lights' | 'stop'
 
 export interface GuestbookState {
   title: string
@@ -72,10 +76,12 @@ export type GuestbookWallServerMessage =
   | { type: 'message_removed'; messageId: number }
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'action'; guestId: number; action: GuestbookAction }
+  | { type: 'cue'; cue: GuestbookCue }
 
 export type GuestbookPhoneServerMessage =
   | { type: 'ready'; isPaused: boolean }
   | ({ type: 'event_updated' } & GuestbookState)
+  | { type: 'cue'; cue: GuestbookCue }
 
 /** One of the owner's guestbooks, as listed. */
 export interface GuestbookSummary extends GuestbookState {

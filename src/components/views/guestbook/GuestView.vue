@@ -130,6 +130,14 @@ onUnmounted(() => {
           </button>
         </section>
 
+        <p
+          class="guest-moment"
+          :class="store.moment ? 'bp-panel' : 'guest-moment--none'"
+          aria-live="polite"
+        >
+          {{ store.moment ? t(`guestbook.controller.moment.${store.moment}`) : '' }}
+        </p>
+
         <template v-if="editing">
           <AvatarPreview v-model="editing" />
           <AvatarBuilder v-model="editing" />
@@ -213,6 +221,24 @@ onUnmounted(() => {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.guest-moment {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+/* kept in the page, so that what appears in it is read out */
+.guest-moment--none {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .guest-edit {

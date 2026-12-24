@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest'
+import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
+import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
+import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, type Pose } from '../couple'
+import { drawEffects, drawProps, type Show } from '../festivities'
+import { pixel } from '../garden'
+import { APART, coupleAt, Director, FLIGHT_MS, marks, THROW_MS } from '../moments'
+import { floorSpots, lanterns, layoutWorld } from '../world'
+
+const layout = layoutWorld(12, 1512, 982)
+const stage = marks(layout)
+const run = (director: Director, ms: number, guests = [1, 2, 3]) => {
+  for (let t = 0; t < ms; t += 100) director.tick(100, guests)
+}
+
+describe('the director', () => {
+  it('plays a moment to its end, and a new one replaces it', () => {
+    const director = new Director()
+    director.play('cake', [])
+    run(director, 1000)
+    expect([director.moment, director.elapsed]).toEqual(['cake', 1000])
+    director.play('kiss', [])
+    expect([director.moment, director.elapsed, director.serial]).toEqual(['kiss', 0, 2])
+    run(director, MOMENT_MS.kiss)
+    expect(director.moment).toBeNull()
+  })
+
+  it('stops, switches the lights and ignores what it does not know', () => {
+    const director = new Director()
+    director.play('dance', [])
+    director.play('lights', [])
+    director.play('a_moment_of_the_future' as GuestbookMoment, [])
+    expect([director.moment, director.evening]).toEqual(['dance', true])
+    run(director, 3000)
+    expect(director.dusk).toBe(1)
+    director.play('stop', [])
+    director.play('lights', [])
+    run(director, 3000)
+    expect([director.moment, director.evening, director.dusk]).toEqual([null, false, 0])
+  })
+
+  it('brings the evening for the finale and gives the day back', () => {
+    const director = new Director()
+    director.play('finale', [])
+    run(director, 2000)
+    expect(director.dusk).toBe(1)
+    run(director, MOMENT_MS.finale)
+    expect([director.moment, director.dusk]).toEqual([null, 0])
+  })
+
+  it('plays the whole day in order, with a breath between', () => {
+    const director = new Director()
+    director.playAll([1])
+    const seen: (GuestbookMoment | null)[] = []
+    for (let t = 0; t < 180_000; t += 100) {
+      if (seen.at(-1) !== director.moment) seen.push(director.moment)
+      director.tick(100, [1])
+    }
+    expect(seen.filter(Boolean)).toEqual([...MOMENTS])
+    expect(seen).toHaveLength(MOMENTS.length * 2)
+    expect(director.playingAll).toBe(false)
+  })
+
+  it('throws the bouquet to one of the guests there, and copes with none', () => {
+    const director = new Director()
+    director.play('bouquet', [7, 8, 9], () => 0.99)
+    expect(director.catcher).toBe(9)
+    director.play('bouquet', [], () => 0.5)
+    expect(director.catcher).toBeNull()
+  })
+})
+
+describe('the couple', () => {
+  const home = (side: number) => ({ x: stage.home.x + side * APART, y: stage.home.y })
+
+  it.each(MOMENTS)('ends %s where they began, without a jump', (moment) => {
+    let last = coupleAt(moment, MOMENT_MS[moment], stage)
+    expect(last.bride).toMatchObject(home(-1))
+    expect(last.groom).toMatchObject(home(1))
+    // no step of the way is a leap, past the arrival at the doors
+    last = coupleAt(moment, 0, stage)
+    for (let t = 33; t <= MOMENT_MS[moment]; t += 33) {
+      const now = coupleAt(moment, t, stage)
+      for (const who of ['bride', 'groom'] as const) {
+        const far = Math.hypot(now[who].x - last[who].x, now[who].y - last[who].y)
+        expect(far, `${moment} ${who} at ${t}`).toBeLessThan(6)
+      }
+      last = now
+    }
+  })
+
+  it('walks in from the arch, round the fountain, to their place', () => {
+    const start = coupleAt('march', 0, stage)
+    expect(start.bride.y).toBeGreaterThan(stage.court.bottom)
+    const passing = Array.from({ length: 100 }, (_, i) =>
+      coupleAt('march', (i / 100) * MOMENT_MS.march, stage),
+    ).filter(({ bride }) => bride.y > stage.court.top && bride.y < stage.court.bottom)
+    expect(Math.max(...passing.map((c) => c.groom.x - c.bride.x))).toBeGreaterThan(APART * 3)
+  })
+
+  it('leans in to kiss, cuts at the cake and lets go of the flowers', () => {
+    const kiss = coupleAt('kiss', 3000, stage)
+    expect(kiss.bride.pose.lean && kiss.groom.pose.lean).toBe(true)
+    expect(kiss.groom.x - kiss.bride.x).toBeLessThan(APART * 2)
+    const cake = coupleAt('cake', 5000, stage)
+    expect((cake.bride.x + cake.groom.x) / 2).toBe(stage.cake.x)
+    expect(coupleAt('bouquet', THROW_MS + FLIGHT_MS, stage).bride.pose.bouquet).toBe(false)
+  })
+
+  it('stays put for a screen asking for less motion', () => {
+    for (const t of [0, 3000, 9000]) {
+      expect(coupleAt('march', t, stage, true).bride).toMatchObject(home(-1))
+    }
+    expect(coupleAt('dance', 5000, stage, true).bride.turned).toBeUndefined()
+  })
+
+  it('is drawn inside its own grid in every pose', () => {
+    const poses: Pose[] = [0, 1, 2].flatMap((step) =>
+      [true, false].flatMap((lean) =>
+        (['rest', 'reach', 'raise'] as const).flatMap((arm) =>
+          [true, false].map((bouquet) => ({ step: step as Pose['step'], lean, arm, bouquet })),
+        ),
+      ),
+    )
+    for (const who of ['bride', 'groom'] as const) {
+      for (const pose of poses) {
+        const outside = couplePixels(who, pose).filter(
+          ({ x, y, w, h }) =>
+            x < -1 || y < -1 || x + w > COUPLE_WIDTH + 1 || y + h > COUPLE_HEIGHT + 1,
+        )
+        expect(outside, `${who} ${JSON.stringify(pose)}`).toEqual([])
+      }
+    }
+  })
+})
+
+/** A canvas context that notes the blocks of flat colour painted on it, and takes all else. */
+function recorder() {
+  const rects: number[][] = []
+  const nothing = () => {}
+  const ctx = {
+    fillStyle: '' as unknown,
+    fillRect(...rect: number[]) {
+      if (typeof this.fillStyle === 'string') rects.push(rect)
+    },
+    save: nothing,
+    restore: nothing,
+    translate: nothing,
+    scale: nothing,
+    createRadialGradient: () => ({ addColorStop: nothing }),
+  }
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects }
+}
+
+describe('what each moment paints', () => {
+  const u = pixel(layout)
+
+  it.each(MOMENTS)('keeps %s on the art grid', (moment) => {
+    const { ctx, rects } = recorder()
+    const director = new Director()
+    director.play(moment, [1], () => 0)
+    for (let t = 0; t < MOMENT_MS[moment]; t += 130) {
+      director.elapsed = t
+      const show: Show = {
+        ctx,
+        u,
+        size: { width: 1512, height: 982 },
+        director,
+        marks: stage,
+        couple: coupleAt(moment, t, stage),
+        ground: layout.floor.y / u,
+        still: false,
+        timeMs: t,
+      }
+      drawProps(show)
+      drawEffects(show, { x: 120.4, y: 160.7 })
+    }
+    expect(rects.filter((rect) => rect.some((v) => !Number.isInteger(v / u)))).toEqual([])
+  })
+})
+
+describe('the aisle lanterns', () => {
+  it.each([
+    [12, 1512, 982],
+    [50, 1920, 1080],
+    [12, 768, 2048],
+  ])('are never stood in front of (%i tables, %i×%i)', (tables, width, height) => {
+    const world = layoutWorld(tables, width, height)
+    const { floor } = world
+    const size = Math.min(world.scale, 3)
+    const posts = lanterns(world)
+    expect(posts.length).toBeGreaterThan(0)
+    for (const spot of floorSpots(world)) {
+      const x = floor.x + spot.x * floor.width
+      const y = floor.y + spot.y * floor.height
+      // a guest's sprite reaches 6 of their pixels each way and 23 up
+      const covering = posts.filter(
+        (p) => Math.abs(x - p.x) < 6 * size && y > p.y && y - 18 * size < p.y - 4 * pixel(world),
+      )
+      expect(covering).toEqual([])
+    }
+  })
+})

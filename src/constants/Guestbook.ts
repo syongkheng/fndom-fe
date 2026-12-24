@@ -46,3 +46,32 @@ export const CLOSE_UNAUTHORISED = 4401
 export const BUBBLE_MS = 10_000
 export const GREET_COOLDOWN_MS = 15_000
 export const HI_MS = 2500
+
+/**
+ * The wedding moments the owner can play on the wall, in the order of the day. Keep in sync with
+ * qindom's GUESTBOOK_CUES (these, then 'lights' and 'stop').
+ */
+export const MOMENTS = [
+  'march',
+  'rings',
+  'kiss',
+  'toast',
+  'cake',
+  'dance',
+  'bouquet',
+  'photo',
+  'finale',
+] as const
+
+/** How long each plays; the phone says what is on for as long. */
+export const MOMENT_MS: Record<(typeof MOMENTS)[number], number> = {
+  march: 18_000,
+  rings: 9000,
+  kiss: 6000,
+  toast: 10_000,
+  cake: 11_000,
+  dance: 18_000,
+  bouquet: 9000,
+  photo: 11_000,
+  finale: 22_000,
+}

@@ -3,7 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiRoute } from '@/constants/ApiRoute'
-import type { GuestbookWallServerMessage } from '@/interfaces/Guestbook.model'
+import { MOMENTS } from '@/constants/Guestbook'
+import type {
+  GuestbookCue,
+  GuestbookMoment,
+  GuestbookWallServerMessage,
+} from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
@@ -12,6 +17,20 @@ import { floorSpots, layoutWorld, type WorldLayout, walls } from '@/utilities/gu
 
 const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
+
+/** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
+type Command = GuestbookCue | 'all'
+/** The bar's two rows, each with its keys: the day in order, then the screen's own controls. */
+const ROWS: { command: Command; key: string }[][] = [
+  MOMENTS.map((command, i) => ({ command, key: String(i + 1) })),
+  [
+    { command: 'lights', key: '0' },
+    { command: 'all', key: 'P' },
+    { command: 'stop', key: 'S' },
+  ],
+]
+const COMMANDS = ROWS.flat()
+const ALSO: Record<string, Command> = { l: 'lights', escape: 'stop' }
 
 const route = useRoute()
 const { t, tm, rt } = useI18n()
@@ -22,6 +41,8 @@ const refused = ref(false)
 const ready = ref(false)
 const paused = ref(false)
 const controls = ref(true)
+const playing = ref<GuestbookMoment | null>(null)
+const evening = ref(false)
 
 const demo = computed(() => route.query.demo !== undefined)
 const key = computed(() => route.hash.slice(1))
@@ -69,6 +90,7 @@ function receive(message: GuestbookWallServerMessage) {
     loadFonts(message.message.publicText)
   }
   paused.value = model.state.isPaused
+  sync()
   // a snapshot may be the first one for a new model (the link changed), which needs the layout too
   if (layout && (message.type === 'snapshot' || layout.cells.length !== model.state.tableCount)) {
     relayout()
@@ -122,10 +144,40 @@ function loop(now: number) {
   ctx.drawImage(backdrop, 0, 0)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.imageSmoothingEnabled = false
+  sync()
   drawFrame(ctx, model, layout, size, now, {
     entrance: t('guestbook.entrance'),
     hi: t('guestbook.wall.hi'),
+    say: (key, params) => t(`guestbook.wall.banner.${key}`, params ?? {}),
   })
+}
+
+/** What the buttons and the screen reader say about the model, which is not reactive itself. */
+function sync() {
+  playing.value = model.director.moment
+  evening.value = model.director.evening
+}
+
+/** Picked here at the screen: it stays on this screen and nothing is sent. */
+function run(command: Command) {
+  if (command === 'all') model.playAll()
+  else model.play(command)
+  sync()
+}
+
+function press(event: MouseEvent, command: Command) {
+  run(command)
+  // a click must not leave the bar held open over the wall; keyboard focus keeps it
+  if (event.detail) (event.currentTarget as HTMLElement).blur()
+}
+
+function onKey(event: KeyboardEvent) {
+  showControls()
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
+  const pressed = event.key.toLowerCase()
+  const command =
+    ALSO[pressed] ?? COMMANDS.find(({ key }) => key.toLowerCase() === pressed)?.command
+  if (command) run(command)
 }
 
 function start() {
@@ -151,6 +203,11 @@ function start() {
     )
     status.value = 'open'
     receive(party.snapshot)
+    // ?demo&show plays the whole day; ?demo&show=cake plays one moment of it
+    const show = route.query.show
+    if (show !== undefined) {
+      run(COMMANDS.find(({ command }) => command === show)?.command ?? 'all')
+    }
     demoTimer = setInterval(() => receive(party.next()), 700)
   } else if (key.value) {
     socket.connect()
@@ -179,10 +236,14 @@ function toggleFullscreen() {
   void change?.catch(() => {})
 }
 
-watch(() => [route.hash, route.query.demo, route.query.tables, route.query.guests], start)
+watch(
+  () => [route.hash, route.query.demo, route.query.tables, route.query.guests, route.query.show],
+  start,
+)
 
 onMounted(async () => {
   window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', onKey)
   document.addEventListener('visibilitychange', keepAwake)
   void keepAwake()
   showControls()
@@ -196,6 +257,7 @@ onMounted(async () => {
 onUnmounted(() => {
   gone = true
   window.removeEventListener('resize', onResize)
+  window.removeEventListener('keydown', onKey)
   document.removeEventListener('visibilitychange', keepAwake)
   cancelAnimationFrame(frame)
   clearInterval(demoTimer)
@@ -207,7 +269,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="wall" :class="{ 'wall--idle': !controls }" @pointermove="showControls">
+  <div
+    class="wall"
+    :class="{ 'wall--idle': !controls }"
+    @pointermove="showControls"
+    @pointerdown="showControls"
+  >
     <canvas ref="canvas" class="wall-canvas" role="img" :aria-label="t('guestbook.name')" />
     <p
       v-if="problem"
@@ -218,9 +285,29 @@ onUnmounted(() => {
       {{ problem }}
     </p>
     <p v-if="paused" class="wall-paused" role="status">{{ t('guestbook.wall.paused') }}</p>
-    <button type="button" class="wall-full" @click="toggleFullscreen">
-      {{ t('guestbook.wall.fullscreen') }}
-    </button>
+    <p class="sr-only" aria-live="polite">
+      {{ playing ? t(`guestbook.moments.name.${playing}`) : '' }}
+    </p>
+    <div class="wall-bar" role="toolbar" :aria-label="t('guestbook.moments.heading')">
+      <div v-for="(row, index) in ROWS" :key="index" class="wall-row">
+        <button
+          v-for="{ command, key: shortcut } in row"
+          :key="command"
+          type="button"
+          class="wall-cue"
+          :aria-keyshortcuts="shortcut"
+          :aria-current="command === playing ? 'true' : undefined"
+          :aria-pressed="command === 'lights' ? evening : undefined"
+          @click="press($event, command)"
+        >
+          <kbd aria-hidden="true">{{ shortcut }}</kbd>
+          {{ t(`guestbook.moments.name.${command}`) }}
+        </button>
+        <button v-if="index" type="button" class="wall-cue" @click="toggleFullscreen">
+          {{ t('guestbook.wall.fullscreen') }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -243,8 +330,7 @@ onUnmounted(() => {
 }
 
 .wall-problem,
-.wall-paused,
-.wall-full {
+.wall-paused {
   position: absolute;
   margin: 0;
   padding: 12px 16px;
@@ -264,9 +350,9 @@ onUnmounted(() => {
 
 /* a short drop-out must not cover the party */
 .wall-problem--small {
-  top: auto;
-  bottom: 16px;
-  left: 16px;
+  top: 16px;
+  left: auto;
+  right: 16px;
   transform: none;
   font-size: 0.8rem;
 }
@@ -278,17 +364,75 @@ onUnmounted(() => {
   opacity: 0.6;
 }
 
-.wall-full {
-  right: 16px;
+.wall-bar {
+  position: absolute;
   bottom: 16px;
-  min-height: 44px;
-  border: 0;
-  cursor: pointer;
-  font-family: inherit;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 8, 20, 0.82);
   transition: opacity 0.4s;
 }
 
-.wall--idle .wall-full:not(:focus-visible) {
+.wall-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wall--idle .wall-bar:not(:focus-within) {
   opacity: 0;
+  pointer-events: none;
+}
+
+.wall-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 239, 227, 0.1);
+  color: #fbefe3;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wall-cue:hover {
+  background: rgba(251, 239, 227, 0.22);
+}
+
+.wall-cue[aria-current],
+.wall-cue[aria-pressed='true'] {
+  background: #fbefe3;
+  color: #161426;
+}
+
+.wall-cue kbd {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style>

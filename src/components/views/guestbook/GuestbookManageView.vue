@@ -8,6 +8,7 @@ import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
 import ConfirmDialog from './ConfirmDialog.vue'
 import ModerationList from './ModerationList.vue'
+import MomentsPanel from './MomentsPanel.vue'
 import SessionControls from './SessionControls.vue'
 import SessionLinks from './SessionLinks.vue'
 import SessionSettings from './SessionSettings.vue'
@@ -78,6 +79,7 @@ watch(
     </div>
     <template v-else-if="store.event">
       <SessionControls />
+      <MomentsPanel />
       <ModerationList />
       <SessionSettings />
       <SessionLinks />

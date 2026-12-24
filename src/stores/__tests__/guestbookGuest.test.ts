@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, type AxiosResponse } from 'axios'
+import { MOMENT_MS } from '@/constants/Guestbook'
 
-const { get, post, connect } = vi.hoisted(() => ({
+const { get, post, connect, wire } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   connect: vi.fn(),
+  wire: { receive: (_: unknown) => {} },
 }))
 vi.mock('@/interceptors/HttpClient', () => ({ default: { get, post } }))
 vi.mock('@/utilities/guestbook/socket', () => ({
-  createGuestbookSocket: () => ({ connect, close: vi.fn(), send: vi.fn() }),
+  createGuestbookSocket: (options: { onMessage: (message: unknown) => void }) => {
+    wire.receive = options.onMessage
+    return { connect, close: vi.fn(), send: vi.fn() }
+  },
 }))
 
 import { useGuestbookGuestStore } from '../guestbookGuest'
@@ -136,6 +141,30 @@ describe('guestbook guest store', () => {
     store.me!.event.isPaused = false
     vi.advanceTimersByTime(15_000)
     expect(store.greetWait).toBe(0)
+    vi.useRealTimers()
+  })
+
+  it('says what is playing on the screen, for as long as it plays', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+
+    wire.receive({ type: 'cue', cue: 'kiss' })
+    wire.receive({ type: 'cue', cue: 'lights' })
+    expect(store.moment).toBe('kiss')
+    vi.advanceTimersByTime(MOMENT_MS.kiss)
+    expect(store.moment).toBeNull()
+
+    wire.receive({ type: 'cue', cue: 'cake' })
+    wire.receive({ type: 'cue', cue: 'stop' })
+    expect(store.moment).toBeNull()
+    wire.receive({ type: 'cue', cue: 'a_moment_of_the_future' })
+    expect(store.moment).toBeNull()
+    wire.receive({ type: 'cue', cue: 'dance' })
+    store.disconnect()
+    expect(store.moment).toBeNull()
     vi.useRealTimers()
   })
 })

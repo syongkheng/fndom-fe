@@ -126,6 +126,22 @@ export function doorway(layout: WorldLayout) {
   return { from: arch.x - reach, to: arch.x + arch.width + reach }
 }
 
+/**
+ * The candle lanterns down both sides of the aisle, where their feet stand: clear of the couple's
+ * way in and of the fountain's court.
+ */
+export function lanterns(layout: WorldLayout): Point[] {
+  const { floor, entrance } = layout
+  const u = pixel(layout)
+  const { cx, cy, rx, ry } = fountain(layout)
+  const found: Point[] = []
+  for (let y = floor.y + 30 * u; y <= entrance.y - 2 * u; y += 36 * u) {
+    if (y > cy - rx * 1.3 && y < cy + ry * 2.4) continue
+    for (const side of [-1, 1]) found.push({ x: cx + side * 32 * u, y })
+  }
+  return found
+}
+
 export const tableRadius = (cell: Cell) => {
   const rx = cell.width * 0.19
   return { rx, ry: Math.min(cell.height * 0.14, rx * 0.6) }
@@ -254,10 +270,17 @@ export function floorSpots(layout: WorldLayout): Point[] {
         height: pool.height + 23 * size,
       },
     )
+  const u = pixel(layout)
+  const posts = lanterns(layout)
+  const hidesLantern = (x: number, y: number) =>
+    posts.some(
+      (post) =>
+        Math.abs(x - post.x) < 6 * size + 4 * u && y > post.y - 6 * u && y < post.y + 18 * size,
+    )
   const free: Point[] = []
   for (let y = floor.y + 23 * size + 4; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
-      if (!hidesFlowers(x, y) && !hidesFountain(x, y)) free.push({ x, y })
+      if (!hidesFlowers(x, y) && !hidesFountain(x, y) && !hidesLantern(x, y)) free.push({ x, y })
     }
   }
 

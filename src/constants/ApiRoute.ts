@@ -77,6 +77,7 @@ export const ApiRoute = {
       DELETE: (id: number) => `/guestbook/admin/events/${id}/delete`,
       ROTATE_JOIN_LINK: (id: number) => `/guestbook/admin/events/${id}/rotate-join-link`,
       ROTATE_WALL_KEY: (id: number) => `/guestbook/admin/events/${id}/rotate-wall-key`,
+      CUE: (id: number) => `/guestbook/admin/events/${id}/cue`,
       GUESTS: (id: number) => `/guestbook/admin/events/${id}/guests`,
       REMOVE_GUEST: (id: number, guestId: number) =>
         `/guestbook/admin/events/${id}/guests/${guestId}/delete`,

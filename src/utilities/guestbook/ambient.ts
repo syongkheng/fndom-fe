@@ -1,6 +1,7 @@
 /**
- * The small things that move: petals on the air, butterflies and twinkling lights. All of it follows
- * the clock, so nothing is kept between frames, and it stays still for anyone who asks for less motion.
+ * The small things that move: petals on the air, butterflies (fireflies after dark) and twinkling
+ * lights. All of it follows the clock, so nothing is kept between frames, and it stays still for
+ * anyone who asks for less motion.
  */
 import { archLights } from './entrance'
 import { pavilionBox, pixel, toArt } from './garden'
@@ -25,6 +26,8 @@ export function drawAmbient(
   layout: WorldLayout,
   size: { width: number; height: number },
   timeMs: number,
+  /** How far into evening it is, 0 to 1. */
+  dusk = 0,
 ): void {
   if (prefersStill()) return
   const u = pixel(layout)
@@ -50,6 +53,18 @@ export function drawAmbient(
     const x = (noise(i + 9, 1000) / 1000) * width + Math.sin(timeMs / 1500 + i) * 6
     const flat = Math.floor(timeMs / 420 + i) % 2 === 0
     fill(PETAL[i % PETAL.length], x, y - 7, flat ? 2 : 1, flat ? 1 : 2)
+  }
+
+  if (dusk > 0.5) {
+    for (let i = 0; i < 26; i++) {
+      const pulse = Math.sin(timeMs / 640 + i * 1.7)
+      if (pulse < 0) continue
+      const x = (noise(i + 3, 1000) / 1000) * width + Math.sin(timeMs / 1900 + i) * 9
+      const y = height * (0.34 + noise(i + 11, 62) / 100) + Math.cos(timeMs / 1300 + i * 2) * 7
+      fill(`rgba(214, 255, 130, ${pulse * 0.28 * dusk})`, x - 1, y - 1, 3, 3)
+      fill(`rgba(246, 255, 190, ${(0.4 + pulse * 0.6) * dusk})`, x, y, 1, 1)
+    }
+    return
   }
 
   const roam: [number, number][] = [

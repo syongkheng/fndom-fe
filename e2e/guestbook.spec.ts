@@ -35,6 +35,8 @@ async function stubApi(page: Page) {
   const sent: { path: string; body?: unknown }[] = []
   const frames: unknown[] = []
   const urls: string[] = []
+  /** Says something to the phone, as the server would. */
+  let tell = (_: unknown) => {}
   page.on('request', (r) => {
     if (r.url().startsWith(API) && r.method() !== 'OPTIONS') urls.push(new URL(r.url()).pathname)
   })
@@ -80,20 +82,21 @@ async function stubApi(page: Page) {
   })
 
   await page.routeWebSocket(/guestbook\/ws\/phone/, (ws) => {
+    tell = (message) => ws.send(JSON.stringify(message))
     ws.onMessage((data) => {
       const frame = JSON.parse(String(data))
       frames.push(frame)
       if (frame.type === 'auth') ws.send(JSON.stringify({ type: 'ready', isPaused: false }))
     })
   })
-  return { sent, frames, urls }
+  return { sent, frames, urls, tell: (message: unknown) => tell(message) }
 }
 
 test.describe('guest phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
   test('joins from the QR, sends a message and moves', async ({ page }) => {
-    const { sent, frames, urls } = await stubApi(page)
+    const { sent, frames, urls, tell } = await stubApi(page)
     await page.clock.install()
     await page.goto(`/g/${TOKEN}?t=3`)
 
@@ -137,6 +140,13 @@ test.describe('guest phone', () => {
       .poll(() => frames.slice(1))
       .toEqual(['left', 'say_hi', 'say_greeting'].map((action) => ({ type: 'action', action })))
     await shot(page, 'guest-controller')
+
+    // the couple start a moment: the phone says to look up, until it is over
+    tell({ type: 'cue', cue: 'toast' })
+    await expect(page.getByText('Raise your glass: Yum seng!')).toBeVisible()
+    await shot(page, 'guest-moment')
+    await page.clock.runFor(10_000)
+    await expect(page.getByText('Raise your glass: Yum seng!')).toHaveCount(0)
 
     const posted = sent.find((r) => r.path.endsWith(TOKEN) && r.body)
     expect(posted?.body).toEqual({ nickname: 'Auntie May', avatar: expect.any(Object) })
@@ -279,6 +289,40 @@ test.describe('LED wall', () => {
     })
   }
 
+  test('plays moments from its own buttons and number keys', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto('/guestbook/wall?demo')
+    await expect(page.getByRole('toolbar', { name: 'Wedding moments' })).toBeVisible()
+    expect(await tooSmall(page, '.wall-cue')).toEqual([])
+    const said = page.locator('.wall [aria-live]')
+
+    await page.getByRole('button', { name: 'Cake cutting' }).click()
+    await expect(said).toHaveText('Cake cutting')
+    await page.keyboard.press('1')
+    await expect(said).toHaveText('Grand march-in')
+    await page.waitForTimeout(3000)
+    await shot(page, 'wall-march')
+    await page.keyboard.press('Escape')
+    await expect(said).toHaveText('')
+    // left alone, the bar gets out of the way of the party
+    await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '0', { timeout: 8000 })
+    await page.mouse.move(400, 400)
+    await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
+    expect(errors).toEqual([])
+  })
+
+  for (const moment of ['rings', 'toast', 'bouquet', 'photo', 'finale']) {
+    test(`plays ${moment} through without an error`, async ({ page }) => {
+      const errors: string[] = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(`/guestbook/wall?demo&show=${moment}`)
+      await page.waitForTimeout(6000)
+      await shot(page, `wall-${moment}`)
+      expect(errors).toEqual([])
+    })
+  }
+
   test('asks for the link again without a key', async ({ page }) => {
     await page.goto('/guestbook/wall')
     await expect(page.getByRole('status')).toContainText('missing or out of date')
@@ -334,6 +378,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
       [`${events}/5/guests`]: { guests: [] },
       [`${events}/5/messages`]: { messages },
       [`${events}/5/delete`]: { deleted: true },
+      [`${events}/5/cue`]: { screens: 1 },
     }
     if (/\/guestbook\/admin\/events\/\d+$/.test(pathname) && !(pathname in data)) {
       return route.fulfill({ status: 404, headers, json: { data: { code: 'entity_not_found' } } })
@@ -385,7 +430,13 @@ test.describe('owner', () => {
     const order = await page
       .locator('.guestbook-page > section')
       .evaluateAll((els) => els.map((el) => el.classList[1]))
-    expect(order).toEqual(['controls', 'moderation', 'settings', 'links', 'danger'])
+    expect(order).toEqual(['controls', 'moments', 'moderation', 'settings', 'links', 'danger'])
+    await page.getByRole('button', { name: 'Cake cutting' }).click()
+    await expect(page.getByText('Sent to 1 screen')).toBeVisible()
+    expect(posted.at(-1)).toEqual({
+      path: '/guestbook/admin/events/5/cue',
+      body: { cue: 'cake' },
+    })
     await expect(page.locator('details[open]')).toHaveCount(0)
     await expect(page.locator('details')).toHaveCount(2)
     await expect(page.getByRole('button', { name: 'Print QR code' })).toBeEnabled()

@@ -1,6 +1,7 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
-import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
+import { MOMENT_MS } from '@/constants/Guestbook'
 import { drawAmbient, prefersStill } from './ambient'
+import { lanternArt } from './banquet'
 import {
   bubbleProgress,
   placeBubble,
@@ -15,25 +16,45 @@ import {
 import { drawAvatar } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
-import { archBox, paintEntrance } from './entrance'
+import { drawPartner, type Pose } from './couple'
+import { archBox, archLights, paintEntrance } from './entrance'
+import {
+  cheerOf,
+  drawCheer,
+  drawEffects,
+  drawHeadline,
+  drawProps,
+  drawSpark,
+  headlineY,
+  makeWay,
+  pen,
+  type Say,
+  type Show,
+} from './festivities'
 import { drawWater } from './fountain'
-import { paintGarden, pixel, poolArt } from './garden'
+import { paintGarden, pavilionBox, pixel, poolArt, toArt } from './garden'
+import { FONT, ribbon, roundBox, sign, STATIONERY } from './lettering'
+import { coupleAt, marks, type Couple, type Marks } from './moments'
+import { paintNight, type Lamp } from './night'
 import { brush } from './paint'
+import { pavilionLights } from './pavilion'
 import { tableArt, vaseArt } from './tables'
-import { centrepiece, crowdScale, solids, tableRadius, type Cell, type WorldLayout } from './world'
+import {
+  centrepiece,
+  crowdScale,
+  lanterns,
+  solids,
+  tableRadius,
+  type Cell,
+  type WorldLayout,
+} from './world'
 
-export const FONT = "'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif"
-/** The couple's title is set like their stationery, in a serif the device already has. */
-const TITLE_FONT = "Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif"
+export { FONT }
 
 /** A fixed palette: the wall is a backdrop, whatever theme the app uses. */
 const C = {
   light: '#f5d89a',
-  paper: '#fbf1d6',
-  paperShade: '#d9c398',
-  gilt: '#c9a45c',
-  script: '#4a3526',
-  shadow: 'rgba(16, 30, 38, 0.3)',
+  shadow: STATIONERY.shadow,
   ink: '#1d241f',
   pill: 'rgba(22, 38, 36, 0.8)',
   name: '#f6f1e4',
@@ -49,27 +70,6 @@ const TAB = 4
 /** A note's padding and countdown radius, in font sizes. */
 const PAD = 0.45
 const RING = 0.36
-
-const BRIDE: GuestbookAvatar = {
-  hair: 'bun',
-  top: 'dress',
-  bottom: 'skirt',
-  accessory: 'flower',
-  skinColor: '#f1c7a3',
-  hairColor: '#3b2a20',
-  topColor: '#f4f1ea',
-  bottomColor: '#f4f1ea',
-}
-const GROOM: GuestbookAvatar = {
-  hair: 'short',
-  top: 'suit',
-  bottom: 'trousers',
-  accessory: 'bowtie',
-  skinColor: '#dfa779',
-  hairColor: '#1c1716',
-  topColor: '#2a2a33',
-  bottomColor: '#2a2a33',
-}
 
 export function drawBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -139,6 +139,87 @@ function groundShadow(ctx: CanvasRenderingContext2D, x: number, y: number, scale
 export interface FrameLabels {
   entrance: string
   hi: string
+  /** The words of a moment's headline. */
+  say: Say
+}
+
+/** Where the day's moments happen on this screen, and its evening, each worked out once. */
+const stages = new WeakMap<WorldLayout, Marks>()
+const nights = new WeakMap<WorldLayout, HTMLCanvasElement | null>()
+
+function marksOf(layout: WorldLayout): Marks {
+  let found = stages.get(layout)
+  if (!found) stages.set(layout, (found = marks(layout)))
+  return found
+}
+
+/** Every lamp of the evening, in art pixels. */
+function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
+  const u = pixel(layout)
+  const lamp = (x: number, y: number, radius: number, strength = 1) => ({ x, y, radius, strength })
+  const arch = toArt(archBox(layout), u)
+  const pool = poolArt(layout)
+  return [
+    ...pavilionLights(toArt(pavilionBox(layout), u)).map(({ x, y }) => lamp(x, y, 11)),
+    ...archLights(layout).map(({ x, y }) => lamp(x, y, 11)),
+    ...lanterns(layout).map(({ x, y }) => lamp(x / u, y / u - 6, 22)),
+    ...layout.cells.map(({ cx, cy, width: cell }) =>
+      lamp(cx / u, cy / u - 4, Math.min(34, Math.max(14, (cell * 0.26) / u))),
+    ),
+    // the couple's light, the water, the reception and the signs
+    lamp(stage.home.x, stage.home.y - 22, 64),
+    lamp(pool.cx, pool.cy - 10, pool.rx * 1.3, 0.6),
+    lamp(stage.cake.x, stage.cake.y - 24, 26),
+    lamp(stage.tower.x, stage.tower.y - 24, 26),
+    // and a long one on the ribbon with their names
+    { ...lamp(width / u / 2, layout.floor.y / u - 7, 19, 1.3), spread: 5, warmth: 0.3 },
+    lamp(arch.x + arch.width / 2, arch.y + arch.height * 0.7, 36),
+  ]
+}
+
+function nightOf(
+  layout: WorldLayout,
+  stage: Marks,
+  { width, height }: { width: number; height: number },
+): HTMLCanvasElement | null {
+  let night = nights.get(layout)
+  if (night !== undefined) return night
+  const u = pixel(layout)
+  const roof = toArt(pavilionBox(layout), u)
+  night = paintNight(
+    Math.ceil(width / u),
+    Math.ceil(height / u),
+    lamps(layout, stage, width),
+    (layout.floor.y / u) * 0.36,
+    { ...roof, y: roof.y - 18 },
+  )
+  nights.set(layout, night)
+  return night
+}
+
+/** The bride and groom, on the scenery's grid. They hold their eyes open for the camera. */
+function drawCouple(
+  ctx: CanvasRenderingContext2D,
+  couple: Couple,
+  u: number,
+  timeMs: number,
+  posing: boolean,
+) {
+  const p = pen(ctx, u)
+  const { bride, groom } = couple
+  for (const { x, y } of [groom, bride]) {
+    p(C.shadow, x - 10, y - 1, 20, 2)
+    p(C.shadow, x - 7, y + 1, 14, 1)
+  }
+  // each blinks now and then, out of step
+  const blink = (offset: number, every: number) => !posing && (timeMs + offset) % every < 140
+  for (const [who, partner, shut] of [
+    ['groom', groom, blink(1700, 5300)],
+    ['bride', bride, blink(0, 4100)],
+  ] as const) {
+    const pose: Pose = { ...partner.pose, blink: shut }
+    drawPartner(ctx, who, pose, partner.x, partner.y, u, partner.turned)
+  }
 }
 
 /** Where each bubble sits from its speaker, for as long as it is up. */
@@ -158,10 +239,25 @@ export function drawFrame(
   labels: FrameLabels,
 ): void {
   const { stage, cells } = layout
+  const { director } = model
   const scale = crowdScale(layout, model.actors.size)
   const u = pixel(layout)
+  const still = prefersStill()
+  const stageMarks = marksOf(layout)
+  const couple = coupleAt(director.moment, director.elapsed, stageMarks, still)
+  const show: Show = {
+    ctx,
+    u,
+    size,
+    director,
+    marks: stageMarks,
+    couple,
+    ground: layout.floor.y / u,
+    still,
+    timeMs,
+  }
 
-  drawWater(ctx, poolArt(layout), u, prefersStill() ? 0 : timeMs)
+  drawWater(ctx, poolArt(layout), u, still ? 0 : timeMs)
 
   const door = layout.entrance
   const arch = archBox(layout)
@@ -174,24 +270,32 @@ export function drawFrame(
     arch.width / 2,
   )
 
-  // the couple on the stage, with their names on a ribbon below them
+  // the couple's names, on a ribbon at the foot of their steps
   // type follows the narrower side, so a tall screen is not all lettering
   const titleSize = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
   const titleY = layout.floor.y - titleSize * 0.78
   ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
-  const coupleScale = Math.max(2, Math.round(stage.height / 48))
-  const floor = stage.y + stage.height * 0.88
-  const breath = Math.floor(timeMs / 700) % 2
-  for (const side of [-1, 1]) {
-    groundShadow(ctx, size.width / 2 + side * 9 * coupleScale, floor, coupleScale)
-  }
-  drawAvatar(ctx, BRIDE, size.width / 2 - 9 * coupleScale, floor - breath, coupleScale)
-  drawAvatar(ctx, GROOM, size.width / 2 + 9 * coupleScale, floor - (1 - breath), coupleScale)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
     draw: () => drawTable(ctx, cell, table, u),
   }))
+  const lantern = lanternArt()
+  if (lantern) {
+    for (const { x, y } of lanterns(layout)) {
+      const left = (Math.round(x / u) - 5) * u
+      const top = (Math.round(y / u) - 13) * u
+      const draw = () => ctx.drawImage(lantern, left, top, lantern.width * u, lantern.height * u)
+      items.push({ y, draw })
+    }
+  }
+  items.push({
+    y: Math.max(couple.bride.y, couple.groom.y) * u,
+    draw: () => {
+      drawCouple(ctx, couple, u, timeMs, still || director.moment === 'photo')
+      drawProps(show)
+    },
+  })
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
   const names: (NameTag & { speaker: boolean })[] = []
@@ -205,20 +309,27 @@ export function drawFrame(
   })
   obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
   obstacles.push({ ...solids(layout)[0], weight: 2 })
-  obstacles.push({
-    x: size.width / 2 - 18 * coupleScale,
-    y: floor - 24 * coupleScale,
-    width: 36 * coupleScale,
-    height: 24 * coupleScale,
-    weight: 8,
-  })
-
+  // while a moment plays, the couple are what the room is watching
+  const weight = director.moment ? 60 : 8
+  for (const { x, y } of [couple.bride, couple.groom]) {
+    obstacles.push({ x: (x - 14) * u, y: (y - 46) * u, width: 28 * u, height: 46 * u, weight })
+  }
+  const sparklers: { id: number; x: number; head: number }[] = []
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
   ctx.font = `700 ${nameSize}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
   for (const actor of model.actors.values()) {
-    const { x, y } = feet(actor, layout)
-    anchors.set(actor.guest.id, { x, head: y - 23 * scale })
+    const { id } = actor.guest
+    const spot = feet(actor, layout)
+    // nobody walks in, and so nobody has to step aside, for a screen asking for less motion
+    const x = still ? spot.x : makeWay(director, stageMarks, spot.x / u, spot.y / u) * u
+    const { y } = spot
+    // stepping out of the couple's way, or back
+    const t = director.elapsed
+    const stepping = x !== spot.x && (t < 1200 || t > MOMENT_MS.march - 1400)
+    const cheer = cheerOf(director, id, still)
+    anchors.set(id, { x, head: y - (23 + cheer.lift) * scale })
+    if (cheer.raise === 'sparkler') sparklers.push({ id, x, head: y - (23 + cheer.lift) * scale })
     obstacles.push({
       x: x - 8 * scale,
       y: y - 23 * scale,
@@ -230,19 +341,24 @@ export function drawFrame(
       y,
       draw: () => {
         // idle: a slow bob out of step with the neighbours; walking: two-frame steps
-        const bob = !actor.moving && Math.floor(timeMs / 600 + actor.guest.id) % 2 ? scale / 2 : 0
-        const step = actor.moving && Math.floor(timeMs / 160) % 2 ? 1 : 0
+        const walking = actor.moving || stepping
+        const bob = !walking && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
+        const step = walking && Math.floor(timeMs / 160) % 2 ? 1 : 0
+        const up = bob + cheer.lift * scale
         groundShadow(ctx, x, y, scale)
-        drawAvatar(ctx, actor.guest.avatar, x, y - bob, scale, step)
+        drawAvatar(ctx, actor.guest.avatar, x, y - up, scale, step)
+        if (!cheer.raise && !cheer.heart) return
+        const head = (y - up - 23 * scale) / scale
+        drawCheer(pen(ctx, scale), cheer, x / scale, head, timeMs, id)
       },
     })
     const text = truncate(actor.guest.nickname, nameSize * 10, measure)
-    const keep = actor.nameRemaining > 0 || speaking.has(actor.guest.id)
+    const keep = actor.nameRemaining > 0 || speaking.has(id)
     // the tab and a gap, so neighbours' names never run together
     const width = measure(text) + TAB * 2 + 2
     // someone at the edge of the floor keeps their whole name on the screen
     const nameX = Math.max(width / 2 + 2, Math.min(size.width - width / 2 - 2, x))
-    const speaker = speaking.has(actor.guest.id)
+    const speaker = speaking.has(id)
     names.push({ text, x: nameX, y: y + 1, width, keep, speaker })
     if (speaker) {
       obstacles.push({ x: nameX - width / 2, y, width, height: nameSize * 1.4, weight: 8 })
@@ -250,11 +366,35 @@ export function drawFrame(
     bodies.push({ x: x - 6 * scale, y: y - 23 * scale, width: 12 * scale, height: 23 * scale })
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
-  drawAmbient(ctx, layout, size, timeMs)
+
+  if (director.dusk > 0) {
+    const night = nightOf(layout, stageMarks, size)
+    if (night) {
+      ctx.globalAlpha = director.dusk
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(night, 0, 0, night.width * u, night.height * u)
+      ctx.globalAlpha = 1
+    }
+  }
+  ctx.imageSmoothingEnabled = false
+  for (const { id, x, head } of sparklers) {
+    drawSpark(ctx, scale, x / scale, head / scale, still ? 0 : timeMs, id)
+  }
+  drawAmbient(ctx, layout, size, timeMs, director.dusk)
+  const caught = director.catcher === null ? undefined : anchors.get(director.catcher)
+  drawEffects(show, caught ? { x: caught.x / u, y: caught.head / u - 4 } : null)
+  const headline = headlineY(layout.floor, caught?.head)
+  // notes keep clear of the headline while a moment plays
+  if (director.moment) {
+    const height = layout.floor.height * 0.12
+    const band = { x: size.width * 0.1, y: headline - height / 2, width: size.width * 0.8 }
+    obstacles.push({ ...band, height, weight: 6 })
+  }
 
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
-  const cards = model.state.isPaused ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
+  const quiet = model.state.isPaused || director.holdsNotes
+  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
   const clear = names.filter(
     (name) =>
       name.speaker ||
@@ -281,82 +421,16 @@ export function drawFrame(
 
   drawHellos(ctx, model, anchors, labels.hi)
   drawCards(ctx, cards)
-}
-
-/** The title on a cream ribbon with forked tails, centred on (`x`, `y`). */
-function ribbon(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  size: number,
-  maxWidth: number,
-): void {
-  ctx.font = `700 ${size}px ${TITLE_FONT}`
-  // a long title is set smaller before it is ever squeezed
-  const fit = Math.max(0.6, Math.min(1, maxWidth / ctx.measureText(text).width))
-  ctx.font = `700 ${Math.round(size * fit)}px ${TITLE_FONT}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.6
-  const height = size * 1.5
-  const top = y - height / 2
-  const drop = size * 0.34
-  // the tails hang a little lower, behind the face
-  ctx.fillStyle = C.paperShade
-  for (const side of [-1, 1]) {
-    const inner = x + side * (width / 2 - size * 0.6)
-    const outer = x + side * (width / 2 + size)
-    ctx.beginPath()
-    ctx.moveTo(inner, top + drop)
-    ctx.lineTo(outer, top + drop)
-    ctx.lineTo(outer - side * size * 0.45, top + drop + height / 2)
-    ctx.lineTo(outer, top + drop + height)
-    ctx.lineTo(inner, top + drop + height)
-    ctx.fill()
-  }
-  ctx.fillStyle = C.shadow
-  ctx.fillRect(x - width / 2 + 3, top + 4, width, height)
-  ctx.fillStyle = C.paper
-  ctx.fillRect(x - width / 2, top, width, height)
-  ctx.fillStyle = C.gilt
-  ctx.fillRect(x - width / 2 + 5, top + 4, width - 10, 2)
-  ctx.fillRect(x - width / 2 + 5, top + height - 6, width - 10, 2)
-  ctx.fillStyle = C.script
-  ctx.fillText(text, x, y + 1, maxWidth)
-}
-
-/** A small cream sign with a gilt edge, centred on (`x`, `y`). */
-function sign(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  size: number,
-  maxWidth: number,
-): void {
-  ctx.font = `700 ${size}px ${TITLE_FONT}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.2
-  const height = size * 1.45
-  ctx.fillStyle = C.gilt
-  roundBox(ctx, { x: x - width / 2, y: y - height / 2, width, height }, size * 0.35)
-  ctx.fillStyle = C.paper
-  const face = { x: x - width / 2 + 2, y: y - height / 2 + 2, width: width - 4, height: height - 4 }
-  roundBox(ctx, face, size * 0.3)
-  ctx.fillStyle = C.script
-  ctx.fillText(text, x, y + 1, maxWidth)
+  const catcher = director.catcher === null ? undefined : model.actors.get(director.catcher)
+  drawHeadline(
+    show,
+    { say: labels.say, title: model.state.title, catcherName: catcher?.guest.nickname ?? null },
+    headline,
+  )
 }
 
 function feet({ position }: WallActor, { floor }: WorldLayout) {
   return { x: floor.x + position.x * floor.width, y: floor.y + position.y * floor.height }
-}
-
-function roundBox(ctx: CanvasRenderingContext2D, box: Box, radius: number): void {
-  ctx.beginPath()
-  ctx.roundRect(box.x, box.y, box.width, box.height, radius)
-  ctx.fill()
 }
 
 function drawHellos(

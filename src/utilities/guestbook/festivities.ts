@@ -1,0 +1,743 @@
+/**
+ * Original pixel art for the day's moments: what the couple hold, what falls, rises and bursts, what
+ * the guests raise and the headline over it all. Everything follows the moment's clock, so nothing is
+ * kept between frames but the print of the group photo.
+ */
+import { MOMENT_MS } from '@/constants/Guestbook'
+import { ribbon, sign, STATIONERY, TITLE_FONT } from './lettering'
+import {
+  along,
+  APART,
+  FLIGHT_MS,
+  MARCH_FROM,
+  MARCH_MS,
+  ramp,
+  THROW_MS,
+  type Couple,
+  type Director,
+  type Marks,
+} from './moments'
+import { noise } from './paint'
+import { P } from './palette'
+import type { Area, Point } from './world'
+
+/** Paints one block on a pixel grid: the scenery's for the couple, the guests' own for theirs. */
+export type Pen = (color: string, x: number, y: number, w?: number, h?: number) => void
+
+export const pen =
+  (ctx: CanvasRenderingContext2D, u: number): Pen =>
+  (color, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = color
+    ctx.fillRect(Math.round(x) * u, Math.round(y) * u, w * u, h * u)
+  }
+
+export interface Show {
+  ctx: CanvasRenderingContext2D
+  u: number
+  size: { width: number; height: number }
+  director: Director
+  marks: Marks
+  couple: Couple
+  /** Where the sky ends, in art pixels. */
+  ground: number
+  /** For people who asked for less motion. */
+  still: boolean
+  timeMs: number
+}
+
+const PETALS = ['#f8c5cc', '#fdf3df', '#ea9bab']
+const CONFETTI = ['#ffd65a', '#ff8fab', '#8fd0ff', '#b8f08a', '#fff4d6', '#c9a0ff']
+const BURSTS = ['#ffe08a', '#ff9db4', '#9fd8ff', '#c9ffb0', '#fff6e0']
+const GLASS = '#eef8f3'
+/** The same dark edge the people are drawn with. */
+const EDGE = '#2b2130'
+
+function heart(p: Pen, x: number, y: number, color: string = P.rose[2]): void {
+  p(color, x - 2, y, 2)
+  p(color, x + 1, y, 2)
+  p(color, x - 3, y + 1, 7, 2)
+  p(color, x - 2, y + 3, 5)
+  p(color, x - 1, y + 4, 3)
+  p(color, x, y + 5)
+  p(P.rose[0], x - 2, y + 1)
+}
+
+function littleHeart(p: Pen, x: number, y: number, color: string = P.rose[2]): void {
+  p(color, x - 2, y, 2)
+  p(color, x + 1, y, 2)
+  p(color, x - 2, y + 1, 5)
+  p(color, x - 1, y + 2, 3)
+  p(color, x, y + 3)
+}
+
+function sparkle(p: Pen, x: number, y: number, arm: number): void {
+  p('#fff2b0', x, y - arm, 1, arm * 2 + 1)
+  p('#fff2b0', x - arm, y, arm * 2 + 1)
+  p('#ffffff', x, y)
+}
+
+/** A raised glass of champagne, its rim at `y`. */
+function coupe(p: Pen, x: number, y: number): void {
+  p(GLASS, x - 2, y, 5)
+  p(GLASS, x - 2, y + 1)
+  p(GLASS, x + 2, y + 1)
+  p('#f9df8c', x - 1, y + 1, 3)
+  p('#e2b85a', x - 1, y + 2, 3)
+  p(GLASS, x, y + 3, 1, 2)
+  p(GLASS, x - 1, y + 5, 3)
+}
+
+/** The bride's flowers on the wing, or held up by whoever caught them. */
+function posy(p: Pen, x: number, y: number): void {
+  p('#33603f', x - 4, y - 1, 9, 4)
+  p('#6f9a4f', x - 5, y, 2)
+  p('#6f9a4f', x + 4, y + 2, 2)
+  for (const [dx, dy, color, deep] of [
+    [-3, -3, '#f4a8b5', '#d26c87'],
+    [1, -2, '#fff0d2', '#d9bd8c'],
+    [-1, 0, '#f7b9a0', '#d2805f'],
+  ] as const) {
+    p(color, x + dx, y + dy, 3, 3)
+    p(deep, x + dx + 1, y + dy + 1)
+    p('#fff8ea', x + dx, y + dy, 2)
+  }
+  p(P.gold[1], x - 1, y + 3, 1, 4)
+  p(P.gold[1], x + 1, y + 3, 1, 3)
+}
+
+/** The cake knife, held between them: its handle in one hand and its tip by the other. */
+function knife(p: Pen, from: number, to: number, y: number): void {
+  p(EDGE, from - 1, y - 2, to - from + 2, 4)
+  p('#f4f8fb', from + 5, y - 1, to - from - 5)
+  p('#a9b7c3', from + 5, y, to - from - 5)
+  p(P.gold[1], from, y - 1, 5, 2)
+  p(P.gold[0], from, y - 1, 5)
+  // a ribbon tied round the handle
+  p(P.rose[1], from + 1, y - 3, 2, 2)
+  p(P.rose[1], from + 3, y + 1, 1, 3)
+}
+
+const BAND = [
+  '...#####...',
+  '.#########.',
+  '.##.....##.',
+  '##.......##',
+  '##.......##',
+  '##.......##',
+  '##.......##',
+  '.##.....##.',
+  '.#########.',
+  '...#####...',
+]
+
+/** One gold ring, lit from the upper left, with a dark edge so it reads against anything. */
+function band(p: Pen, left: number, top: number): void {
+  const cells = BAND.flatMap((row, y) =>
+    [...row].flatMap((cell, x) => (cell === '#' ? [[x, y] as const] : [])),
+  )
+  for (const [x, y] of cells) p(EDGE, left + x - 1, top + y - 1, 3, 3)
+  for (const [x, y] of cells) {
+    p(P.gold[x + y < 6 ? 0 : x + y > 12 ? 2 : 1], left + x, top + y)
+  }
+}
+
+/** A soft round light of `radius`, stepped like the rest of the art. */
+function halo(p: Pen, x: number, y: number, radius: number): void {
+  for (const r of [radius, radius - 3, radius - 6]) {
+    for (let dy = -r; dy <= r; dy++) {
+      const half = Math.round(Math.sqrt(r * r - dy * dy))
+      p('rgba(255, 238, 180, 0.2)', x - half, y + dy, half * 2 + 1)
+    }
+  }
+}
+
+/** Two gold bands linked, a stone on one. */
+function bands(p: Pen, x: number, y: number): void {
+  halo(p, x, y, 16)
+  band(p, x - 10, y - 5)
+  band(p, x - 1, y - 3)
+  // the stone, set on the first ring
+  p(EDGE, x - 7, y - 10, 5, 6)
+  p('#bff3ff', x - 6, y - 9, 3, 2)
+  p('#8fd8f0', x - 6, y - 7, 3)
+  p('#8fd8f0', x - 5, y - 6)
+  p('#ffffff', x - 6, y - 9)
+}
+
+/** Hearts that rise one after another from (`x`, `y`) and flicker out. */
+function risingHearts(
+  p: Pen,
+  t: number,
+  { x, y }: Point,
+  count: number,
+  every: number,
+  spread: number,
+): void {
+  for (let i = 0; i < count; i++) {
+    const age = t - i * every
+    if (age < 0 || age > 2200) continue
+    if (age > 1700 && Math.floor(age / 90) % 2) continue
+    const across = spread ? noise(i, spread * 2 + 1) - spread : 0
+    const at = x + across + Math.sin(age / 260 + i * 2) * 3
+    const draw = i % 3 ? littleHeart : heart
+    draw(p, at, y - age * 0.02, i % 2 ? P.rose[2] : P.rose[1])
+  }
+}
+
+/** Scraps of paper (or petals) coming down through `area` from above it, from `t` = 0. */
+function shower(
+  p: Pen,
+  t: number,
+  area: Area,
+  count: number,
+  colors: readonly string[],
+  speed: number,
+): void {
+  if (t < 0) return
+  for (let i = 0; i < count; i++) {
+    const fallen = t * (speed + noise(i, 30) / 2000) - noise(i + 7, Math.round(area.height))
+    if (fallen < 0 || fallen > area.height) continue
+    const x = area.x + noise(i + 13, Math.round(area.width)) + Math.sin(t / 500 + i) * 3
+    const flat = Math.floor(t / 160 + i) % 2 === 0
+    p(colors[i % colors.length], x, area.y + fallen, flat ? 2 : 1, flat ? 1 : 2)
+  }
+}
+
+/** Rockets that climb and burst, one every 650 ms, in the sky. */
+function fireworks(p: Pen, t: number, sky: Area): void {
+  for (let k = Math.max(0, Math.floor((t - 2200) / 650)); k * 650 <= t; k++) {
+    const age = t - k * 650
+    if (age > 2200) continue
+    const x = sky.x + (sky.width * (6 + noise(k * 7 + 1, 88))) / 100
+    const y = sky.y + (sky.height * (14 + noise(k * 13 + 5, 50))) / 100
+    const color = BURSTS[k % BURSTS.length]
+    if (age < 500) {
+      const from = sky.y + sky.height
+      const at = from + (y - from) * (1 - (1 - age / 500) ** 2)
+      p('#fff2c4', x, at, 1, 3)
+      p(color, x, at + 4, 1, 3)
+      continue
+    }
+    const share = (age - 500) / 1700
+    const reach = sky.height * 0.36 * (1 - (1 - Math.min(1, share * 1.8)) ** 3)
+    for (let i = 0; i < 28; i++) {
+      // the embers twinkle out
+      if (share > 0.6 && (i + Math.floor(age / 80)) % 2) continue
+      const angle = (i / 28) * Math.PI * 2 + k
+      const far = reach * (i % 2 ? 1 : 0.6)
+      const big = share < 0.4 ? 2 : 1
+      p(color, x + Math.cos(angle) * far, y + Math.sin(angle) * far + share ** 2 * 16, big, big)
+    }
+  }
+}
+
+/** Dims everything but a pool of light, soft at its edge. */
+function spotlight(
+  { ctx, size }: Show,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  strength: number,
+): void {
+  if (strength <= 0) return
+  const squash = ry / rx
+  const far = size.width + size.height / squash
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(1, squash)
+  const light = ctx.createRadialGradient(0, 0, rx * 0.8, 0, 0, rx * 1.6)
+  light.addColorStop(0, 'rgba(10, 12, 40, 0)')
+  light.addColorStop(1, `rgba(10, 12, 40, ${strength})`)
+  ctx.fillStyle = light
+  ctx.fillRect(-far, -far, far * 2, far * 2)
+  ctx.restore()
+}
+
+/** What the couple hold, drawn with them so that whoever stands in front still hides it. */
+export function drawProps({ ctx, u, director, couple }: Show): void {
+  const p = pen(ctx, u)
+  const { moment, elapsed: t } = director
+  const { bride, groom } = couple
+  if (moment === 'toast' && bride.pose.arm === 'raise') {
+    coupe(p, bride.x - 8, bride.y - 42)
+    coupe(p, groom.x + 8, groom.y - 40)
+  } else if (moment === 'cake' && bride.pose.arm === 'reach' && t < 8200) {
+    // three cuts, each sliding down into the tiers
+    const cut = t > 2600 && t < 7400 ? Math.abs(Math.sin(((t - 2600) / 1600) * Math.PI)) : 0
+    knife(p, bride.x + 9, groom.x - 11, bride.y - 22 + Math.round(cut * 6))
+  } else if (moment === 'bouquet' && t > 900 && t < THROW_MS) {
+    posy(p, bride.x - 8, bride.y - 40)
+  }
+}
+
+/** Petals left behind on the way in, and more coming down round the couple. */
+function marchPetals(p: Pen, t: number, { marks, couple }: Show): void {
+  const gone = Math.max(0, Math.min(1, (t - MARCH_FROM) / MARCH_MS))
+  for (const [side, path] of marks.paths.entries()) {
+    for (let i = 0, d = 0.03; d < gone - 0.04; i++, d += 0.012) {
+      const at = along(path, d)
+      const seed = side * 500 + i
+      p(PETALS[i % PETALS.length], at.x + noise(seed, 15) - 7, at.y + noise(seed + 1, 7) - 3, 2)
+    }
+  }
+  const x = (couple.bride.x + couple.groom.x) / 2
+  const above = { x: x - 44, y: couple.bride.y - 92, width: 88, height: 90 }
+  shower(p, t, above, 36, PETALS, 0.022)
+}
+
+function toastPour(p: Pen, t: number, { tower }: Marks): void {
+  // the rim of the glass on top
+  const rim = tower.y - 39
+  if (t > 300 && t < 4200) {
+    const mouth = { x: tower.x + 5, y: rim - 9 }
+    for (let i = 0; i < 9; i++) {
+      const neck = i < 3
+      const color = neck ? (i ? '#2f5b45' : P.gold[1]) : '#2f5b45'
+      p(color, mouth.x + i, mouth.y - i - (neck ? 1 : 3), neck ? 2 : 4, neck ? 2 : 4)
+    }
+    for (let i = 0; i < 10; i++) {
+      const share = i / 10
+      p('#f9df8c', mouth.x - share * 5, mouth.y + share * share * 9, 1, 2)
+    }
+    if (Math.floor(t / 90) % 2) p('#fff7d4', tower.x - 2, rim - 1, 4)
+  }
+  for (let i = 0; i < 18; i++) {
+    const rise = (t * 0.016 + noise(i, 60)) % 60
+    p(i % 3 ? '#fff0b8' : '#ffffff', tower.x - 16 + noise(i + 5, 33), tower.y - 18 - rise)
+  }
+}
+
+function dance(show: Show, p: Pen, t: number, mid: Point): void {
+  const { u, still } = show
+  const dim = ramp(t, 0, 900) - ramp(t, MOMENT_MS.dance - 900, 900)
+  spotlight(show, mid.x * u, (mid.y - 22) * u, 60 * u, 42 * u, 0.6 * dim)
+  if (still) return
+  for (let i = Math.max(0, Math.floor((t - 2600) / 450)); i * 450 < t; i++) {
+    const age = t - i * 450
+    if (age < 0 || age > 2600) continue
+    const side = i % 2 ? 1 : -1
+    const x = mid.x + side * (34 + age * 0.006 + Math.sin(age / 220 + i) * 4)
+    const y = mid.y - 22 - age * 0.018
+    const color = CONFETTI[i % CONFETTI.length]
+    p(color, x + 1, y, 1, 6)
+    p(color, x - 1, y + 5, 2, 2)
+    p(color, x + 2, y, 2)
+    p(color, x + 3, y + 1, 1, 2)
+  }
+}
+
+function toss(show: Show, p: Pen, t: number, catcher: Point | null): void {
+  const { couple, still } = show
+  if (!catcher) return
+  const share = (t - THROW_MS) / FLIGHT_MS
+  if (share >= 0 && share < 1 && !still) {
+    const from = { x: couple.bride.x - 8, y: couple.bride.y - 40 }
+    const at = (s: number) => ({
+      x: from.x + (catcher.x - from.x) * s,
+      y: from.y + (catcher.y - from.y) * s - Math.sin(s * Math.PI) * 70,
+    })
+    for (const [i, behind] of [0.06, 0.12, 0.18].entries()) {
+      if (share < behind) continue
+      const trail = at(share - behind)
+      sparkle(p, trail.x, trail.y, 3 - i)
+    }
+    // bigger at the top of its flight, as if it passed close by
+    const now = at(share)
+    const big = 1 + Math.sin(share * Math.PI) * 1.3
+    const { ctx, u } = show
+    halo(p, Math.round(now.x), Math.round(now.y), 9 + Math.round(big * 3))
+    ctx.save()
+    ctx.translate(now.x * u, now.y * u)
+    ctx.scale(big, big)
+    posy(p, Math.floor(t / 110) % 2, 0)
+    ctx.restore()
+  }
+  const landed = t - THROW_MS - FLIGHT_MS
+  // the room's light finds whoever caught it
+  const found = ramp(t, THROW_MS + FLIGHT_MS, 500) - ramp(t, MOMENT_MS.bouquet - 600, 600)
+  const { u } = show
+  spotlight(show, catcher.x * u, (catcher.y + 12) * u, 34 * u, 34 * u, 0.5 * found)
+  if (landed >= 0 && landed < 900 && !still) {
+    const reach = 4 + landed * 0.02
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2
+      sparkle(p, catcher.x + Math.cos(angle) * reach, catcher.y + Math.sin(angle) * reach, 2)
+    }
+  }
+}
+
+/** What falls, rises and bursts, over the whole scene. `catcher` is the caught flowers' landing. */
+export function drawEffects(show: Show, catcher: Point | null): void {
+  const { ctx, u, size, director, marks, couple, still, timeMs, ground } = show
+  const p = pen(ctx, u)
+  const { moment, elapsed: t } = director
+  const { bride, groom } = couple
+  const mid = { x: (bride.x + groom.x) / 2, y: (bride.y + groom.y) / 2 }
+  const over = (up: number) => ({ x: mid.x, y: mid.y - up })
+  const around = { x: mid.x - 60, y: mid.y - 110, width: 120, height: 110 }
+
+  switch (moment) {
+    case null:
+      // now and then, a little heart between them
+      if (!still) risingHearts(p, timeMs % 9000, over(46), 1, 0, 0)
+      break
+    case 'march':
+      if (!still) marchPetals(p, t, show)
+      break
+    case 'rings':
+      if (t > 1100 && t < 6800) {
+        const float = still ? 0 : Math.round(Math.sin(t / 400) * 2)
+        bands(p, mid.x, mid.y - 62 + float)
+        for (let i = 0; i < 4 && !still; i++) {
+          const angle = t / 600 + (i * Math.PI) / 2
+          const at = { x: mid.x + Math.cos(angle) * 19, y: mid.y - 62 + Math.sin(angle) * 12 }
+          sparkle(p, at.x, at.y, 2 + (Math.floor(t / 180 + i) % 2))
+        }
+      }
+      if (!still) risingHearts(p, t - 6800, over(52), 6, 220, 14)
+      break
+    case 'kiss':
+      if (still) {
+        if (t > 1100) heart(p, mid.x, mid.y - 60)
+        break
+      }
+      risingHearts(p, t - 1200, over(46), 14, 220, 18)
+      shower(p, t - 1500, around, 60, CONFETTI, 0.028)
+      break
+    case 'toast':
+      toastPour(p, t, marks)
+      for (const at of [1500, 4000, 6500]) {
+        if (still || t < at || t > at + 600) continue
+        sparkle(p, bride.x - 8, bride.y - 46, 3)
+        sparkle(p, groom.x + 8, groom.y - 44, 3)
+      }
+      break
+    case 'cake':
+      if (still) break
+      if (t > 2600 && t < 7400 && Math.floor(t / 140) % 3 === 0) {
+        const seed = Math.floor(t / 420)
+        sparkle(p, marks.cake.x + noise(seed, 17) - 8, bride.y - 30 + noise(seed + 1, 18), 2)
+      }
+      risingHearts(p, t - 7400, { x: marks.cake.x, y: bride.y - 52 }, 7, 200, 10)
+      break
+    case 'dance':
+      dance(show, p, t, mid)
+      break
+    case 'bouquet':
+      toss(show, p, t, catcher)
+      break
+    case 'finale': {
+      if (still) break
+      const width = size.width / u
+      fireworks(p, t - 800, { x: 0, y: 0, width, height: ground * 0.85 })
+      const screen = { x: 0, y: 0, width, height: size.height / u }
+      shower(p, t - 1800, screen, Math.round((width * screen.height) / 700), CONFETTI, 0.04)
+      if (t > 10_000 && t < 14_000) risingHearts(p, t - 10_000, over(46), 14, 220, 18)
+      break
+    }
+  }
+}
+
+export interface Cheer {
+  /** How far off the ground, in the guest's own pixels. */
+  lift: number
+  raise: 'glass' | 'sparkler' | 'flowers' | null
+  heart: boolean
+}
+
+const CALM: Cheer = { lift: 0, raise: null, heart: false }
+
+/** What one guest does about the moment. */
+export function cheerOf(
+  { moment, elapsed: t, catcher }: Director,
+  id: number,
+  still: boolean,
+): Cheer {
+  if (!moment) return CALM
+  const some = (share: number) => noise(id, share) === 0
+  const hop = (period: number, high: number) =>
+    still ? 0 : Math.max(0, Math.sin((t / period + noise(id, 100) / 100) * Math.PI * 2)) * high
+  switch (moment) {
+    case 'march':
+      return {
+        ...CALM,
+        lift: some(3) ? hop(700, 2) : 0,
+        heart: some(4) && Math.floor(t / 1400 + id) % 3 === 0,
+      }
+    case 'kiss':
+      return { ...CALM, lift: some(2) ? hop(600, 3) : 0, heart: some(3) && t > 1400 }
+    case 'toast': {
+      const up = t > 700 && t < MOMENT_MS.toast - 600
+      const cheering = [1500, 4000, 6500].some((at) => t > at && t < at + 1200)
+      return { ...CALM, lift: cheering ? hop(420, 3) : 0, raise: up ? 'glass' : null }
+    }
+    case 'dance':
+      return { ...CALM, lift: hop(1300, 1) }
+    case 'bouquet':
+      if (id !== catcher || t < THROW_MS + FLIGHT_MS) return CALM
+      return { ...CALM, lift: hop(500, 4), raise: 'flowers' }
+    case 'photo':
+      return { ...CALM, lift: t > 1200 && t < 4200 ? hop(500, 2) : 0 }
+    case 'finale':
+      return { ...CALM, lift: some(2) ? hop(520, 4) : 0, raise: t > 1500 ? 'sparkler' : null }
+    default:
+      return CALM
+  }
+}
+
+/** Drawn on the guest's own pixel grid: `x` their middle and `head` the top of their sprite. */
+export function drawCheer(
+  p: Pen,
+  cheer: Cheer,
+  x: number,
+  head: number,
+  timeMs: number,
+  id: number,
+): void {
+  if (cheer.raise === 'glass') coupe(p, x + 9, head + 5)
+  else if (cheer.raise === 'sparkler') {
+    p('#8d8a84', x + 7, head + 10, 1, 4)
+    p('#8d8a84', x + 8, head + 7, 1, 3)
+  } else if (cheer.raise === 'flowers') posy(p, x, head - 4)
+  if (cheer.heart) littleHeart(p, x, head - 6 - (Math.floor(timeMs / 300 + id) % 2))
+}
+
+/** A sparkler's burning end is this many guest pixels across. */
+const SPARK = 13
+let burning: (HTMLCanvasElement | null)[] | null = null
+
+/** A few frames of it, painted once and stamped for every guest holding one. */
+function sparkFrames() {
+  burning ??= Array.from({ length: 8 }, (_, frame) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = SPARK
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    const p = pen(ctx, 1)
+    halo(p, 6, 6, 6)
+    for (let i = 0; i < 7; i++) {
+      const angle = (noise(frame * 97 + i * 7, 360) * Math.PI) / 180
+      const far = 2 + noise(frame * 97 + i * 13 + 5, 4)
+      p(i % 3 ? '#ffd35c' : '#fff6cf', 6 + Math.cos(angle) * far, 6 + Math.sin(angle) * far)
+    }
+    sparkle(p, 6, 6, 1)
+    return canvas
+  })
+  return burning
+}
+
+/** The end of a guest's sparkler: drawn after the night has fallen, so it shines in it. */
+export function drawSpark(
+  ctx: CanvasRenderingContext2D,
+  scale: number,
+  x: number,
+  head: number,
+  timeMs: number,
+  id: number,
+): void {
+  const frames = sparkFrames()
+  const frame = frames[(Math.floor(timeMs / 80) + id) % frames.length]
+  if (!frame) return
+  // its middle is at the tip of the stick
+  const left = (Math.round(x) + 3) * scale
+  const top = (Math.round(head) - 1) * scale
+  ctx.drawImage(frame, left, top, SPARK * scale, SPARK * scale)
+}
+
+/** A guest's place while the couple walk in: stepped back from their way. */
+export function makeWay(director: Director, { home, court }: Marks, x: number, y: number): number {
+  if (director.moment !== 'march') return x
+  const amount =
+    ramp(director.elapsed, 0, 1200) - ramp(director.elapsed, MOMENT_MS.march - 1400, 1200)
+  const half = y > court.top && y < court.bottom ? court.wide + 18 : APART + 22
+  const off = Math.abs(x - home.x)
+  if (off >= half) return x
+  // whoever was nearer the middle still ends nearer to it, so they do not pile up
+  const clear = home.x + (x < home.x ? -1 : 1) * (half + off * 0.4)
+  return x + (clear - x) * amount
+}
+
+/** The headlines of each moment: when each shows and what it says. */
+function headline(
+  { director }: Show,
+  say: Say,
+  catcherName: string | null,
+): { from: number; to: number; text: string } | undefined {
+  const { moment, elapsed: t } = director
+  if (!moment) return
+  const end = MOMENT_MS[moment]
+  const lines: [number, number, () => string][] = []
+  if (moment === 'march') lines.push([300, 4800, () => say('march')])
+  if (moment === 'rings') lines.push([400, 4600, () => say('rings')])
+  if (moment === 'toast') {
+    for (const [from, to] of [
+      [1500, 3400],
+      [4000, 5900],
+      [6500, 9200],
+    ]) {
+      lines.push([from, to, () => say('toast')])
+    }
+  }
+  if (moment === 'cake') lines.push([200, 4200, () => say('cake')])
+  if (moment === 'dance') lines.push([300, 4200, () => say('dance')])
+  if (moment === 'bouquet') {
+    // nothing is in the way while the flowers are in the air
+    lines.push([200, THROW_MS + 200, () => say('bouquet')])
+    const landed = THROW_MS + FLIGHT_MS
+    if (catcherName) lines.push([landed, end - 200, () => say('caught', { name: catcherName })])
+  }
+  if (moment === 'photo') {
+    lines.push([0, 1200, () => say('smile')], [4200, 5200, () => say('cheese')])
+  }
+  if (moment === 'finale') lines.push([2500, end - 800, () => say('finale')])
+  const line = lines.find(([from, to]) => t >= from && t < to)
+  return line && { from: line[0], to: line[1], text: line[2]() }
+}
+
+/** The group photo's print, kept from the flash until the moment ends. */
+let print: { serial: number; image: HTMLCanvasElement } | null = null
+const FLASH_AT = 4200
+
+/** The middle of the room, as the camera takes it. */
+const framed = ({ width, height }: Show['size']) => ({
+  x: width * 0.17,
+  y: 0,
+  width: width * 0.66,
+  height: height * 0.66,
+})
+
+function takePrint({ ctx, size, director }: Show): void {
+  const ratio = ctx.canvas.width / size.width
+  const from = framed(size)
+  const image = document.createElement('canvas')
+  image.width = Math.round(size.width * 0.5 * ratio)
+  image.height = Math.round((image.width * from.height) / from.width)
+  image
+    .getContext('2d')
+    ?.drawImage(
+      ctx.canvas,
+      from.x * ratio,
+      from.y * ratio,
+      from.width * ratio,
+      from.height * ratio,
+      0,
+      0,
+      image.width,
+      image.height,
+    )
+  print = { serial: director.serial, image }
+}
+
+function showPrint({ ctx, size, director, still }: Show, title: string): void {
+  if (!print || print.serial !== director.serial) return
+  const t = director.elapsed
+  const shown = still ? 1 : ramp(t, FLASH_AT + 600, 450)
+  const gone = ramp(t, MOMENT_MS.photo - 500, 500)
+  if (shown <= 0) return
+  const from = framed(size)
+  const width = Math.min(size.width * 0.5, (size.height * 0.56 * from.width) / from.height)
+  const height = (width * from.height) / from.width
+  const edge = Math.max(8, width * 0.022)
+  const caption = Math.max(24, width * 0.085)
+  ctx.save()
+  ctx.globalAlpha = 1 - gone
+  ctx.translate(size.width / 2, size.height * 0.5)
+  ctx.rotate(-0.035)
+  ctx.scale(0.8 + 0.2 * shown, 0.8 + 0.2 * shown)
+  const left = -width / 2 - edge
+  const top = -height / 2 - edge - caption / 2
+  ctx.fillStyle = STATIONERY.shadow
+  ctx.fillRect(left + 10, top + 14, width + edge * 2, height + edge * 2 + caption)
+  ctx.fillStyle = '#fffaf0'
+  ctx.fillRect(left, top, width + edge * 2, height + edge * 2 + caption)
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(print.image, left + edge, top + edge, width, height)
+  ctx.imageSmoothingEnabled = false
+  ctx.fillStyle = STATIONERY.script
+  ctx.font = `700 ${Math.round(caption * 0.52)}px ${TITLE_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(title, 0, top + edge + height + (caption + edge) / 2, width)
+  ctx.restore()
+}
+
+export type Say = (key: string, params?: Record<string, string>) => string
+
+export interface Words {
+  say: Say
+  title: string
+  /** Who caught the flowers, if they are still here. */
+  catcherName: string | null
+}
+
+/** How far down the screen a headline sits: below the rotunda, or clear of a guest up there. */
+export function headlineY(floor: Area, catcherY?: number): number {
+  const high = catcherY !== undefined && catcherY < floor.y + floor.height * 0.45
+  return floor.y + floor.height * (high ? 0.7 : 0.13)
+}
+
+/** The group photo's flash and print, the headline at `y`, the countdown and the vows. */
+export function drawHeadline(show: Show, words: Words, y: number): void {
+  const { ctx, u, size, director, couple, still } = show
+  const { moment, elapsed: t } = director
+  if (!moment) {
+    print = null
+    return
+  }
+  const big = Math.round(Math.max(20, Math.min(size.height * 0.048, size.width * 0.05)))
+  const pop = (x: number, y: number, since: number, draw: () => void) => {
+    const share = still ? 1 : ramp(since, 0, 260)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(0.7 + 0.3 * share, 0.7 + 0.3 * share)
+    draw()
+    ctx.restore()
+  }
+
+  if (moment === 'photo') {
+    // taken before anything of the headline is on the screen
+    if (t >= FLASH_AT && print?.serial !== director.serial) takePrint(show)
+    if (!still && t >= FLASH_AT && t < FLASH_AT + 600) {
+      ctx.fillStyle = `rgba(255, 253, 244, ${0.95 * (1 - (t - FLASH_AT) / 600)})`
+      ctx.fillRect(0, 0, size.width, size.height)
+    }
+    showPrint(show, words.title)
+    if (t >= 1200 && t < FLASH_AT) {
+      const left = 3 - Math.floor((t - 1200) / 1000)
+      pop(size.width / 2, size.height * 0.52, (t - 1200) % 1000, () => {
+        ctx.fillStyle = STATIONERY.gilt
+        ctx.beginPath()
+        ctx.arc(0, 0, big * 1.5, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = STATIONERY.paper
+        ctx.beginPath()
+        ctx.arc(0, 0, big * 1.35, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = STATIONERY.script
+        ctx.font = `700 ${big * 2}px ${TITLE_FONT}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(String(left), 0, big * 0.1)
+      })
+    }
+  }
+
+  const line = headline(show, words.say, words.catcherName)
+  if (line) {
+    pop(size.width / 2, y, t - line.from, () => ribbon(ctx, line.text, 0, 0, big, size.width * 0.8))
+  }
+
+  if (moment === 'rings') {
+    const small = Math.round(big * 0.62)
+    for (const [partner, side, from] of [
+      [couple.bride, -1, 5000],
+      [couple.groom, 1, 6300],
+    ] as const) {
+      if (t < from || t > MOMENT_MS.rings - 700) continue
+      pop((partner.x + side * 24) * u, (partner.y - 48) * u, t - from, () =>
+        sign(ctx, words.say('iDo'), 0, 0, small, size.width * 0.3),
+      )
+    }
+  }
+}
