@@ -3,24 +3,16 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { NICKNAME_MAX_LENGTH } from '@/constants/Guestbook'
-import type { GuestbookPublicEvent } from '@/interfaces/Guestbook.model'
 import { failureOf, useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import { randomAvatar } from '@/utilities/guestbook/avatar'
-import { parseTableParam } from '@/utilities/guestbook/links'
-import { ENTRANCE_TABLE_NO, seatLabel } from '@/utilities/guestbook/seat'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import AvatarBuilder from './AvatarBuilder.vue'
 import AvatarPreview from './AvatarPreview.vue'
 import Collapsible from './Collapsible.vue'
 
-const props = defineProps<{ info: GuestbookPublicEvent; tableParam: unknown }>()
 const { t } = useI18n()
 const toast = useToast()
 const store = useGuestbookGuestStore()
-
-// only the QR says which table; without one (or when it is full) the guest starts at the entrance
-const scanned = parseTableParam(props.tableParam, props.info.tableCount)
-const table = scanned && !props.info.fullTables.includes(scanned) ? scanned : ENTRANCE_TABLE_NO
 
 const nickname = ref('')
 const avatar = ref(randomAvatar())
@@ -33,7 +25,7 @@ async function submit() {
   if (!canJoin.value || sending.value) return
   sending.value = true
   try {
-    await store.join(nickname.value.trim(), table, avatar.value)
+    await store.join(nickname.value.trim(), avatar.value)
   } catch (error) {
     const { code, typeOfError } = failureOf(error)
     const full = typeOfError === 'limit' && code === 'invalid_request_guests'
@@ -66,8 +58,6 @@ async function submit() {
         {{ textLength(nickname.trim()) }}/{{ NICKNAME_MAX_LENGTH }}
       </small>
     </label>
-
-    <p class="bp-label">{{ seatLabel(t, table, info.tableCount) }}</p>
 
     <button
       type="submit"

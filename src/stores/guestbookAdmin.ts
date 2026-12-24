@@ -90,11 +90,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     if (wanted === id) event.value = updated
   }
 
-  async function save(changes: Changes) {
-    await update(ADMIN.EVENT, changes)
-    // a new table count moves guests to or from the entrance
-    if (changes.tableCount !== undefined) await loadPeople()
-  }
+  const save = (changes: Changes) => update(ADMIN.EVENT, changes)
   const rotateJoinLink = () => update(ADMIN.ROTATE_JOIN_LINK)
   const rotateWallKey = () => update(ADMIN.ROTATE_WALL_KEY)
 

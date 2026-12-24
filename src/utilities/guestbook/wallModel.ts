@@ -7,21 +7,26 @@ import type {
 } from '@/interfaces/Guestbook.model'
 import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
-import { ENTRANCE_TABLE_NO, seatOf } from './seat'
-import { entranceSpot, ROAM, seatOffset, walk, walkFloor, type Point } from './world'
+import { doorSpot, walkFloor, type Point } from './world'
+
+/** How long a name is sure to show after its guest moved, waved or spoke. */
+const NAME_MS = 6000
+/** A walk from the entrance, in floor fractions per millisecond. */
+const STROLL = { x: 0.00012, y: 0.00025 }
 
 export interface WallActor {
   guest: GuestbookGuest
-  /** Where they are: a table number, or 0 for the entrance. */
-  table: number
-  /** Seat at that table (or spot at the entrance), in arrival order. */
-  seat: number
-  /** Steps walked away from the seat: cell fractions at a table, floor fractions at the entrance. */
-  walked: Point
-  /** Where the sprite is drawn now; glides towards seat + walked. */
+  /** Their own standing place, kept for as long as they are here. */
+  slot: number
+  /** Where their phone has walked them to; null while they keep their standing place. */
+  walkedTo: Point | null
+  /** Where the sprite is drawn now, in floor fractions. */
   position: Point
   moving: boolean
+  /** On the way from the entrance to their place. */
+  strolling: boolean
   hiRemaining: number
+  nameRemaining: number
 }
 
 export class WallModel {
@@ -30,17 +35,16 @@ export class WallModel {
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
   private loaded = false
-  private atEntrance = 0
-  /** Highest an avatar may stand, in cell fractions: below it, its head stays out of the row above. */
-  private top = -ROAM.y
+  /** Standing places and the highest an avatar may stand, once the screen is laid out. */
+  private spots: Point[] = []
+  private top = 0
 
-  /** Highest a guest from the entrance may stand, in floor fractions. */
-  private floorTop = 0
-
-  /** A sprite's height as a fraction of a table's area and of the floor, once the screen is laid out. */
-  setSpriteHeight(height: number, floorHeight = 0): void {
-    this.top = Math.max(-ROAM.y, height - 0.5)
-    this.floorTop = floorHeight
+  setFloor(spots: Point[], top: number): void {
+    this.spots = spots
+    this.top = top
+    for (const actor of this.actors.values()) {
+      if (!actor.strolling) actor.position = this.target(actor)
+    }
   }
 
   apply(message: GuestbookWallServerMessage): void {
@@ -51,12 +55,10 @@ export class WallModel {
         break
       case 'event_updated':
         this.setState(message)
-        this.reseat()
         break
       case 'guest_joined':
       case 'guest_updated':
         this.upsertGuest(message.guest)
-        this.reseat()
         break
       case 'guest_removed':
         this.actors.delete(message.guestId)
@@ -64,13 +66,13 @@ export class WallModel {
           if (m.guestId === message.guestId) this.messages.delete(m.id)
         }
         this.bubbles.removeGuest(message.guestId)
-        this.reseat()
         break
       case 'message_added': {
         const added = message.message
         if (!this.actors.has(added.guestId) || this.messages.has(added.id)) break
         this.messages.set(added.id, added)
         this.bubbles.push(added)
+        this.actors.get(added.guestId)!.nameRemaining = NAME_MS
         break
       }
       case 'message_removed':
@@ -91,7 +93,6 @@ export class WallModel {
     const ids = new Set(guests.map((g) => g.id))
     for (const id of this.actors.keys()) if (!ids.has(id)) this.actors.delete(id)
     for (const guest of guests) this.upsertGuest(guest)
-    this.reseat()
 
     const fresh = messages.filter((m) => !this.messages.has(m.id))
     this.messages = new Map(messages.map((m) => [m.id, m]))
@@ -103,62 +104,42 @@ export class WallModel {
 
   private upsertGuest(guest: GuestbookGuest): void {
     const actor = this.actors.get(guest.id)
-    if (actor) actor.guest = guest
-    else {
-      this.actors.set(guest.id, {
-        guest,
-        table: ENTRANCE_TABLE_NO,
-        seat: -1,
-        walked: { x: 0, y: 0 },
-        position: { x: 0, y: 0 },
-        moving: false,
-        hiRemaining: 0,
-      })
+    if (actor) {
+      actor.guest = guest
+      return
     }
-  }
-
-  private reseat(): void {
-    const seats = new Map<number, number>()
-    const arrived: WallActor[] = []
-    for (const actor of [...this.actors.values()].sort((a, b) => a.guest.id - b.guest.id)) {
-      const table = seatOf(actor.guest.tableNo, this.state.tableCount)
-      const seat = seats.get(table) ?? 0
-      seats.set(table, seat + 1)
-      if (actor.seat === seat && actor.table === table) continue
-      const isNew = actor.seat < 0
-      // sent to (or back from) the entrance: the steps were measured against another area
-      const moved = !isNew && actor.table !== table
-      actor.table = table
-      actor.seat = seat
-      if (moved) actor.walked = { x: 0, y: 0 }
-      if (isNew || moved) arrived.push(actor)
+    const taken = new Set([...this.actors.values()].map((a) => a.slot))
+    let slot = 0
+    while (taken.has(slot)) slot++
+    // whoever was here when the wall opened is already in place; later arrivals walk in
+    const added: WallActor = {
+      guest,
+      slot,
+      walkedTo: null,
+      position: doorSpot(guest.id),
+      moving: false,
+      strolling: this.loaded,
+      hiRemaining: 0,
+      nameRemaining: 0,
     }
-    // everyone there shuffles up to make room; `tick` glides them over
-    this.atEntrance = seats.get(ENTRANCE_TABLE_NO) ?? 0
-    for (const actor of arrived) actor.position = this.target(actor)
+    if (!added.strolling) added.position = this.target(added)
+    this.actors.set(guest.id, added)
   }
 
-  private home(actor: WallActor): Point {
-    return actor.table === ENTRANCE_TABLE_NO ? entranceSpot(actor.seat, this.atEntrance) : seatOffset(actor.seat)
-  }
-
-  target(actor: WallActor): Point {
-    const home = this.home(actor)
-    const top = actor.table === ENTRANCE_TABLE_NO ? this.floorTop : this.top
-    return { x: home.x + actor.walked.x, y: Math.max(top, home.y + actor.walked.y) }
+  target({ guest, slot, walkedTo }: WallActor): Point {
+    if (walkedTo) return { x: walkedTo.x, y: Math.max(this.top, walkedTo.y) }
+    return this.spots.length ? this.spots[slot % this.spots.length] : doorSpot(guest.id)
   }
 
   private act(guestId: number, action: string): void {
     const actor = this.actors.get(guestId)
     if (!actor || this.state.isPaused) return
+    actor.nameRemaining = NAME_MS
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
-      const home = this.home(actor)
-      // start from where the avatar is shown, so the first step away from the top edge counts
-      const from = { x: actor.walked.x, y: this.target(actor).y - home.y }
-      actor.walked =
-        actor.table === ENTRANCE_TABLE_NO
-          ? walkFloor(home, from, action, this.floorTop)
-          : walk(home, from, action, this.top)
+      // a press takes over from the stroll, from wherever it has got to
+      const from = actor.strolling ? actor.position : this.target(actor)
+      actor.walkedTo = walkFloor(from, action, this.top)
+      actor.strolling = false
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
     } else if (action === 'say_greeting') {
@@ -176,9 +157,18 @@ export class WallModel {
       const to = this.target(actor)
       const dx = to.x - actor.position.x
       const dy = to.y - actor.position.y
-      actor.moving = Math.abs(dx) + Math.abs(dy) > 0.005
-      actor.position = { x: actor.position.x + dx * glide, y: actor.position.y + dy * glide }
+      const away = Math.abs(dx) + Math.abs(dy) > 0.005
+      const held = actor.strolling && this.state.isPaused
+      let share = glide
+      if (actor.strolling) {
+        const left = Math.max(Math.abs(dx) / STROLL.x, Math.abs(dy) / STROLL.y)
+        share = held ? 0 : left > elapsedMs ? elapsedMs / left : 1
+        if (share === 1) actor.strolling = false
+      }
+      actor.moving = away && !held
+      actor.position = { x: actor.position.x + dx * share, y: actor.position.y + dy * share }
       actor.hiRemaining = Math.max(0, actor.hiRemaining - elapsedMs)
+      actor.nameRemaining = Math.max(0, actor.nameRemaining - elapsedMs)
     }
     // paused: bubbles are held back, their time does not run
     if (!this.state.isPaused) this.bubbles.tick(elapsedMs, [...this.messages.values()])

@@ -71,6 +71,7 @@ const submit = () => {
         {{ t('common.save') }}
       </button>
     </form>
+    <p class="settings-hint">{{ t('guestbook.admin.tableCountHint') }}</p>
   </section>
 </template>
 
@@ -108,5 +109,10 @@ h2 {
 
 .settings-save {
   min-height: 44px;
+}
+.settings-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
 }
 </style>

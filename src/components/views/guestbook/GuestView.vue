@@ -6,7 +6,6 @@ import { useLocale } from '@/composables/useLocale'
 import { useToast } from '@/composables/useToast'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import { StorageKey } from '@/utilities/StorageUtils'
-import { seatLabel } from '@/utilities/guestbook/seat'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
 import AvatarBuilder from './AvatarBuilder.vue'
 import AvatarPreview from './AvatarPreview.vue'
@@ -106,11 +105,7 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <JoinForm
-      v-else-if="store.phase === 'join' && store.info"
-      :info="store.info"
-      :table-param="route.query.t"
-    />
+    <JoinForm v-else-if="store.phase === 'join' && store.info" />
 
     <template v-else-if="store.me">
       <div v-if="store.replaced" class="guest-state bp-panel">
@@ -124,9 +119,6 @@ onUnmounted(() => {
           <AvatarSprite :avatar="store.me.guest.avatar" :scale="3" />
           <div class="guest-who">
             <strong>{{ store.me.guest.nickname }}</strong>
-            <span class="bp-label">
-              {{ seatLabel(t, store.me.guest.tableNo, store.me.event.tableCount) }}
-            </span>
           </div>
           <button
             v-if="!editing && store.me.event.isOpen"

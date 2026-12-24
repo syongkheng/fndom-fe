@@ -13,13 +13,12 @@ const toast = useToast()
 const store = useGuestbookAdminStore()
 
 const rotating = ref<'join' | 'wall' | null>(null)
-const codes = ref<{ table: number; url: string; image: string }[]>([])
 const guest = ref<{ url: string; image: string } | null>(null)
 
 // dark on white whatever the theme: phones read that best
 const qr = async (url: string) => ({
   url,
-  image: await QRCode.toDataURL(url, { width: 360, margin: 2 }),
+  image: await QRCode.toDataURL(url, { width: 1080, margin: 2 }),
 })
 
 const wall = computed(() =>
@@ -27,20 +26,9 @@ const wall = computed(() =>
 )
 
 watch(
-  () => [store.event?.joinToken, store.event?.tableCount] as const,
-  async ([token, count]) => {
-    if (!token || !count) {
-      guest.value = null
-      codes.value = []
-      return
-    }
-    guest.value = await qr(joinLink(window.location.origin, token))
-    codes.value = await Promise.all(
-      Array.from({ length: count }, async (_, i) => ({
-        table: i + 1,
-        ...(await qr(joinLink(window.location.origin, token, i + 1))),
-      })),
-    )
+  () => store.event?.joinToken,
+  async (token) => {
+    guest.value = token ? await qr(joinLink(window.location.origin, token)) : null
   },
   { immediate: true },
 )
@@ -112,35 +100,24 @@ const print = () => window.print()
       </div>
     </Collapsible>
 
-    <Collapsible :title="t('guestbook.admin.qrCodes')">
-      <p class="links-hint">{{ t('guestbook.admin.qrHint') }}</p>
-      <ul class="qr-grid">
-        <li v-for="code in codes" :key="code.table" class="qr">
-          <img :src="code.image" :alt="t('guestbook.admin.qrAlt', { n: code.table })" />
-          <strong>{{ t('guestbook.table', { n: code.table }) }}</strong>
-          <button type="button" class="bp-btn links-btn" @click="copy(code.url)">
-            {{ t('guestbook.admin.copy') }}
-          </button>
-        </li>
-      </ul>
-    </Collapsible>
-
-    <!-- outside the folds, so the codes can be printed without opening them -->
+    <!-- outside the folds, so the code can be printed without opening them -->
     <div class="links-actions">
-      <button type="button" class="bp-btn bp-btn--primary links-btn" @click="print">
+      <button
+        type="button"
+        class="bp-btn bp-btn--primary links-btn"
+        :disabled="!guest"
+        @click="print"
+      >
         {{ t('guestbook.admin.print') }}
       </button>
     </div>
 
     <!-- only this is on paper -->
     <Teleport to="body">
-      <div class="gb-print">
-        <div v-for="code in codes" :key="code.table" class="gb-print-card">
-          <p class="gb-print-title">{{ store.event?.title }}</p>
-          <img :src="code.image" alt="" />
-          <p class="gb-print-table">{{ t('guestbook.table', { n: code.table }) }}</p>
-          <p>{{ t('guestbook.admin.scanMe') }}</p>
-        </div>
+      <div v-if="guest" class="gb-print">
+        <p class="gb-print-title">{{ store.event?.title }}</p>
+        <img :src="guest.image" alt="" />
+        <p class="gb-print-scan">{{ t('guestbook.admin.scanMe') }}</p>
       </div>
     </Teleport>
 
@@ -170,32 +147,30 @@ const print = () => window.print()
   }
 
   .gb-print {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: 24px;
+    padding-top: 48px;
     color: #000;
     text-align: center;
   }
 
-  .gb-print-card {
-    break-inside: avoid;
-    border: 1px dashed #999;
-    padding: 16px;
+  .gb-print img {
+    width: 80%;
+    max-width: 16cm;
   }
 
-  .gb-print-card img {
-    width: 100%;
-    max-width: 260px;
-  }
-
-  .gb-print-card p {
-    margin: 4px 0;
-  }
-
-  .gb-print-title,
-  .gb-print-table {
-    font-size: 1.3rem;
+  .gb-print-title {
+    margin: 0;
+    font-size: 2.4rem;
     font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+
+  .gb-print-scan {
+    margin: 0;
+    font-size: 1.6rem;
   }
 }
 </style>
@@ -252,26 +227,5 @@ const print = () => window.print()
   flex-direction: column;
   gap: 12px;
   min-width: 220px;
-}
-
-.qr-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.qr img {
-  width: 100%;
-  border-radius: var(--radius-sm);
 }
 </style>

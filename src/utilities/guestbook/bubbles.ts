@@ -143,7 +143,7 @@ export type Obstacle = Box & { weight: number }
 const BUBBLE_WEIGHT = 100
 
 /** Places to try, in bubble widths and heights from straight above the speaker. */
-const SHIFTS_X = [0, -0.55, 0.55, -1.1, 1.1]
+const SHIFTS_X = [0, -0.4, 0.4, -0.7, 0.7]
 const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
 
 /**
@@ -204,22 +204,48 @@ export interface NameTag {
   x: number
   y: number
   width: number
+  /** Shown however crowded it is. */
+  keep?: boolean
 }
 
-/** Nicknames that would cross drop one line; if that is taken too, they are left out. */
+/** How much of a name may lie over other people before it is left out. */
+const NAME_COVER = 0.35
+
+/** Leaves out names that would sit on top of somebody else; `bodies` is one box per tag, its owner's. */
+export function uncrowdedNames<T extends NameTag>(
+  tags: T[],
+  bodies: Box[],
+  lineHeight: number,
+): T[] {
+  return tags.filter((tag, own) => {
+    if (tag.keep) return true
+    const name = { x: tag.x - tag.width / 2, y: tag.y, width: tag.width, height: lineHeight }
+    const limit = name.width * name.height * NAME_COVER
+    let covered = 0
+    return bodies.every((body, i) => i === own || (covered += overlap(name, body)) <= limit)
+  })
+}
+
+/**
+ * Nicknames that would cross drop one line; if that is taken too, they are left out, so a name shows
+ * wherever there is room for it. Kept names are placed first and never left out.
+ */
 export function placeNames<T extends NameTag>(tags: T[], lineHeight: number): T[] {
   const placed: T[] = []
-  for (const tag of [...tags].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    for (const y of [tag.y, tag.y + lineHeight]) {
+  const order = (a: T, b: T) => Number(!!b.keep) - Number(!!a.keep) || a.y - b.y || a.x - b.x
+  for (const tag of [...tags].sort(order)) {
+    const lines = [tag.y, tag.y + lineHeight]
+    for (const y of lines) {
       const crosses = placed.some(
         (other) =>
           Math.abs(other.x - tag.x) < (other.width + tag.width) / 2 &&
           Math.abs(other.y - y) < lineHeight,
       )
-      if (crosses) continue
-      placed.push({ ...tag, y })
+      if (crosses && !(tag.keep && y === lines[1])) continue
+      placed.push({ ...tag, y: crosses ? tag.y : y })
       break
     }
   }
-  return placed
+  // kept names last, so they are drawn on top
+  return placed.sort((a, b) => Number(!!a.keep) - Number(!!b.keep))
 }

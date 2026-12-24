@@ -28,15 +28,12 @@ export interface GuestbookState {
 
 export interface GuestbookPublicEvent extends GuestbookState {
   guestbookId: number
-  maxGuestsPerTable: number
   maxMessagesPerGuest: number
-  fullTables: number[]
 }
 
 export interface GuestbookGuest {
   id: number
   nickname: string
-  tableNo: number
   avatar: GuestbookAvatar
 }
 
@@ -102,7 +99,6 @@ export interface GuestbookAdminMessage {
   id: number
   guestId: number
   nickname: string
-  tableNo: number
   publicText: string | null
   privateText: string | null
   isHidden: boolean

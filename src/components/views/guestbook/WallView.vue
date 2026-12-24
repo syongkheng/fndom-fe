@@ -6,10 +6,9 @@ import { ApiRoute } from '@/constants/ApiRoute'
 import type { GuestbookWallServerMessage } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
-import { SPRITE_HEIGHT } from '@/utilities/guestbook/sprite'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import { WallModel } from '@/utilities/guestbook/wallModel'
-import { layoutWorld, type WorldLayout } from '@/utilities/guestbook/world'
+import { floorSpots, layoutWorld, type WorldLayout } from '@/utilities/guestbook/world'
 
 const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
@@ -91,9 +90,8 @@ function relayout() {
   el.width = Math.round(size.width * ratio)
   el.height = Math.round(size.height * ratio)
   layout = layoutWorld(model.state.tableCount, size.width, size.height)
-  const cell = layout.cells[0]
-  const sprite = SPRITE_HEIGHT * layout.scale
-  if (cell) model.setSpriteHeight(sprite / cell.height, sprite / layout.floor.height)
+  // as high as an avatar may stand with its head still off the stage
+  model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height)
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width
@@ -118,7 +116,6 @@ function loop(now: number) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.imageSmoothingEnabled = false
   drawFrame(ctx, model, layout, size, now, {
-    table: (n) => t('guestbook.table', { n }),
     entrance: t('guestbook.entrance'),
     hi: t('guestbook.wall.hi'),
   })
@@ -133,13 +130,17 @@ function start() {
   if (demo.value) {
     const list = (path: string) => (tm(path) as string[]).map((entry) => rt(entry))
     const tables = Number(route.query.tables) || 12
+    const count = Math.min(50, Math.max(1, Math.round(tables)))
+    const guests = Number(route.query.guests)
     const party = createDemo(
       {
         title: t('guestbook.demo.title'),
         names: list('guestbook.demo.names'),
         messages: list('guestbook.demo.messages'),
       },
-      Math.min(50, Math.max(1, Math.round(tables))),
+      count,
+      Math.random,
+      guests > 0 ? Math.min(500, Math.round(guests)) : undefined,
     )
     status.value = 'open'
     receive(party.snapshot)
@@ -171,7 +172,7 @@ function toggleFullscreen() {
   void change?.catch(() => {})
 }
 
-watch(() => [route.hash, route.query.demo, route.query.tables], start)
+watch(() => [route.hash, route.query.demo, route.query.tables, route.query.guests], start)
 
 onMounted(async () => {
   window.addEventListener('resize', relayout)

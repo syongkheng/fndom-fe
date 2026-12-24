@@ -59,9 +59,7 @@ async function stubApi(page: Page) {
         return reply({
           ...event,
           guestbookId: 5,
-          maxGuestsPerTable: 20,
           maxMessagesPerGuest: 3,
-          fullTables: [],
         })
       }
       me = { guestbookId: 5, guest: { id: 1, ...body }, event, messages: [], messagesRemaining: 3 }
@@ -94,14 +92,14 @@ async function stubApi(page: Page) {
 test.describe('guest phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('joins from a table QR, sends a message and moves', async ({ page }) => {
+  test('joins from the QR, sends a message and moves', async ({ page }) => {
     const { sent, frames, urls } = await stubApi(page)
     await page.clock.install()
     await page.goto(`/g/${TOKEN}?t=3`)
 
     await expect(page.getByRole('heading', { name: 'Mei & Jun' })).toBeVisible()
     await expect(page.locator('.header, .tabbar, footer')).toHaveCount(0)
-    await expect(page.getByText('Table 3', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Table \d/)).toHaveCount(0)
     await shot(page, 'guest-join')
     await shot(page, 'guest-join-full', true)
 
@@ -141,7 +139,7 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-controller')
 
     const posted = sent.find((r) => r.path.endsWith(TOKEN) && r.body)
-    expect(posted?.body).toMatchObject({ nickname: 'Auntie May', tableNo: 3 })
+    expect(posted?.body).toEqual({ nickname: 'Auntie May', avatar: expect.any(Object) })
     // nothing that counts against the venue's shared allowance (no analytics, no sign-in check)
     expect(urls.filter((path) => !path.startsWith('/guestbook/'))).toEqual([])
 
@@ -195,23 +193,17 @@ test.describe('guest phone', () => {
     expect(urls).toEqual([])
   })
 
-  for (const [query, label] of [
-    ['', 'no table'],
-    ['?t=99', 'a table that does not exist'],
-  ]) {
-    test(`joins at the entrance with ${label}, without asking`, async ({ page }) => {
-      const { sent } = await stubApi(page)
-      await page.goto(`/g/${TOKEN}${query}`)
-      await expect(page.getByText('Entrance', { exact: true })).toBeVisible()
-      await expect(page.getByRole('combobox')).toHaveCount(0)
-      await page.getByLabel('Your nickname').fill('May')
-      await page.getByRole('button', { name: 'Join the party' }).click()
-      await expect(page.getByRole('button', { name: 'Change look' })).toBeVisible()
-      await expect(page.getByText('Entrance', { exact: true })).toBeVisible()
-      expect(sent.find((r) => r.path.endsWith(TOKEN) && r.body)?.body).toMatchObject({ tableNo: 0 })
-      await shot(page, 'guest-entrance')
-    })
-  }
+  test('takes an old table link as the one way in', async ({ page }) => {
+    const { sent } = await stubApi(page)
+    await page.goto(`/g/${TOKEN}?t=7`)
+    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await page.getByLabel('Your nickname').fill('May')
+    await page.getByRole('button', { name: 'Join the party' }).click()
+    await expect(page.getByRole('button', { name: 'Change look' })).toBeVisible()
+    await expect(page.getByText(/Table \d|Entrance/)).toHaveCount(0)
+    expect(sent.find((r) => r.path.endsWith(TOKEN) && r.body)?.body).not.toHaveProperty('tableNo')
+    await shot(page, 'guest-old-link')
+  })
 
   test('says when the guestbook is full', async ({ page }) => {
     await stubApi(page)
@@ -230,7 +222,6 @@ test.describe('guest phone', () => {
     await page.getByLabel('Your nickname').fill('May')
     await page.getByRole('button', { name: 'Join the party' }).click()
     await expect(page.getByText('The guestbook is full')).toBeVisible()
-    await expect(page.getByText('Table 3', { exact: true })).toBeVisible()
   })
 
   test('switches to the avatar another tab created', async ({ page }) => {
@@ -250,7 +241,7 @@ test.describe('guest phone', () => {
         json: {
           data: {
             guestbookId: 5,
-            guest: { id: 2, nickname: 'Other tab', tableNo: 3, avatar },
+            guest: { id: 2, nickname: 'Other tab', avatar },
             event,
             messages: [],
             messagesRemaining: 3,
@@ -302,7 +293,6 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
       id: 1,
       guestId: 1,
       nickname: 'Auntie May',
-      tableNo: 3,
       publicText: 'Congratulations!',
       privateText: 'Love you lots',
       isHidden: false,
@@ -369,8 +359,8 @@ test.describe('owner', () => {
     await page.getByRole('button', { name: 'Create guestbook' }).click()
     await expect(page).toHaveURL(/\/guestbook\/5$/)
     expect(posted[0].body).toEqual({ title: 'Mei & Jun', tableCount: 10 })
-    await page.locator('summary', { hasText: 'Entrance link' }).click()
-    await expect(page.getByRole('img', { name: 'QR code for the entrance link' })).toBeVisible()
+    await page.locator('summary', { hasText: 'Guest QR code' }).click()
+    await expect(page.getByRole('img', { name: 'QR code for guests to join' })).toBeVisible()
     await expect(page.getByText(new RegExp(`/g/${TOKEN}$`))).toBeVisible()
   })
 
@@ -386,27 +376,29 @@ test.describe('owner', () => {
     await shot(page, 'list-phone', true)
   })
 
-  test('manages links, a QR per table and messages, then deletes', async ({ page }) => {
+  test('manages the one QR code, links and messages, then deletes', async ({ page }) => {
     const { posted } = await stubOwner(page, 1)
     await page.goto('/guestbook/5')
-    await expect(page.locator('.qr img')).toHaveCount(12)
     await expect(page.getByText('Love you lots')).toBeVisible()
-    // running the night comes first; setting up is below, with the codes folded away
+    await expect(page.getByText(/Table \d/)).toHaveCount(0)
+    // running the night comes first; setting up is below, with the links folded away
     const order = await page
       .locator('.guestbook-page > section')
       .evaluateAll((els) => els.map((el) => el.classList[1]))
     expect(order).toEqual(['controls', 'moderation', 'settings', 'links', 'danger'])
     await expect(page.locator('details[open]')).toHaveCount(0)
-    await expect(page.locator('.qr img').first()).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Print QR codes' })).toBeVisible()
+    await expect(page.locator('details')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Print QR code' })).toBeEnabled()
     await page.emulateMedia({ media: 'print' })
-    await expect(page.locator('.gb-print-card img')).toHaveCount(12)
-    await expect(page.locator('.gb-print-card img').first()).toBeVisible()
+    await expect(page.locator('.gb-print img')).toHaveCount(1)
+    await expect(page.locator('.gb-print img')).toBeVisible()
+    await expect(page.locator('.gb-print')).toContainText('Mei & Jun')
+    await shot(page, 'print-qr')
     await page.emulateMedia({ media: 'screen' })
     await shot(page, 'manage', true)
     expect(await tall(page)).toEqual([])
     for (const summary of await page.locator('summary').all()) await summary.click()
-    await expect(page.locator('.qr img').first()).toBeVisible()
+    await expect(page.getByRole('img', { name: 'QR code for guests to join' })).toBeVisible()
     await shot(page, 'manage-open', true)
     expect(await tall(page)).toEqual([])
 
@@ -481,7 +473,7 @@ test.describe('owner', () => {
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
     await page.goto('/guestbook/5')
     await expect(page.locator('html')).toHaveClass(/dark/)
-    const copy = page.getByRole('button', { name: 'Print QR codes' })
+    const copy = page.getByRole('button', { name: 'Print QR code' })
     await expect(copy).toHaveCSS('color', 'rgb(43, 27, 20)')
     await expect(copy).toHaveCSS('background-color', 'rgb(255, 107, 74)')
     await expect(page.locator('.el-segmented__item.is-selected')).toHaveCSS(

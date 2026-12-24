@@ -64,7 +64,7 @@ describe('guestbook guest store', () => {
     expect(store.phase).toBe('join')
     // the first guestbook's token is not offered to the second
     expect(get).toHaveBeenCalledTimes(1)
-    await store.join('May', 1, {} as never)
+    await store.join('May', {} as never)
     expect(post.mock.calls[0][2]).toEqual({ headers: { 'X-Guest-Token': '' } })
     expect(stored()).toEqual({ 5: session('tok'), 9: session('second', 'other-book') })
   })
@@ -101,7 +101,7 @@ describe('guestbook guest store', () => {
     await store.load('join')
     store_({ 5: session('other') })
     get.mockReturnValue(ok(me(7)))
-    await store.join('May', 1, {} as never)
+    await store.join('May', {} as never)
     expect(post).not.toHaveBeenCalled()
     expect(store.phase).toBe('live')
     expect(store.me?.guest.id).toBe(7)

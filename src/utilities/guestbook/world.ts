@@ -1,4 +1,9 @@
-/** Layout of the wall world: a stage for the couple and a grid of tables that reflows to any screen. */
+/**
+ * Layout of the wall world: a stage for the couple, tables as scenery in a grid that reflows to any
+ * screen, the entrance, and the floor the guests stand on.
+ */
+
+import { VASE_HEIGHT, VASE_WIDTH } from './vase'
 
 export interface Point {
   x: number
@@ -6,7 +11,6 @@ export interface Point {
 }
 
 export interface Cell {
-  tableNo: number
   /** Centre of the table's area. */
   cx: number
   cy: number
@@ -17,7 +21,7 @@ export interface Cell {
 export interface WorldLayout {
   stage: { x: number; y: number; width: number; height: number }
   cells: Cell[]
-  /** The whole floor below the stage: where guests at the entrance roam, in fractions of it. */
+  /** The whole floor below the stage: where guests roam, in fractions of it. */
   floor: { x: number; y: number; width: number; height: number }
   /** The strip at the foot of the floor that no table uses. */
   entrance: { x: number; y: number; width: number; height: number }
@@ -33,7 +37,8 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   const top = stageHeight + margin
   const areaWidth = width - margin * 2
   const floor = { x: margin, y: top, width: areaWidth, height: height - top - margin }
-  const doorHeight = Math.round(height * 0.11)
+  // tall enough for the arch over it
+  const doorHeight = Math.round(height * 0.14)
   const entrance = {
     x: width * 0.18,
     y: floor.y + floor.height - doorHeight,
@@ -64,7 +69,6 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
     const inRow = Math.min(columns, tableCount - row * columns)
     const left = (width - inRow * cellWidth) / 2
     cells.push({
-      tableNo: i + 1,
       cx: left + ((i % columns) + 0.5) * cellWidth,
       cy: top + (row + 0.5) * cellHeight,
       width: cellWidth,
@@ -75,68 +79,93 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   return { stage, cells, floor, entrance, scale }
 }
 
-/** Feet position of a seat around the table, in cell fractions from the centre. */
-export function seatOffset(seat: number): Point {
-  // alternate front and back, spreading outwards; a second, wider ring after ten
-  const angles = [90, 270, 30, 210, 150, 330, 60, 240, 120, 300]
-  const ring = Math.floor(seat / angles.length) % 2
-  const angle = ((angles[seat % angles.length] + ring * 15) * Math.PI) / 180
-  const rx = ring ? 0.4 : 0.3
-  const ry = ring ? 0.37 : 0.28
-  return { x: Math.cos(angle) * rx, y: Math.sin(angle) * ry + 0.08 }
+export const tableRadius = (cell: Cell) => {
+  const rx = cell.width * 0.19
+  return { rx, ry: Math.min(cell.height * 0.14, rx * 0.6) }
 }
 
-const STEP = { x: 0.07, y: 0.08 }
-/** How far from the centre an avatar may stray, in cell fractions: it stays near its own table. */
-export const ROAM = { x: 0.48, y: 0.45 }
+/** Where a table's vase of flowers stands, and how large it is drawn. */
+export function centrepiece(cell: Cell) {
+  const { rx, ry } = tableRadius(cell)
+  const scale = Math.max(1, Math.min(5, Math.round(rx / 16)))
+  const bottom = cell.cy + ry * 0.35
+  const width = VASE_WIDTH * scale
+  const height = VASE_HEIGHT * scale
+  return { x: cell.cx - width / 2, y: bottom - height, width, height, scale, bottom }
+}
 
-const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
+/** A crowded floor draws everyone smaller, but never below 2 where the screen allows it. */
+export function crowdScale({ floor, scale }: WorldLayout, count: number): number {
+  const each = (floor.width * floor.height) / Math.max(1, count)
+  const fits = Math.floor(Math.sqrt(each / (16 * 23 * 1.8)))
+  return Math.max(Math.min(2, scale), Math.min(scale, fits))
+}
 
-/** `home` + the steps walked, kept inside the table's area. Returns the new steps-walked offset. */
-export function walk(
-  home: Point,
-  walked: Point,
+/** Where guests appear: along the entrance strip, in floor fractions. */
+export const doorSpot = (guestId: number): Point => ({
+  x: 0.5 + (((guestId * 0.618) % 1) - 0.5) * 0.14,
+  y: 0.97,
+})
+
+/** As many standing places as a guestbook can have guests. */
+const MAX_SPOTS = 500
+
+/**
+ * Standing places among the tables, in floor fractions. Each is the free point farthest from those
+ * before it, so the first hundred already cover the room and later guests fill the gaps.
+ */
+export function floorSpots({ floor, entrance, cells, scale }: WorldLayout): Point[] {
+  const size = Math.min(scale, 3)
+  const margin = floor.width * 0.03
+  const step = Math.max(6, Math.round(floor.width / 120))
+  // a guest standing here would hide the flowers
+  const hidesFlowers = (x: number, y: number) =>
+    cells
+      .map(centrepiece)
+      .some(
+        (vase) =>
+          x > vase.x - 8 * size &&
+          x < vase.x + vase.width + 8 * size &&
+          y > vase.y &&
+          y < vase.bottom + 23 * size,
+      )
+  const free: Point[] = []
+  for (let y = floor.y + 23 * size + 4; y <= entrance.y - 4; y += step) {
+    for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
+      if (!hidesFlowers(x, y)) free.push({ x, y })
+    }
+  }
+
+  // squared distance to the nearest chosen place; people need more room across than down
+  const apart = free.map(() => Infinity)
+  const spots: Point[] = []
+  let next = Math.floor(free.length / 2)
+  while (spots.length < Math.min(MAX_SPOTS, free.length)) {
+    const spot = free[next]
+    spots.push({ x: (spot.x - floor.x) / floor.width, y: (spot.y - floor.y) / floor.height })
+    let farthest = 0
+    free.forEach((point, i) => {
+      apart[i] = Math.min(apart[i], (point.x - spot.x) ** 2 + ((point.y - spot.y) * 0.75) ** 2)
+      if (apart[i] > apart[farthest]) farthest = i
+    })
+    next = farthest
+  }
+  return spots
+}
+
+const STEP = { x: 0.03, y: 0.045 }
+const EDGE = 0.015
+
+/** One step from `from` across the floor; `top` keeps a guest off the stage. */
+export function walkFloor(
+  from: Point,
   direction: 'up' | 'down' | 'left' | 'right',
-  top = -ROAM.y,
+  top: number,
 ): Point {
   const dx = direction === 'left' ? -STEP.x : direction === 'right' ? STEP.x : 0
   const dy = direction === 'up' ? -STEP.y : direction === 'down' ? STEP.y : 0
   return {
-    x: clamp(home.x + walked.x + dx, ROAM.x) - home.x,
-    y: Math.max(top, clamp(home.y + walked.y + dy, ROAM.y)) - home.y,
+    x: Math.max(EDGE, Math.min(1 - EDGE, from.x + dx)),
+    y: Math.max(top, Math.min(1, from.y + dy)),
   }
-}
-
-/** Rows at the entrance, in floor fractions up from the foot: the second pair fills in between. */
-const ENTRANCE_ROWS = [0, 0.055, 0.0275, 0.0825]
-
-/**
- * Where the nth of `count` guests at the entrance stands, in floor fractions: filling from the
- * middle, with room for nicknames below. A crowd takes four rows, closer together across the strip.
- */
-export function entranceSpot(seat: number, count: number): Point {
-  const rows = count > 40 ? 4 : 2
-  const perRow = Math.max(10, Math.ceil(count / rows))
-  const column = seat % perRow
-  const aside = Math.ceil(column / 2) * (column % 2 ? -1 : 1)
-  const row = Math.floor(seat / perRow) % rows
-  const gap = 0.5 / perRow
-  return { x: 0.53 + (aside + (row > 1 ? 0.5 : 0)) * gap, y: 0.95 - ENTRANCE_ROWS[row] }
-}
-
-const FLOOR_STEP = { x: 0.03, y: 0.045 }
-const FLOOR_EDGE = 0.015
-
-/** Like `walk`, but across the whole floor; `top` keeps a guest off the stage. */
-export function walkFloor(
-  home: Point,
-  walked: Point,
-  direction: 'up' | 'down' | 'left' | 'right',
-  top: number,
-): Point {
-  const dx = direction === 'left' ? -FLOOR_STEP.x : direction === 'right' ? FLOOR_STEP.x : 0
-  const dy = direction === 'up' ? -FLOOR_STEP.y : direction === 'down' ? FLOOR_STEP.y : 0
-  const x = Math.max(FLOOR_EDGE, Math.min(1 - FLOOR_EDGE, home.x + walked.x + dx))
-  const y = Math.max(top, Math.min(1, home.y + walked.y + dy))
-  return { x: x - home.x, y: y - home.y }
 }

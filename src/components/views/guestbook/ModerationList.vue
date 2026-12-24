@@ -5,7 +5,6 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import { useToast } from '@/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import ConfirmDialog from './ConfirmDialog.vue'
-import { seatLabel } from '@/utilities/guestbook/seat'
 
 const REFRESH_MS = 10_000
 
@@ -96,7 +95,6 @@ const download = () =>
     URL.revokeObjectURL(url)
   }, 'guestbook.admin.exportFailed')
 
-const seat = (tableNo: number) => seatLabel(t, tableNo, store.event!.tableCount)
 const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 </script>
 
@@ -129,7 +127,6 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
           <div class="row-body">
             <div class="row-meta">
               <strong>{{ m.nickname }}</strong>
-              <span>{{ seat(m.tableNo) }}</span>
               <span>{{ time(m.createdAt) }}</span>
               <span v-if="m.isHidden" class="bp-label">{{ t('guestbook.admin.hidden') }}</span>
             </div>
@@ -170,7 +167,6 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
           <div class="row-body">
             <div class="row-meta">
               <strong>{{ g.nickname }}</strong>
-              <span>{{ seat(g.tableNo) }}</span>
               <span>{{ t('guestbook.admin.messageCount', { n: g.messageCount }) }}</span>
             </div>
           </div>

@@ -3,10 +3,9 @@ import { randomAvatar } from '../avatar'
 import { bubbleProgress } from '../bubbles'
 import { WallModel } from '../wallModel'
 
-const guest = (id: number, tableNo = 1) => ({
+const guest = (id: number) => ({
   id,
   nickname: `g${id}`,
-  tableNo,
   avatar: randomAvatar(() => 0),
 })
 const message = (id: number, guestId: number) => ({
@@ -17,18 +16,23 @@ const message = (id: number, guestId: number) => ({
 })
 const state = { title: 'T', tableCount: 2, isOpen: true, isPaused: false }
 
+const SPOTS = [
+  { x: 0.2, y: 0.3 },
+  { x: 0.8, y: 0.3 },
+  { x: 0.5, y: 0.6 },
+]
+
 function loaded() {
   const model = new WallModel()
+  model.setFloor(SPOTS, 0.1)
   model.apply({ type: 'snapshot', ...state, guests: [guest(1), guest(2)], messages: [] })
   return model
 }
 
 describe('WallModel', () => {
-  it('seats guests per table and ignores ids it does not know', () => {
+  it('gives each guest a standing place and ignores ids it does not know', () => {
     const model = loaded()
-    model.apply({ type: 'guest_joined', guest: guest(3, 2) })
-    model.apply({ type: 'guest_joined', guest: guest(3, 2) })
-    expect([...model.actors.values()].map((a) => a.seat)).toEqual([0, 1, 0])
+    expect([...model.actors.values()].map((a) => a.position)).toEqual(SPOTS.slice(0, 2))
     model.apply({ type: 'message_added', message: message(1, 99) })
     model.apply({ type: 'action', guestId: 99, action: 'up' })
     expect(model.messages.size).toBe(0)
@@ -49,16 +53,6 @@ describe('WallModel', () => {
     expect(model.actors.has(1)).toBe(false)
     expect(model.messages.size).toBe(0)
     expect(model.bubbles.visible).toEqual([])
-  })
-
-  it('keeps heads out of the row above, however far up a guest walks', () => {
-    const model = loaded()
-    model.setSpriteHeight(0.33)
-    for (let i = 0; i < 20; i++) model.apply({ type: 'action', guestId: 1, action: 'up' })
-    const actor = model.actors.get(1)!
-    expect(model.target(actor).y).toBeCloseTo(-0.17)
-    model.apply({ type: 'action', guestId: 1, action: 'down' })
-    expect(model.target(actor).y).toBeGreaterThan(-0.17)
   })
 
   it('walks, and holds everything while paused', () => {
@@ -97,42 +91,55 @@ describe('WallModel', () => {
   it('resyncs from a new snapshot: keeps positions, shows what was missed', () => {
     const model = loaded()
     model.apply({ type: 'action', guestId: 2, action: 'right' })
-    const walked = model.actors.get(2)!.walked
+    const walkedTo = model.actors.get(2)!.walkedTo
     model.apply({ type: 'snapshot', ...state, guests: [guest(2)], messages: [message(5, 2)] })
     expect([...model.actors.keys()]).toEqual([2])
-    expect(model.actors.get(2)!.walked).toEqual(walked)
+    expect(model.actors.get(2)!.walkedTo).toEqual(walkedTo)
     model.tick(0)
     expect(model.bubbles.visible.map((b) => b.messageId)).toEqual([5])
   })
 
-  it('keeps guests without a table at the entrance, free to roam the floor', () => {
+  it('strolls a newcomer in from the entrance to their own place, but not while paused', () => {
     const model = loaded()
-    model.setSpriteHeight(0.33, 0.1)
-    model.apply({ type: 'guest_joined', guest: guest(3, 0) })
+    model.apply({ type: 'guest_joined', guest: guest(3) })
     const actor = model.actors.get(3)!
-    expect(actor.table).toBe(0)
-    expect(model.target(actor).y).toBeGreaterThan(0.9)
-    for (let i = 0; i < 60; i++) {
-      model.apply({ type: 'action', guestId: 3, action: 'up' })
-      model.apply({ type: 'action', guestId: 3, action: 'left' })
-    }
-    // as far as the far corner, but not onto the stage
-    expect(model.target(actor).y).toBeCloseTo(0.1)
-    expect(model.target(actor).x).toBeCloseTo(0.015)
-    model.apply({ type: 'action', guestId: 3, action: 'down' })
-    expect(model.target(actor).y).toBeGreaterThan(0.1)
+    expect(actor.position.y).toBeGreaterThan(0.9)
+    model.apply({ type: 'event_updated', ...state, isPaused: true })
+    model.tick(10_000)
+    expect(actor.position.y).toBeGreaterThan(0.9)
+    model.apply({ type: 'event_updated', ...state })
+    model.tick(500)
+    expect(actor.strolling && actor.moving).toBe(true)
+    expect(actor.position.y).toBeLessThan(0.9)
+    for (let i = 0; i < 20; i++) model.tick(500)
+    expect([actor.strolling, actor.position]).toEqual([false, SPOTS[2]])
   })
 
-  it('moves guests to the entrance when their table goes, and back when it returns', () => {
-    const model = new WallModel()
-    model.apply({ type: 'snapshot', ...state, guests: [guest(1, 2), guest(2, 0)], messages: [] })
-    model.apply({ type: 'action', guestId: 1, action: 'left' })
-    model.apply({ type: 'event_updated', ...state, tableCount: 1 })
-    const actor = model.actors.get(1)!
-    expect([actor.table, actor.seat, actor.walked]).toEqual([0, 0, { x: 0, y: 0 }])
-    expect(model.actors.get(2)!.seat).toBe(1)
-    expect(actor.position).toEqual(model.target(actor))
-    model.apply({ type: 'event_updated', ...state })
-    expect([actor.table, actor.seat]).toEqual([2, 0])
+  it('lets a phone take over from the stroll, where it had got to', () => {
+    const model = loaded()
+    model.apply({ type: 'guest_joined', guest: guest(3) })
+    model.tick(500)
+    const actor = model.actors.get(3)!
+    const { x, y } = actor.position
+    model.apply({ type: 'action', guestId: 3, action: 'left' })
+    expect(actor.strolling).toBe(false)
+    expect(actor.walkedTo).toEqual({ x: x - 0.03, y })
+  })
+
+  it('keeps a place for as long as its guest is here, and reuses it afterwards', () => {
+    const model = loaded()
+    model.apply({ type: 'guest_removed', guestId: 1 })
+    expect(model.actors.get(2)!.slot).toBe(1)
+    model.apply({ type: 'guest_joined', guest: guest(3) })
+    expect(model.actors.get(3)!.slot).toBe(0)
+  })
+
+  it('remembers who just moved, waved or spoke, for their name', () => {
+    const model = loaded()
+    model.apply({ type: 'action', guestId: 1, action: 'say_hi' })
+    model.apply({ type: 'message_added', message: message(1, 2) })
+    expect([...model.actors.values()].map((a) => a.nameRemaining > 0)).toEqual([true, true])
+    model.tick(10_000)
+    expect([...model.actors.values()].map((a) => a.nameRemaining)).toEqual([0, 0])
   })
 })

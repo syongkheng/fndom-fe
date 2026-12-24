@@ -26,7 +26,7 @@ const snapshot = {
 
 describe('WallView', () => {
   it('fits the new model to the screen again after the wall link changes', async () => {
-    const fit = vi.spyOn(WallModel.prototype, 'setSpriteHeight')
+    const fit = vi.spyOn(WallModel.prototype, 'setFloor')
     HTMLCanvasElement.prototype.getContext = () => null
     const router = createRouter({
       history: createMemoryHistory(),

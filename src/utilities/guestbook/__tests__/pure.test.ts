@@ -9,15 +9,16 @@ import {
 import en from '@/locales/en'
 import zh from '@/locales/zh'
 import { randomAvatar } from '../avatar'
-import { BubbleQueue, bubbleProgress, placeBubble, placeNames } from '../bubbles'
+import { BubbleQueue, bubbleProgress, placeBubble, placeNames, uncrowdedNames } from '../bubbles'
 import { createDemo } from '../demo'
-import { ENTRANCE_TABLE_NO, seatOf } from '../seat'
-import { joinLink, parseTableParam, wallLink } from '../links'
+import { aisleTop, archBox } from '../entrance'
+import { joinLink, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
 import { avatarPixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
 import { isBlank, textLength, truncate, wrapText } from '../text'
-import { entranceSpot, layoutWorld, ROAM, seatOffset, walk } from '../world'
+import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
+import { crowdScale, doorSpot, floorSpots, layoutWorld, tableRadius, walkFloor } from '../world'
 
 const message = (id: number, guestId = id) => ({
   id,
@@ -43,16 +44,8 @@ describe('text', () => {
 
 describe('links and privacy', () => {
   it('builds links with the wall key in the fragment', () => {
-    expect(joinLink('https://a.test', 'tok', 3)).toBe('https://a.test/g/tok?t=3')
     expect(joinLink('https://a.test', 'tok')).toBe('https://a.test/g/tok')
     expect(wallLink('https://a.test', 'key')).toBe('https://a.test/guestbook/wall#key')
-  })
-
-  it('accepts only tables that exist', () => {
-    expect(parseTableParam('3', 5)).toBe(3)
-    for (const bad of ['0', '6', '2.5', 'x', undefined, ['1']]) {
-      expect(parseTableParam(bad, 5)).toBeNull()
-    }
   })
 
   it('takes the join token out of tracked paths', () => {
@@ -105,13 +98,6 @@ describe('sprite', () => {
 })
 
 describe('world', () => {
-  it('stops at the given top edge', () => {
-    const home = seatOffset(0)
-    let walked = { x: 0, y: 0 }
-    for (let i = 0; i < 20; i++) walked = walk(home, walked, 'up', -0.2)
-    expect(home.y + walked.y).toBeCloseTo(-0.2)
-  })
-
   it.each([1, 7, 12, 50])('fits %i tables on a wide and a tall screen', (count) => {
     for (const [w, h] of [
       [1512, 982],
@@ -129,13 +115,12 @@ describe('world', () => {
     }
   })
 
-  it('keeps a walker near its table', () => {
-    const home = seatOffset(0)
-    let walked = { x: 0, y: 0 }
-    for (let i = 0; i < 50; i++) walked = walk(home, walked, 'left')
-    expect(home.x + walked.x).toBeCloseTo(-ROAM.x)
+  it('walks across the floor, but not off it or onto the stage', () => {
+    let at = { x: 0.5, y: 0.5 }
+    for (let i = 0; i < 40; i++) at = walkFloor(walkFloor(at, 'up', 0.2), 'left', 0.2)
+    expect(at).toEqual({ x: 0.015, y: 0.2 })
     // one step back moves at once, with no dead zone at the edge
-    expect(walk(home, walked, 'right').x).toBeGreaterThan(walked.x)
+    expect(walkFloor(at, 'right', 0.2).x).toBeGreaterThan(at.x)
   })
 })
 
@@ -235,24 +220,48 @@ describe('bubbles', () => {
   })
 })
 
-describe('the entrance', () => {
-  it('takes guests without a table, or whose table has gone', () => {
-    expect([seatOf(3, 5), seatOf(5, 5), seatOf(6, 5), seatOf(0, 5)]).toEqual([3, 5, 0, 0])
-  })
-
-  it('has its own strip below every table, for any table count', () => {
-    for (const count of [1, 12, 50]) {
-      const { cells, entrance } = layoutWorld(count, 1512, 982)
+describe('standing places', () => {
+  it.each([1, 12, 50])('has room for 500 guests among %i tables', (count) => {
+    const layout = layoutWorld(count, 1512, 982)
+    const { floor, entrance, cells } = layout
+    const spots = floorSpots(layout)
+    expect(new Set(spots.map((p) => `${p.x},${p.y}`)).size).toBe(500)
+    for (const { x, y } of spots) {
+      const px = floor.x + x * floor.width
+      const py = floor.y + y * floor.height
+      // clear of the entrance, the stage and every table's middle
+      expect(py).toBeLessThanOrEqual(entrance.y)
+      expect(py).toBeGreaterThan(floor.y)
       for (const cell of cells) {
-        expect(cell.cy + cell.height / 2).toBeLessThanOrEqual(entrance.y + 0.5)
+        expect(Math.hypot(px - cell.cx, py - cell.cy)).toBeGreaterThan(tableRadius(cell).ry * 0.4)
       }
     }
   })
 
-  it('is in the demo', () => {
-    const { snapshot } = createDemo({ title: 'T', names: ['a'], messages: ['m'] }, 3)
-    const guests = snapshot.type === 'snapshot' ? snapshot.guests : []
-    expect(guests.filter((g) => g.tableNo === ENTRANCE_TABLE_NO).length).toBeGreaterThan(0)
+  it('spreads the first guests across the whole floor', () => {
+    const first = floorSpots(layoutWorld(12, 1512, 982)).slice(0, 12)
+    const xs = first.map((p) => p.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.8)
+  })
+
+  it('draws a crowd smaller, and brings people in along the entrance', () => {
+    const layout = layoutWorld(6, 1512, 982)
+    expect(crowdScale(layout, 10)).toBe(layout.scale)
+    expect(crowdScale(layout, 500)).toBe(2)
+    for (let id = 1; id < 40; id++) {
+      expect(doorSpot(id).x).toBeGreaterThanOrEqual(0.4)
+      expect(doorSpot(id).x).toBeLessThanOrEqual(0.6)
+    }
+  })
+
+  it('brings as many demo guests as asked for', () => {
+    const { snapshot } = createDemo(
+      { title: 'T', names: ['a'], messages: ['m'] },
+      3,
+      undefined,
+      300,
+    )
+    expect(snapshot.type === 'snapshot' && snapshot.guests).toHaveLength(300)
   })
 })
 
@@ -306,17 +315,25 @@ describe('keeping the room visible', () => {
     expect(truncate('喜喜喜喜喜', 3, measure)).toBe('喜喜…')
   })
 
-  it('never stands two guests at the entrance on the same spot', () => {
-    const spots = Array.from({ length: 500 }, (_, seat) => entranceSpot(seat, 500))
-    expect(new Set(spots.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`)).size).toBe(500)
-    for (const { x, y } of spots) {
-      expect(x).toBeGreaterThan(0)
-      expect(x).toBeLessThan(1)
-      expect(y).toBeLessThanOrEqual(1)
-    }
-    // a small group is spread across the strip rather than bunched
-    const few = Array.from({ length: 10 }, (_, seat) => entranceSpot(seat, 10).x)
-    expect(Math.max(...few) - Math.min(...few)).toBeCloseTo(0.45)
+  it('leaves out a name that would lie over someone else, unless they are active', () => {
+    const tag = { text: 'a', x: 100, y: 100, width: 60 }
+    const own = { x: 80, y: 40, width: 40, height: 60 }
+    const inFront = { x: 70, y: 95, width: 60, height: 60 }
+    expect(uncrowdedNames([tag, tag], [own, inFront], 16)).toHaveLength(1)
+    expect(uncrowdedNames([tag, tag], [own, own], 16)).toHaveLength(2)
+    expect(uncrowdedNames([{ ...tag, keep: true }, tag], [own, inFront], 16)).toHaveLength(2)
+  })
+
+  it('keeps the name of someone who just moved or spoke, however crowded', () => {
+    const tag = { x: 100, y: 100, width: 60 }
+    const crowd = [
+      { ...tag, text: 'a' },
+      { ...tag, text: 'b' },
+      { ...tag, text: 'c' },
+    ]
+    expect(placeNames(crowd, 16).map((t) => t.text)).toEqual(['a', 'b'])
+    const active = [...crowd, { ...tag, text: 'd', keep: true }, { ...tag, text: 'e', keep: true }]
+    expect(placeNames(active, 16).map((t) => t.text)).toEqual(['d', 'e'])
   })
 })
 
@@ -328,5 +345,51 @@ describe('colour names', () => {
         expect(names[`c${colour.slice(1)}`], colour).toBeTruthy()
       }
     }
+  })
+})
+
+describe('table flowers', () => {
+  it('gives each of 50 tables its own vase, the same every time', () => {
+    const vases = Array.from({ length: 50 }, (_, table) => JSON.stringify(vasePixels(table)))
+    expect(new Set(vases).size).toBe(50)
+    expect(JSON.stringify(vasePixels(7))).toBe(vases[7])
+  })
+
+  it('stays inside its grid', () => {
+    for (let table = 0; table < 50; table++) {
+      for (const p of vasePixels(table)) {
+        expect(p.x).toBeGreaterThanOrEqual(0)
+        expect(p.y).toBeGreaterThanOrEqual(0)
+        expect(p.x + p.w).toBeLessThanOrEqual(VASE_WIDTH)
+        expect(p.y + p.h).toBeLessThanOrEqual(VASE_HEIGHT)
+      }
+    }
+  })
+})
+
+describe('the way in', () => {
+  it.each([
+    [1, 1920, 1080],
+    [12, 1512, 982],
+    [50, 800, 1280],
+  ])('has its arch over the door and clear of everyone standing (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    const { floor } = layout
+    const arch = archBox(layout)
+    for (let id = 1; id <= 60; id++) {
+      const x = floor.x + doorSpot(id).x * floor.width
+      expect(x).toBeGreaterThan(arch.x)
+      expect(x).toBeLessThan(arch.x + arch.width)
+    }
+    for (const spot of floorSpots(layout)) {
+      expect(floor.y + spot.y * floor.height).toBeLessThanOrEqual(arch.y)
+    }
+  })
+
+  it('stops the runner below a table that is in its way', () => {
+    const clear = layoutWorld(12, 1512, 982)
+    expect(aisleTop(clear, 40)).toBe(clear.stage.y + clear.stage.height)
+    const blocked = layoutWorld(1, 1512, 982)
+    expect(aisleTop(blocked, 40)).toBeGreaterThan(blocked.cells[0].cy)
   })
 })

@@ -180,19 +180,19 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   }
 
   /** One join at a time across this phone's tabs, where the browser can lock. */
-  async function join(nickname: string, tableNo: number, avatar: GuestbookAvatar): Promise<void> {
+  async function join(nickname: string, avatar: GuestbookAvatar): Promise<void> {
     const run = async () => {
-      if (!(await resumeStored())) await create(nickname, tableNo, avatar)
+      if (!(await resumeStored())) await create(nickname, avatar)
     }
     const lock = `guestbook-join-${guestbookId}`
     await (navigator.locks ? navigator.locks.request(lock, run) : run())
   }
 
-  async function create(nickname: string, tableNo: number, avatar: GuestbookAvatar) {
+  async function create(nickname: string, avatar: GuestbookAvatar) {
     try {
       const res = await HttpClient.post(
         ApiRoute.GUESTBOOK.JOIN(joinToken),
-        { nickname, tableNo, avatar },
+        { nickname, avatar },
         headers(),
       )
       const joined = res.data.data as GuestbookMe & { guestToken: string }
