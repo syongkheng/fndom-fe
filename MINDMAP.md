@@ -38,7 +38,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── Fonts: self-hosted via @fontsource (Nunito, Noto Sans SC imported in main.ts).
 │   │     NO Google Fonts — privacy page promises no third-party font calls.
 │   ├── Dark mode: .dark on <html>, toggled by theme store
-│   └── Breakpoints: S=425px, M=800px, L=801px+, CALENDAR=1200px+
+│   ├── Breakpoints: S=425px, M=800px, L=801px+, CALENDAR=1200px+
+│   └── Z-order: page content < Leaflet (≤1000) < BottomTabBar 1490 < TopNavigation 1500 <
+│         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
+│         Keep app chrome below 2000; don't raise Element Plus.
 │
 ├── ROUTER (src/router/index.ts)  — 21 active routes
 │   │
@@ -400,7 +403,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
 │   │   │     listens to scroll).
 │   │   ├── FooterNavigation.vue   — modules (House/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
-│   │   ├── MobileNavigation.vue   — numbered drawing-index menu: Home, House, Apple Pay, Admin
+│   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): RouterLinks for the header's pages +
+│   │   │     Profile, buttons for Login/Logout (login dialog opens on the menu's @closed, so focus returns to
+│   │   │     the menu button). At ≤359px the header hides the language toggle + theme button and this menu
+│   │   │     shows them instead (CSS media query only).
 │   │   └── SideNavigation.vue     — (commented out)
 │   ├── dialogs/
 │   │   ├── LoadingDialog.vue
@@ -483,6 +489,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │                 workbench tiles/locale strings were dead code hitting 404s.
 │
 ├── UTILITIES (src/utilities/)
+│   ├── RouteUtils.ts          — isActivePath(), shared by Top/Mobile/BottomTab navigation
 │   ├── StorageUtils.ts        — localStorage wrapper; getVisitorSessionId() used by analytics
 │   ├── DateUtils.ts           — formatting, duration
 │   ├── FileUtils.ts           — file ops

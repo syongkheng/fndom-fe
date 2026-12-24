@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNav } from '@/hooks/useNav'
+import { isActivePath } from '@/utilities/RouteUtils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -15,8 +16,7 @@ const tabs = computed(() => [
   { key: 'house', icon: 'home', label: t('nav.house'), path: '/house' },
 ])
 
-const isActive = (path: string) =>
-  path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`)
+const isActive = (path: string) => isActivePath(route.path, path)
 </script>
 
 <template>
@@ -46,7 +46,7 @@ const isActive = (path: string) =>
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 9998;
+    z-index: 1490; /* under the header, above Leaflet (1000), below Element Plus overlays (2000+) */
     display: flex;
     justify-content: space-around;
     height: var(--tabbar-h);

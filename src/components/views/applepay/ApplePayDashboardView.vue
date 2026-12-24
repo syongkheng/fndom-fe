@@ -2180,7 +2180,7 @@ const currencySections = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 4px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 4px 8px;
 }
 
 .tx-sheet-grip {
@@ -2751,6 +2751,7 @@ const currencySections = computed(() => {
 }
 
 .el-drawer.tx-sheet .el-drawer__body {
-  padding: 10px 18px 14px;
+  /* the safe area belongs here: this shorthand replaces main.css's bottom-sheet padding */
+  padding: 10px 18px calc(14px + env(safe-area-inset-bottom));
 }
 </style>
