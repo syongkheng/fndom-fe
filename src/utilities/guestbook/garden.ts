@@ -9,10 +9,9 @@ import { noise, type Brush } from './paint'
 import { P } from './palette'
 import { pavilion } from './pavilion'
 import { balustrade, paving, pedestal, urn } from './stonework'
-import { fountain, SIDE, type Area, type WorldLayout } from './world'
+import { fountain, pixel, SIDE, type Area, type WorldLayout } from './world'
 
-/** One art pixel, in screen pixels, so the scene looks the same on any size of wall. */
-export const pixel = ({ stage }: WorldLayout) => Math.max(2, Math.round(stage.height / 90))
+export { pixel }
 
 /** A box in screen pixels, in art pixels. */
 export const toArt = ({ x, y, width, height }: Area, u: number): Area => ({
@@ -33,10 +32,10 @@ export function poolArt(layout: WorldLayout): Pool {
   }
 }
 
-/** The rotunda stands behind the couple, its dome below the title. */
+/** The rotunda stands behind the couple, its dome open to the sky; the title hangs below them. */
 export function pavilionBox({ stage }: WorldLayout) {
   const width = Math.min(stage.width * 0.62, stage.height * 2.2)
-  const top = stage.y + stage.height * 0.31
+  const top = stage.y + stage.height * 0.21
   return {
     x: stage.x + (stage.width - width) / 2,
     y: top,
@@ -125,7 +124,8 @@ function cypresses(b: Brush, width: number, ground: number, stageHeight: number)
 
 /** The raised side terraces, reaching in to the rotunda: roses over a balustrade, and an urn. */
 function terraces(b: Brush, width: number, ground: number, stage: Area, house: Area): void {
-  const high = Math.round(stage.height * 0.2)
+  // never zero, or the rose bushes below would be spaced no distance apart for ever
+  const high = Math.max(1, Math.round(stage.height * 0.2))
   const clear = Math.round(house.width * 0.16)
   for (const side of [0, 1]) {
     const from = side ? house.x + house.width + clear : 0

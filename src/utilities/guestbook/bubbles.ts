@@ -200,6 +200,14 @@ export function placeBubble(
   return best
 }
 
+/** The side of a bubble its tail leaves from; null when the bubble already covers its speaker's head. */
+export function tailEdge(box: Box, x: number, y: number) {
+  if (x < box.x) return 'left'
+  if (x > box.x + box.width) return 'right'
+  if (y > box.y + box.height) return 'bottom'
+  return y < box.y ? 'top' : null
+}
+
 export interface NameTag {
   text: string
   x: number

@@ -1,6 +1,6 @@
 /**
- * Original pixel art: a dressed wedding table with gilt chairs, place settings, candles and its own
- * vase. Each is painted once in art pixels and kept, then stamped every frame in depth order.
+ * Original pixel art: a dressed wedding table with gilt chairs, place settings and candles, and the
+ * vase that tells each apart. Each is painted once and kept, then stamped every frame in depth order.
  */
 import { brush, type Brush } from './paint'
 import { P } from './palette'
@@ -83,9 +83,9 @@ function settings(b: Brush, cx: number, cy: number, rx: number, ry: number): voi
   }
 }
 
-function paintTable(table: number, rx: number, ry: number, scale: number): TableArt | null {
+function paintTable(rx: number, ry: number): TableArt | null {
   const drop = Math.max(4, Math.round(ry * 0.8))
-  const above = Math.max(ry + 14, VASE_HEIGHT * scale) + 4
+  const above = ry + 18
   const image = document.createElement('canvas')
   image.width = (rx + 13) * 2
   image.height = above + ry + drop + 8
@@ -105,13 +105,6 @@ function paintTable(table: number, rx: number, ry: number, scale: number): Table
   b.oval(P.leaf[0], cx, cy + 1, rx * 0.44, ry * 0.46)
   b.oval(P.leaf[1], cx + 1, cy + 2, rx * 0.36, ry * 0.34)
   if (rx >= 12) settings(b, cx, cy, rx, ry)
-
-  const flowers = vasePixels(table)
-  const left = Math.round(cx - (VASE_WIDTH * scale) / 2)
-  const top = cy + Math.round(ry * 0.35) - VASE_HEIGHT * scale
-  for (const p of [...outlinePixels(flowers), ...flowers]) {
-    b.rect(p.color, left + p.x * scale, top + p.y * scale, p.w * scale, p.h * scale)
-  }
   if (seated) {
     sideChair(b, cx - rx - 9, cy + Math.round(ry * 0.9), -1)
     sideChair(b, cx + rx + 1, cy + Math.round(ry * 0.9), 1)
@@ -121,15 +114,35 @@ function paintTable(table: number, rx: number, ry: number, scale: number): Table
 
 const painted = new Map<string, TableArt>()
 
-/** Sizes are in art pixels; `scale` is how many of them one pixel of the vase takes. */
-export function tableArt(table: number, rx: number, ry: number, scale: number): TableArt | null {
-  const key = `${table}|${rx}|${ry}|${scale}`
+/** A table without its flowers; sizes are in art pixels. */
+export function tableArt(rx: number, ry: number): TableArt | null {
+  const key = `${rx}|${ry}`
   const known = painted.get(key)
   if (known) return known
-  const art = paintTable(table, rx, ry, scale)
+  const art = paintTable(rx, ry)
   if (!art) return null
   // a screen resized again and again must not keep every size it has had
   if (painted.size >= 200) painted.clear()
   painted.set(key, art)
   return art
+}
+
+const vases = new Map<number, HTMLCanvasElement>()
+
+/** A table's own vase, one vase pixel per canvas pixel, with a margin of one for its outline. */
+export function vaseArt(table: number): HTMLCanvasElement | null {
+  const known = vases.get(table)
+  if (known) return known
+  const canvas = document.createElement('canvas')
+  canvas.width = VASE_WIDTH + 2
+  canvas.height = VASE_HEIGHT + 2
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const b = brush(ctx)
+  const flowers = vasePixels(table)
+  for (const p of [...outlinePixels(flowers), ...flowers]) {
+    b.rect(p.color, p.x + 1, p.y + 1, p.w, p.h)
+  }
+  vases.set(table, canvas)
+  return canvas
 }

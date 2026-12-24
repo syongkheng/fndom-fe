@@ -14,6 +14,9 @@ const lessMotion =
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null
 
+/** Whether this screen's owner asked for less motion. */
+export const prefersStill = () => lessMotion?.matches ?? false
+
 const PETAL = ['#f8c5cc', '#fdf3df', '#ea9bab']
 const WINGS = ['#ffd65a', '#f7a8d8', '#9fd8ff', '#fff4d6']
 
@@ -23,7 +26,7 @@ export function drawAmbient(
   size: { width: number; height: number },
   timeMs: number,
 ): void {
-  if (lessMotion?.matches) return
+  if (prefersStill()) return
   const u = pixel(layout)
   const fill = (color: string, x: number, y: number, w: number, h: number) => {
     ctx.fillStyle = color

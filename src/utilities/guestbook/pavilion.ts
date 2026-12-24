@@ -74,7 +74,7 @@ export function pavilion(b: Brush, box: Area, ground: number, stageHeight: numbe
   roof(shade, 2, top + 6, 1)
 
   // the dome, ribbed and lit from the left, with a gilt finial
-  const rise = Math.max(6, Math.round(stageHeight * 0.14))
+  const rise = Math.max(6, Math.round(stageHeight * 0.12))
   for (let i = 0; i < rise; i++) {
     const y = top - 1 - rise + i
     const w = Math.round(half * Math.sqrt(1 - (1 - (i + 1) / (rise + 1)) ** 2))
@@ -87,8 +87,8 @@ export function pavilion(b: Brush, box: Area, ground: number, stageHeight: numbe
   }
   b.rect(shade, cx - 6, top - rise - 3, 12, 2)
   b.rect(light, cx - 5, top - rise - 5, 10, 2)
-  b.rect(P.gold[1], cx - 1, top - rise - 10, 2, 5)
-  b.oval(P.gold[0], cx, top - rise - 10, 3, 3)
+  b.rect(P.gold[1], cx - 1, top - rise - 8, 2, 3)
+  b.oval(P.gold[0], cx, top - rise - 8, 2, 2)
 
   // a garland scalloped along the frieze
   for (let x = -half + 2, i = 0; x <= half - 2; x += 4, i++) {

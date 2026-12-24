@@ -1,10 +1,11 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
-import { drawAmbient } from './ambient'
+import { drawAmbient, prefersStill } from './ambient'
 import {
   bubbleProgress,
   placeBubble,
   placeNames,
+  tailEdge,
   uncrowdedNames,
   type Box,
   type Bubble,
@@ -18,7 +19,7 @@ import { archBox, paintEntrance } from './entrance'
 import { drawWater } from './fountain'
 import { paintGarden, pixel, poolArt } from './garden'
 import { brush } from './paint'
-import { tableArt } from './tables'
+import { tableArt, vaseArt } from './tables'
 import { centrepiece, crowdScale, solids, tableRadius, type Cell, type WorldLayout } from './world'
 
 export const FONT = "'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif"
@@ -41,6 +42,9 @@ const C = {
   ringTrack: '#c2a886',
   ringArc: '#c4361f',
 }
+
+/** Room either side of a name on its dark tab. */
+const TAB = 4
 
 /** A note's padding and countdown radius, in font sizes. */
 const PAD = 0.45
@@ -109,15 +113,20 @@ function grade(ctx: CanvasRenderingContext2D, width: number, height: number): vo
 /** Scenery: nobody is assigned to a table, so none is numbered. */
 function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number, u: number): void {
   const { rx, ry } = tableRadius(cell)
-  const vase = Math.max(1, Math.round(centrepiece(cell).scale / u))
   // held to a size people could sit at, however few tables there are
   const wide = Math.max(3, Math.min(30, Math.round(rx / u)))
   const deep = Math.max(2, Math.min(18, Math.round(ry / u)))
-  const art = tableArt(table, wide, deep, vase)
-  if (!art) return
-  const x = (Math.round(cell.cx / u) - art.cx) * u
-  const y = (Math.round(cell.cy / u) - art.cy) * u
-  ctx.drawImage(art.image, x, y, art.image.width * u, art.image.height * u)
+  const art = tableArt(wide, deep)
+  if (art) {
+    const x = (Math.round(cell.cx / u) - art.cx) * u
+    const y = (Math.round(cell.cy / u) - art.cy) * u
+    ctx.drawImage(art.image, x, y, art.image.width * u, art.image.height * u)
+  }
+  // the vase keeps to the room reserved for it, however coarse the scenery's grid is
+  const { x, y, scale } = centrepiece(cell)
+  const vase = vaseArt(table)
+  if (!vase) return
+  ctx.drawImage(vase, x - scale, y - scale, vase.width * scale, vase.height * scale)
 }
 
 /** A soft patch under someone's feet, in sprite pixels of size `scale`. */
@@ -152,7 +161,7 @@ export function drawFrame(
   const scale = crowdScale(layout, model.actors.size)
   const u = pixel(layout)
 
-  drawWater(ctx, poolArt(layout), u, timeMs)
+  drawWater(ctx, poolArt(layout), u, prefersStill() ? 0 : timeMs)
 
   const door = layout.entrance
   const arch = archBox(layout)
@@ -161,11 +170,15 @@ export function drawFrame(
     labels.entrance,
     arch.x + arch.width / 2,
     door.y + door.height * 0.74,
-    Math.round(Math.max(14, door.height * 0.18)),
+    Math.round(Math.max(14, Math.min(door.height * 0.18, arch.width * 0.1))),
     arch.width / 2,
   )
 
-  // the couple on the stage, with the title above them
+  // the couple on the stage, with their names on a ribbon below them
+  // type follows the narrower side, so a tall screen is not all lettering
+  const titleSize = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
+  const titleY = layout.floor.y - titleSize * 0.78
+  ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
   const coupleScale = Math.max(2, Math.round(stage.height / 48))
   const floor = stage.y + stage.height * 0.88
   const breath = Math.floor(timeMs / 700) % 2
@@ -174,9 +187,6 @@ export function drawFrame(
   }
   drawAvatar(ctx, BRIDE, size.width / 2 - 9 * coupleScale, floor - breath, coupleScale)
   drawAvatar(ctx, GROOM, size.width / 2 + 9 * coupleScale, floor - (1 - breath), coupleScale)
-  const titleSize = Math.round(Math.max(18, stage.height * 0.12))
-  const titleY = stage.y + titleSize * 0.68
-  ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
@@ -186,14 +196,14 @@ export function drawFrame(
   // nicknames go on top of everything, so no table cuts one in half
   const names: (NameTag & { speaker: boolean })[] = []
   const bodies: Box[] = []
-  const nameSize = Math.max(10, Math.min(16, size.height * 0.016))
+  const nameSize = Math.max(10, Math.min(22, size.height * 0.016, size.width * 0.015))
   // what speech bubbles keep clear of where there is room: the title, couple, tables, flowers and guests
   const obstacles: Obstacle[] = cells.map((cell) => {
     const { rx, ry } = tableRadius(cell)
     const top = Math.min(cell.cy - ry, centrepiece(cell).y)
     return { x: cell.cx - rx, y: top, width: rx * 2, height: cell.cy + ry - top, weight: 3 }
   })
-  obstacles.push({ ...stage, height: stage.height * 0.32, weight: 8 })
+  obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
   obstacles.push({ ...solids(layout)[0], weight: 2 })
   obstacles.push({
     x: size.width / 2 - 18 * coupleScale,
@@ -226,9 +236,10 @@ export function drawFrame(
         drawAvatar(ctx, actor.guest.avatar, x, y - bob, scale, step)
       },
     })
-    const text = truncate(actor.guest.nickname, 150, measure)
+    const text = truncate(actor.guest.nickname, nameSize * 10, measure)
     const keep = actor.nameRemaining > 0 || speaking.has(actor.guest.id)
-    const width = measure(text)
+    // the tab and a gap, so neighbours' names never run together
+    const width = measure(text) + TAB * 2 + 2
     // someone at the edge of the floor keeps their whole name on the screen
     const nameX = Math.max(width / 2 + 2, Math.min(size.width - width / 2 - 2, x))
     const speaker = speaking.has(actor.guest.id)
@@ -243,7 +254,7 @@ export function drawFrame(
 
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
-  const cards = model.state.isPaused ? [] : placeCards(ctx, model, anchors, size, obstacles)
+  const cards = model.state.isPaused ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
   const clear = names.filter(
     (name) =>
       name.speaker ||
@@ -262,7 +273,7 @@ export function drawFrame(
   // a dark tab under each name reads on stone and lawn alike, and costs less than an outline
   for (const name of shown) {
     ctx.fillStyle = C.pill
-    const tab = { x: name.x - name.width / 2 - 4, y: name.y - 1, width: name.width + 8 }
+    const tab = { x: name.x - name.width / 2 + 1, y: name.y - 1, width: name.width - 2 }
     roundBox(ctx, { ...tab, height: nameSize * 1.1 + 1 }, 4)
     ctx.fillStyle = C.name
     ctx.fillText(name.text, name.x, name.y)
@@ -282,6 +293,9 @@ function ribbon(
   maxWidth: number,
 ): void {
   ctx.font = `700 ${size}px ${TITLE_FONT}`
+  // a long title is set smaller before it is ever squeezed
+  const fit = Math.max(0.6, Math.min(1, maxWidth / ctx.measureText(text).width))
+  ctx.font = `700 ${Math.round(size * fit)}px ${TITLE_FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.6
@@ -377,8 +391,7 @@ function traceBubble(
 ): void {
   const right = box.x + box.width
   const bottom = box.y + box.height
-  const side = x < box.x ? 'left' : x > right ? 'right' : head > bottom ? 'bottom' : null
-  const edge = side ?? (head < box.y ? 'top' : 'bottom')
+  const edge = tailEdge(box, x, head)
   const within = (value: number, from: number, size: number) =>
     Math.max(from + radius + 5, Math.min(from + size - radius - 5, value))
   const alongX = within(x, box.x, box.width)
@@ -431,9 +444,10 @@ function placeCards(
   anchors: Map<number, Anchor>,
   size: { width: number; height: number },
   obstacles: Obstacle[],
+  scale: number,
 ): Card[] {
   // compact, so a note hides as little of the room as it can and still reads across it
-  const font = Math.round(Math.max(14, Math.min(28, size.height * 0.018)))
+  const font = Math.round(Math.max(14, Math.min(28, size.height * 0.018, size.width * 0.018)))
   const line = font * 1.2
   const pad = Math.round(font * PAD)
   const tail = 8
@@ -457,7 +471,10 @@ function placeCards(
     const width = Math.max(...lines.map(measure)) + corner + pad * 2
     const height = pad * 2 + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
-    const box = placeBubble(from, { width, height }, size, taken, obstacles, held.get(bubble))
+    // covering your own speaker is the worst place of all
+    const face = { x: anchor.x - 7 * scale, y: anchor.head, width: 14 * scale, height: 12 * scale }
+    const avoid = [...obstacles, { ...face, weight: 150 }]
+    const box = placeBubble(from, { width, height }, size, taken, avoid, held.get(bubble))
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)
     placed.push({ bubble, anchor, box, lines, font })

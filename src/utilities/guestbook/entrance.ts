@@ -3,22 +3,13 @@
  * balustrades, urns and rose bushes. All of it is still, so it is painted once with the garden.
  */
 import { bush, hedge, rose, roseBush } from './flora'
-import { pixel, toArt } from './garden'
+import { toArt } from './garden'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
 import { balustrade, pedestal, steps, urn } from './stonework'
-import type { WorldLayout } from './world'
+import { archBox, pixel, type WorldLayout } from './world'
 
-/** Where the arch stands: inside the entrance strip, so nobody's standing place is under it. */
-export function archBox({ entrance }: WorldLayout) {
-  const width = Math.min(entrance.width * 0.52, entrance.height * 2.4)
-  return {
-    x: entrance.x + (entrance.width - width) / 2,
-    y: entrance.y,
-    width,
-    height: entrance.height,
-  }
-}
+export { archBox }
 
 /** The arch in art pixels: its middle, half width, where the curve springs and how high it rises. */
 function archShape(layout: WorldLayout) {

@@ -101,6 +101,31 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   return { stage, cells, floor, entrance, scale }
 }
 
+/** One art pixel, in screen pixels: the scenery's grid, held to the narrower side on a tall screen. */
+export const pixel = ({ stage }: WorldLayout) =>
+  Math.max(2, Math.round(Math.min(stage.height, stage.width * 0.4) / 90))
+
+/** Where the painted border down each side ends, in from the floor's edge. */
+const border = (layout: WorldLayout) => layout.floor.width * SIDE + 3 * pixel(layout)
+
+/** Where the arch stands: inside the entrance strip, so nobody's standing place is under it. */
+export function archBox({ entrance }: WorldLayout) {
+  const width = Math.min(entrance.width * 0.52, entrance.height * 2.4)
+  return {
+    x: entrance.x + (entrance.width - width) / 2,
+    y: entrance.y,
+    width,
+    height: entrance.height,
+  }
+}
+
+/** The gap the arch stands in, between the hedges and balustrades along the foot of the screen. */
+export function doorway(layout: WorldLayout) {
+  const arch = archBox(layout)
+  const reach = 11 * pixel(layout)
+  return { from: arch.x - reach, to: arch.x + arch.width + reach }
+}
+
 export const tableRadius = (cell: Cell) => {
   const rx = cell.width * 0.19
   return { rx, ry: Math.min(cell.height * 0.14, rx * 0.6) }
@@ -124,7 +149,10 @@ export function fountain({ floor, entrance }: WorldLayout) {
   return { cx: width / 2, cy: floor.y + (entrance.y - floor.y) * 0.54, rx, ry: rx * 0.46 }
 }
 
-/** What nobody may stand in: the fountain, and the hedges either side of the entrance. */
+/**
+ * What nobody may stand in: the fountain (first, to its front wall), the hedges either side of the way
+ * in, and the borders down both sides.
+ */
 export function solids(layout: WorldLayout): Area[] {
   const { floor, entrance } = layout
   const { cx, cy, rx, ry } = fountain(layout)
@@ -132,13 +160,17 @@ export function solids(layout: WorldLayout): Area[] {
   const hedge = (x: number, width: number) => ({
     x,
     y: hedgeTop,
-    width,
+    width: Math.max(0, width),
     height: floor.y + floor.height - hedgeTop,
   })
+  const door = doorway(layout)
+  const side = (x: number) => ({ x, y: floor.y, width: border(layout), height: floor.height })
   return [
-    { x: cx - rx * 1.05, y: cy - rx * 0.85, width: rx * 2.1, height: rx * 0.85 + ry },
-    hedge(floor.x, entrance.x - floor.x),
-    hedge(entrance.x + entrance.width, floor.x + floor.width - entrance.x - entrance.width),
+    { x: cx - rx * 1.05, y: cy - rx * 0.85, width: rx * 2.1, height: rx * 1.02 + ry },
+    hedge(floor.x, door.from - floor.x),
+    hedge(door.to, floor.x + floor.width - door.to),
+    side(floor.x),
+    side(floor.x + floor.width - border(layout)),
   ]
 }
 
@@ -165,8 +197,10 @@ export function wayTo(from: Point, to: Point, barriers: Area[]): Point {
     )
   const wall = barriers.find((area) => crosses(from, to, area))
   if (!wall) return to
-  // round the side the destination is on: the near corner first, then the far one
-  const x = to.x < wall.x + wall.width / 2 ? wall.x - 0.005 : wall.x + wall.width + 0.005
+  // round the side the destination is on: the near corner first, then the far one. A wall against the
+  // floor's edge has only the one way round.
+  const left = wall.x > 0 && (to.x < wall.x + wall.width / 2 || wall.x + wall.width >= 1)
+  const x = left ? wall.x - 0.005 : wall.x + wall.width + 0.005
   const below = { x, y: wall.y + wall.height + 0.005 }
   const above = { x, y: wall.y - 0.005 }
   return crosses(from, above, wall) ? below : above
@@ -195,7 +229,8 @@ const MAX_SPOTS = 500
 export function floorSpots(layout: WorldLayout): Point[] {
   const { floor, entrance, cells, scale } = layout
   const size = Math.min(scale, 3)
-  const margin = floor.width * SIDE
+  // half a sprite in from the painted borders
+  const margin = border(layout) + 8 * size
   const step = Math.max(6, Math.round(floor.width / 120))
   // a guest standing here would hide the flowers
   const hidesFlowers = (x: number, y: number) =>

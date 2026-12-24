@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { randomAvatar } from '../avatar'
 import { bubbleProgress } from '../bubbles'
 import { WallModel } from '../wallModel'
+import { floorSpots, inside, layoutWorld, walls } from '../world'
 
 const guest = (id: number) => ({
   id,
@@ -132,6 +133,38 @@ describe('WallModel', () => {
     expect(model.actors.get(2)!.slot).toBe(1)
     model.apply({ type: 'guest_joined', guest: guest(3) })
     expect(model.actors.get(3)!.slot).toBe(0)
+  })
+
+  it('keeps guests off the fountain, hedges and borders, by phone or on their way in', () => {
+    const layout = layoutWorld(12, 1512, 982)
+    const barriers = walls(layout)
+    const top = (23 * layout.scale) / layout.floor.height
+    const spots = floorSpots(layout)
+    const lowLeft = spots.reduce((a, b) => (b.y - b.x > a.y - a.x ? b : a))
+    const lowRight = spots.reduce((a, b) => (b.y + b.x > a.y + a.x ? b : a))
+    const stuck = (p: { x: number; y: number }) => barriers.some((wall) => inside(p, wall))
+
+    for (const spot of [lowLeft, lowRight]) {
+      const model = new WallModel()
+      model.setFloor([spot], top, barriers)
+      model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
+      model.apply({ type: 'guest_joined', guest: guest(1) })
+      const actor = model.actors.get(1)!
+      for (let i = 0; i < 400 && actor.strolling; i++) {
+        model.tick(100)
+        expect(stuck(actor.position)).toBe(false)
+      }
+      expect(actor.position).toEqual(spot)
+
+      // then every which way from there, into whatever is nearby
+      let random = 7
+      for (let i = 0; i < 1500; i++) {
+        random = (random * 48271) % 2147483647
+        const action = (['up', 'down', 'left', 'right'] as const)[random % 4]
+        model.apply({ type: 'action', guestId: 1, action })
+        expect(stuck(model.target(actor))).toBe(false)
+      }
+    }
   })
 
   it('remembers who just moved, waved or spoke, for their name', () => {

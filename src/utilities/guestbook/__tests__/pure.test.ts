@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   AVATAR_PARTS,
   BUBBLE_MS,
@@ -8,8 +8,16 @@ import {
 } from '@/constants/Guestbook'
 import en from '@/locales/en'
 import zh from '@/locales/zh'
+import { drawAmbient } from '../ambient'
 import { randomAvatar } from '../avatar'
-import { BubbleQueue, bubbleProgress, placeBubble, placeNames, uncrowdedNames } from '../bubbles'
+import {
+  BubbleQueue,
+  bubbleProgress,
+  placeBubble,
+  placeNames,
+  tailEdge,
+  uncrowdedNames,
+} from '../bubbles'
 import { createDemo } from '../demo'
 import { archBox, paintEntrance } from '../entrance'
 import { paintGarden, pavilionBox, pixel } from '../garden'
@@ -17,12 +25,15 @@ import { joinLink, wallLink } from '../links'
 import { brush, noise } from '../paint'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
+import { tableArt, vaseArt } from '../tables'
 import { avatarPixels, outlinePixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
 import { isBlank, textLength, truncate, wrapText } from '../text'
 import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
 import {
+  centrepiece,
   crowdScale,
   doorSpot,
+  doorway,
   floorSpots,
   inside,
   layoutWorld,
@@ -438,14 +449,61 @@ describe('the garden', () => {
   it.each([
     [1, 1920, 1080],
     [50, 800, 1280],
-  ])('keeps the rotunda on the stage, below the title (%i, %i×%i)', (n, w, h) => {
+  ])('keeps the rotunda on the stage, with sky over its dome (%i, %i×%i)', (n, w, h) => {
     const layout = layoutWorld(n, w, h)
     const { stage } = layout
     const box = pavilionBox(layout)
     expect(box.x).toBeGreaterThan(stage.x)
     expect(box.x + box.width).toBeLessThan(stage.x + stage.width)
-    expect(box.y).toBeGreaterThan(stage.y + stage.height * 0.25)
+    expect(box.y).toBeGreaterThan(stage.y + stage.height * 0.15)
     expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height)
+  })
+
+  it('finishes painting a screen a few pixels high', () => {
+    const layout = layoutWorld(12, 400, 10)
+    const { b } = recorder()
+    paintGarden(b, layout, 200, 5)
+    paintEntrance(b, layout, 200)
+  })
+
+  it.each([
+    [20, 1080, 1920],
+    [20, 768, 2048],
+    [30, 1366, 768],
+    [1, 1920, 1080],
+  ])('keeps the art grid fine and the vases small on any screen (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    expect(pixel(layout)).toBeLessThanOrEqual(3)
+    for (const cell of layout.cells) {
+      const vase = centrepiece(cell)
+      expect(vase.width).toBeLessThanOrEqual(Math.max(14, tableRadius(cell).rx * 2))
+    }
+  })
+
+  it.each([
+    [1, 1920, 1080],
+    [12, 1512, 982],
+    [50, 800, 1280],
+  ])('keeps guests off the painted hedges and borders (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    const { floor, entrance, scale } = layout
+    const half = 8 * Math.min(scale, 3)
+    const door = doorway(layout)
+    // a sprite's edge stays this far in from the screen's edge, where the border is painted
+    const edge = floor.x + floor.width * SIDE + 3 * pixel(layout)
+    for (const spot of floorSpots(layout)) {
+      const x = floor.x + spot.x * floor.width
+      expect(x - half).toBeGreaterThanOrEqual(edge - 0.5)
+      expect(x + half).toBeLessThanOrEqual(w - edge + 0.5)
+    }
+    // the hedges reach as far as they are painted, either side of the arch
+    const [, left, right] = solids(layout)
+    expect(left.x + left.width).toBeCloseTo(door.from)
+    expect(right.x).toBeCloseTo(door.to)
+    expect(door.from).toBeGreaterThan(entrance.x)
+    const arch = archBox(layout)
+    expect(door.from).toBeLessThan(arch.x)
+    expect(door.to).toBeGreaterThan(arch.x + arch.width)
   })
 })
 
@@ -474,6 +532,67 @@ describe('the walk and its fountain', () => {
     for (let leg = 0; leg < 3; leg++) at = wayTo(at, goal, [wall])
     expect(at).toEqual(goal)
     expect(wayTo({ x: 0.5, y: 0.97 }, goal, [wall]).x).toBeGreaterThan(0.6)
+  })
+})
+
+describe('a bubble tail', () => {
+  const box = { x: 100, y: 100, width: 200, height: 60 }
+
+  it('leaves from the side that faces the speaker', () => {
+    expect(tailEdge(box, 200, 220)).toBe('bottom')
+    expect(tailEdge(box, 200, 40)).toBe('top')
+    expect(tailEdge(box, 40, 130)).toBe('left')
+    expect(tailEdge(box, 360, 220)).toBe('right')
+  })
+
+  it('is left off when the bubble already covers its speaker, not drawn into the card', () => {
+    expect(tailEdge(box, 200, 130)).toBeNull()
+    expect(tailEdge(box, 100, 160)).toBeNull()
+  })
+})
+
+describe('the small moving things', () => {
+  it('moves only in whole art pixels', () => {
+    const layout = layoutWorld(12, 1512, 982)
+    const u = pixel(layout)
+    const rects: number[][] = []
+    const ctx = { fillStyle: '', fillRect: (...rect: number[]) => void rects.push(rect) }
+    drawAmbient(
+      ctx as unknown as CanvasRenderingContext2D,
+      layout,
+      { width: 1512, height: 982 },
+      1234,
+    )
+    expect(rects.length).toBeGreaterThan(20)
+    expect(rects.filter((rect) => rect.some((value) => value % u !== 0))).toEqual([])
+  })
+})
+
+describe('tables and vases', () => {
+  it('paints each wholly inside its own canvas, at any size', () => {
+    const rects: number[][] = []
+    const ctx = { fillStyle: '', fillRect: (...rect: number[]) => void rects.push(rect) }
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(ctx as unknown as CanvasRenderingContext2D)
+    const inside = (width: number, height: number) =>
+      rects.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= width && y + h <= height)
+    for (const [rx, ry] of [
+      [3, 2],
+      [12, 7],
+      [30, 18],
+    ]) {
+      rects.length = 0
+      const art = tableArt(rx, ry)!
+      expect(rects.length).toBeGreaterThan(10)
+      expect(inside(art.image.width, art.image.height), `${rx}×${ry}`).toBe(true)
+    }
+    for (let table = 0; table < 50; table++) {
+      rects.length = 0
+      const vase = vaseArt(table)!
+      expect(inside(vase.width, vase.height), `vase ${table}`).toBe(true)
+    }
+    context.mockRestore()
   })
 })
 

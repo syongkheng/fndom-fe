@@ -42,6 +42,7 @@ let ratio = 1
 let frame = 0
 let last = 0
 let demoTimer: ReturnType<typeof setInterval> | undefined
+let resizeTimer: ReturnType<typeof setTimeout> | undefined
 let controlsTimer: ReturnType<typeof setTimeout> | undefined
 let wakeLock: WakeLockSentinel | null = null
 let gone = false
@@ -100,6 +101,12 @@ function relayout() {
   if (!ctx) return
   ctx.scale(ratio, ratio)
   drawBackdrop(ctx, layout, size.width, size.height)
+}
+
+/** The scenery is repainted once a dragged window settles; until then the canvas just stretches. */
+function onResize() {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(relayout, 150)
 }
 
 function loop(now: number) {
@@ -175,7 +182,7 @@ function toggleFullscreen() {
 watch(() => [route.hash, route.query.demo, route.query.tables, route.query.guests], start)
 
 onMounted(async () => {
-  window.addEventListener('resize', relayout)
+  window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', keepAwake)
   void keepAwake()
   showControls()
@@ -188,10 +195,11 @@ onMounted(async () => {
 
 onUnmounted(() => {
   gone = true
-  window.removeEventListener('resize', relayout)
+  window.removeEventListener('resize', onResize)
   document.removeEventListener('visibilitychange', keepAwake)
   cancelAnimationFrame(frame)
   clearInterval(demoTimer)
+  clearTimeout(resizeTimer)
   clearTimeout(controlsTimer)
   socket.close()
   void wakeLock?.release().catch(() => {})
