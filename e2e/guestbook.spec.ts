@@ -142,8 +142,16 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-controller')
 
     // the couple start a moment: the phone says to look up, until it is over
+    const arrow = page.getByRole('button', { name: 'Move left' })
+    const before = await arrow.boundingBox()
+    tell({ type: 'cue', cue: 'march' })
+    await expect(page.getByText('The newlyweds are walking in.')).toBeVisible()
+    // nothing under a thumb moves to make room for the line
+    expect(await arrow.boundingBox()).toEqual(before)
+    await shot(page, 'guest-moment-march')
     tell({ type: 'cue', cue: 'toast' })
     await expect(page.getByText('Raise your glass: Yum seng!')).toBeVisible()
+    expect(await arrow.boundingBox()).toEqual(before)
     await shot(page, 'guest-moment')
     await page.clock.runFor(10_000)
     await expect(page.getByText('Raise your glass: Yum seng!')).toHaveCount(0)

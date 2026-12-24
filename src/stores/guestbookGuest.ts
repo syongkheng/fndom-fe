@@ -3,7 +3,13 @@ import { computed, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
-import { BUBBLE_MS, CLOSE_REPLACED, GREET_COOLDOWN_MS, MOMENT_MS } from '@/constants/Guestbook'
+import {
+  BUBBLE_MS,
+  CLOSE_REPLACED,
+  GREET_COOLDOWN_MS,
+  MOMENT_MS,
+  MOMENTS,
+} from '@/constants/Guestbook'
 import {
   findSession,
   readSession,
@@ -114,7 +120,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     if (cue === 'lights') return
     clearMoment()
     // stopping, or a moment a newer server knows and this phone does not
-    if (cue === 'stop' || !(cue in MOMENT_MS)) return
+    if (cue === 'stop' || !(MOMENTS as readonly string[]).includes(cue)) return
     moment.value = cue
     momentTimer = setTimeout(clearMoment, MOMENT_MS[cue])
   }

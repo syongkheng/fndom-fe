@@ -4,6 +4,7 @@
  * stand on.
  */
 
+import { COUPLE_HEIGHT } from './couple'
 import { VASE_HEIGHT, VASE_WIDTH } from './vase'
 
 export interface Point {
@@ -101,9 +102,14 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   return { stage, cells, floor, entrance, scale }
 }
 
-/** One art pixel, in screen pixels: the scenery's grid, held to the narrower side on a tall screen. */
+/**
+ * One art pixel, in screen pixels: the scenery's grid, held to the narrower side on a tall screen.
+ * On a strip too short to stand the couple up at 2, it is 1.
+ */
 export const pixel = ({ stage }: WorldLayout) =>
-  Math.max(2, Math.round(Math.min(stage.height, stage.width * 0.4) / 90))
+  stage.y + stage.height * 0.88 < 2 * (COUPLE_HEIGHT + 10)
+    ? 1
+    : Math.max(2, Math.round(Math.min(stage.height, stage.width * 0.4) / 90))
 
 /** Where the painted border down each side ends, in from the floor's edge. */
 const border = (layout: WorldLayout) => layout.floor.width * SIDE + 3 * pixel(layout)
@@ -205,12 +211,31 @@ export function walls(layout: WorldLayout): Area[] {
 export const inside = ({ x, y }: Point, area: Area) =>
   x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height
 
+/**
+ * Whether the straight line from `a` to `b` passes through `wall`. Exact: judged at sample points, a
+ * line clipping a corner counted on one frame and not the next, and a walker went back and forth.
+ */
+function crosses(a: Point, b: Point, wall: Area): boolean {
+  let enter = 0
+  let leave = 1
+  for (const [from, to, low, high] of [
+    [a.x, b.x, wall.x, wall.x + wall.width],
+    [a.y, b.y, wall.y, wall.y + wall.height],
+  ] as const) {
+    if (from === to) {
+      if (from <= low || from >= high) return false
+      continue
+    }
+    const first = (low - from) / (to - from)
+    const second = (high - from) / (to - from)
+    enter = Math.max(enter, Math.min(first, second))
+    leave = Math.min(leave, Math.max(first, second))
+  }
+  return enter < leave
+}
+
 /** The next point to head for on the way from `from` to `to`, going round any wall between. */
 export function wayTo(from: Point, to: Point, barriers: Area[]): Point {
-  const crosses = (a: Point, b: Point, wall: Area) =>
-    Array.from({ length: 41 }, (_, i) => i / 40).some((t) =>
-      inside({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, wall),
-    )
   const wall = barriers.find((area) => crosses(from, to, area))
   if (!wall) return to
   // round the side the destination is on: the near corner first, then the far one. A wall against the
@@ -278,7 +303,8 @@ export function floorSpots(layout: WorldLayout): Point[] {
         Math.abs(x - post.x) < 6 * size + 4 * u && y > post.y - 6 * u && y < post.y + 18 * size,
     )
   const free: Point[] = []
-  for (let y = floor.y + 23 * size + 4; y <= entrance.y - 4; y += step) {
+  // head room for the largest sprite, so the couple's names are never stood in front of
+  for (let y = floor.y + 23 * scale + 4; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
       if (!hidesFlowers(x, y) && !hidesFountain(x, y) && !hidesLantern(x, y)) free.push({ x, y })
     }

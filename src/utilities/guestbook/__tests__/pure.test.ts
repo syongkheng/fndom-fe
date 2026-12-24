@@ -289,6 +289,14 @@ describe('standing places', () => {
     }
   })
 
+  it('leaves head room below the stage for the largest sprites', () => {
+    const layout = layoutWorld(12, 3840, 2160)
+    expect(layout.scale).toBeGreaterThan(3)
+    for (const { y } of floorSpots(layout)) {
+      expect(y * layout.floor.height - 23 * layout.scale).toBeGreaterThan(0)
+    }
+  })
+
   it('spreads the first guests across the whole floor', () => {
     const first = floorSpots(layoutWorld(12, 1512, 982)).slice(0, 12)
     const xs = first.map((p) => p.x)
@@ -357,6 +365,22 @@ describe('keeping the room visible', () => {
     expect(placeBubble(anchor, size, bounds, [], [walker], held)).toEqual(first)
     // another bubble in the way does move it
     expect(placeBubble(anchor, size, bounds, [first], [], held)).not.toEqual(first)
+  })
+
+  it('moves a bubble that is up off something firm, if there is anywhere better', () => {
+    const first = placeBubble(anchor, size, bounds, [])
+    const held = { x: first.x - anchor.x, y: first.y - anchor.y }
+    const couple = { x: 380, y: 260, width: 40, height: 30, weight: 60, firm: true }
+    const moved = placeBubble(anchor, size, bounds, [], [couple], held)
+    const clear =
+      moved.x >= couple.x + couple.width ||
+      moved.x + moved.width <= couple.x ||
+      moved.y >= couple.y + couple.height ||
+      moved.y + moved.height <= couple.y
+    expect(clear).toBe(true)
+    // nowhere is better, so it does not hop about
+    const everywhere = { x: 0, y: 0, ...bounds, weight: 60, firm: true }
+    expect(placeBubble(anchor, size, bounds, [], [everywhere], held)).toEqual(first)
   })
 
   it('cuts a long name with an ellipsis instead of squashing it', () => {

@@ -151,6 +151,25 @@ describe('WallModel', () => {
     expect(actor.walkedTo).toEqual({ x: x - 0.03, y })
   })
 
+  it('gets every arrival to a place round the hedges, whatever the shape of the screen', () => {
+    for (const [width, height] of [
+      [3840, 960],
+      [1920, 480],
+      [2560, 960],
+      [1512, 982],
+    ]) {
+      const layout = layoutWorld(12, width!, height!)
+      const model = new WallModel()
+      model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height, walls(layout))
+      model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
+      for (let id = 1; id <= 200; id++) model.apply({ type: 'guest_joined', guest: guest(id) })
+      // the longest walk takes 20 seconds
+      for (let frame = 0; frame < 25 * 30; frame++) model.tick(1000 / 30)
+      const left = [...model.actors.values()].filter((actor) => actor.strolling)
+      expect([width, height, left.map((actor) => actor.guest.id)]).toEqual([width, height, []])
+    }
+  })
+
   it('keeps a place for as long as its guest is here, and reuses it afterwards', () => {
     const model = loaded()
     model.apply({ type: 'guest_removed', guestId: 1 })

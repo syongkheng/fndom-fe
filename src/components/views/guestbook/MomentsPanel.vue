@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { isAxiosError } from 'axios'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { MOMENTS } from '@/constants/Guestbook'
@@ -13,14 +14,24 @@ const sending = ref(false)
 
 const CUES: GuestbookCue[] = [...MOMENTS, 'lights', 'stop']
 
+/** Stop always goes; anything else waits, or a second press would switch the lights straight back. */
+const waiting = (cue: GuestbookCue) => sending.value && cue !== 'stop'
+
+/** An expired sign-in says so itself and asks for a new one, so nothing is added to that. */
+const signedOut = (error: unknown) =>
+  isAxiosError(error) &&
+  error.response?.status === 401 &&
+  error.response.data?.status === 'token_invalid'
+
 async function play(cue: GuestbookCue) {
+  if (waiting(cue)) return
   sending.value = true
   try {
     const screens = await store.playMoment(cue)
     if (screens) toast.success(t('guestbook.moments.sent', { n: screens }, screens))
     else toast.warning(t('guestbook.moments.noScreen'))
-  } catch {
-    toast.error(t('guestbook.moments.failed'))
+  } catch (error) {
+    if (!signedOut(error)) toast.error(t('guestbook.moments.failed'))
   } finally {
     sending.value = false
   }
@@ -37,7 +48,7 @@ async function play(cue: GuestbookCue) {
         :key="cue"
         type="button"
         class="bp-btn moments-cue"
-        :disabled="sending"
+        :aria-disabled="waiting(cue)"
         @click="play(cue)"
       >
         {{ t(`guestbook.moments.name.${cue}`) }}
@@ -73,5 +84,11 @@ async function play(cue: GuestbookCue) {
 
 .moments-cue {
   min-height: 44px;
+}
+
+/* still focusable, so a keyboard user is not thrown back to the top of the page */
+.moments-cue[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
 }
 </style>

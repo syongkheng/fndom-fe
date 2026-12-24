@@ -1,5 +1,4 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
-import { MOMENT_MS } from '@/constants/Guestbook'
 import { drawAmbient, prefersStill } from './ambient'
 import { lanternArt } from './banquet'
 import {
@@ -28,6 +27,7 @@ import {
   headlineY,
   makeWay,
   pen,
+  sidle,
   type Say,
   type Show,
 } from './festivities'
@@ -225,6 +225,9 @@ function drawCouple(
 /** Where each bubble sits from its speaker, for as long as it is up. */
 const held = new WeakMap<Bubble, { x: number; y: number }>()
 
+/** How far each guest has stepped out of the couple's way, in art pixels, and when that was. */
+const aside = new WeakMap<WallActor, { by: number; at: number }>()
+
 interface Anchor {
   x: number
   head: number
@@ -244,7 +247,8 @@ export function drawFrame(
   const u = pixel(layout)
   const still = prefersStill()
   const stageMarks = marksOf(layout)
-  const couple = coupleAt(director.moment, director.elapsed, stageMarks, still)
+  const anyone = director.catcher !== null
+  const couple = coupleAt(director.moment, director.elapsed, stageMarks, still, anyone)
   const show: Show = {
     ctx,
     u,
@@ -273,7 +277,11 @@ export function drawFrame(
   // the couple's names, on a ribbon at the foot of their steps
   // type follows the narrower side, so a tall screen is not all lettering
   const titleSize = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
-  const titleY = layout.floor.y - titleSize * 0.78
+  // on a strip too short for them to stand clear above it, it drops below their feet
+  const titleY = Math.max(
+    layout.floor.y - titleSize * 0.78,
+    stageMarks.home.y * u + titleSize * 0.7,
+  )
   ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
@@ -309,10 +317,26 @@ export function drawFrame(
   })
   obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
   obstacles.push({ ...solids(layout)[0], weight: 2 })
-  // while a moment plays, the couple are what the room is watching
-  const weight = director.moment ? 60 : 8
+  // while a moment plays, the couple and what they are using are what the room is watching: a note
+  // already up moves off them too
+  const watched = director.moment !== null
   for (const { x, y } of [couple.bride, couple.groom]) {
-    obstacles.push({ x: (x - 14) * u, y: (y - 46) * u, width: 28 * u, height: 46 * u, weight })
+    const top = (y - 46) * u
+    const body = { x: (x - 14) * u, y: top, width: 28 * u, height: 46 * u }
+    obstacles.push({ ...body, weight: watched ? 60 : 8, firm: watched })
+    // nor straight above them, where a note's tail would run down through their faces
+    const above = { x: (x - 8) * u, y: 0, width: 16 * u, height: top }
+    if (watched) obstacles.push({ ...above, weight: 60, firm: true })
+  }
+  const table =
+    director.moment === 'cake'
+      ? stageMarks.cake
+      : director.moment === 'toast'
+        ? stageMarks.tower
+        : null
+  if (table) {
+    const box = { x: (table.x - 18) * u, y: (table.y - 50) * u, width: 36 * u, height: 50 * u }
+    obstacles.push({ ...box, weight: 60, firm: true })
   }
   const sparklers: { id: number; x: number; head: number }[] = []
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
@@ -322,11 +346,14 @@ export function drawFrame(
     const { id } = actor.guest
     const spot = feet(actor, layout)
     // nobody walks in, and so nobody has to step aside, for a screen asking for less motion
-    const x = still ? spot.x : makeWay(director, stageMarks, spot.x / u, spot.y / u) * u
+    const wanted = still ? 0 : makeWay(director, stageMarks, spot.x / u, spot.y / u) - spot.x / u
+    const last = aside.get(actor)
+    const by = last ? sidle(last.by, wanted, timeMs - last.at) : 0
+    aside.set(actor, { by, at: timeMs })
+    const x = spot.x + by * u
     const { y } = spot
-    // stepping out of the couple's way, or back
-    const t = director.elapsed
-    const stepping = x !== spot.x && (t < 1200 || t > MOMENT_MS.march - 1400)
+    // their legs move while they are on their way aside, or back
+    const stepping = !!last && Math.abs(by - last.by) > 0.05
     const cheer = cheerOf(director, id, still)
     anchors.set(id, { x, head: y - (23 + cheer.lift) * scale })
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, head: y - (23 + cheer.lift) * scale })

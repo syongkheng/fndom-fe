@@ -558,6 +558,18 @@ export function makeWay(director: Director, { home, court }: Marks, x: number, y
   return x + (clear - x) * amount
 }
 
+/** Art pixels a millisecond: a brisk walk. */
+const SIDLE = 0.12
+
+/**
+ * One frame of a guest's way aside, or back. Where `makeWay` would have them can change all at once,
+ * when they cross the aisle or the moment is stopped; they walk there.
+ */
+export function sidle(from: number, to: number, elapsedMs: number): number {
+  const most = Math.max(0, Math.min(100, elapsedMs)) * SIDLE
+  return from + Math.max(-most, Math.min(most, to - from))
+}
+
 /** The headlines of each moment: when each shows and what it says. */
 function headline(
   { director }: Show,
@@ -588,7 +600,8 @@ function headline(
     if (catcherName) lines.push([landed, end - 200, () => say('caught', { name: catcherName })])
   }
   if (moment === 'photo') {
-    lines.push([0, 1200, () => say('smile')], [4200, 5200, () => say('cheese')])
+    // said as the countdown ends, and gone before the print lands on the couple
+    lines.push([0, 1200, () => say('smile')], [FLASH_AT - 600, PRINT_AT, () => say('cheese')])
   }
   if (moment === 'finale') lines.push([2500, end - 800, () => say('finale')])
   const line = lines.find(([from, to]) => t >= from && t < to)
@@ -598,6 +611,7 @@ function headline(
 /** The group photo's print, kept from the flash until the moment ends. */
 let print: { serial: number; image: HTMLCanvasElement } | null = null
 const FLASH_AT = 4200
+const PRINT_AT = FLASH_AT + 600
 
 /** The middle of the room, as the camera takes it. */
 const framed = ({ width, height }: Show['size']) => ({
@@ -632,12 +646,13 @@ function takePrint({ ctx, size, director }: Show): void {
 function showPrint({ ctx, size, director, still }: Show, title: string): void {
   if (!print || print.serial !== director.serial) return
   const t = director.elapsed
-  const shown = still ? 1 : ramp(t, FLASH_AT + 600, 450)
+  const shown = still ? Number(t >= PRINT_AT) : ramp(t, PRINT_AT, 450)
   const gone = ramp(t, MOMENT_MS.photo - 500, 500)
   if (shown <= 0) return
-  const from = framed(size)
-  const width = Math.min(size.width * 0.5, (size.height * 0.56 * from.width) / from.height)
-  const height = (width * from.height) / from.width
+  // the shape it was taken in, which a resized window no longer has
+  const shape = print.image.height / print.image.width
+  const width = Math.min(size.width * 0.5, (size.height * 0.56) / shape)
+  const height = width * shape
   const edge = Math.max(8, width * 0.022)
   const caption = Math.max(24, width * 0.085)
   ctx.save()

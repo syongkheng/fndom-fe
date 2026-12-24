@@ -165,19 +165,32 @@ function run(command: Command) {
   sync()
 }
 
-function press(event: MouseEvent, command: Command) {
-  run(command)
-  // a click must not leave the bar held open over the wall; keyboard focus keeps it
+/** A click must not leave the bar held open over the wall; keyboard focus keeps it. */
+function release(event: MouseEvent) {
   if (event.detail) (event.currentTarget as HTMLElement).blur()
 }
 
+function press(event: MouseEvent, command: Command) {
+  run(command)
+  release(event)
+  // the bar lies over the couple's way in, so it goes at once when a moment is picked by hand
+  if (event.detail && command !== 'lights' && command !== 'stop') hideControls()
+}
+
+function onFullscreen(event: MouseEvent) {
+  release(event)
+  toggleFullscreen()
+}
+
 function onKey(event: KeyboardEvent) {
-  showControls()
-  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
   const pressed = event.key.toLowerCase()
   const command =
-    ALSO[pressed] ?? COMMANDS.find(({ key }) => key.toLowerCase() === pressed)?.command
-  if (command) run(command)
+    event.metaKey || event.ctrlKey || event.altKey
+      ? undefined
+      : (ALSO[pressed] ?? COMMANDS.find(({ key }) => key.toLowerCase() === pressed)?.command)
+  // a shortcut plays without bringing the bar up over the wall; any other key brings it
+  if (!command) showControls()
+  else if (!event.repeat) run(command)
 }
 
 function start() {
@@ -226,7 +239,12 @@ async function keepAwake() {
 function showControls() {
   controls.value = true
   clearTimeout(controlsTimer)
-  controlsTimer = setTimeout(() => (controls.value = false), CONTROLS_MS)
+  controlsTimer = setTimeout(hideControls, CONTROLS_MS)
+}
+
+function hideControls() {
+  clearTimeout(controlsTimer)
+  controls.value = false
 }
 
 function toggleFullscreen() {
@@ -303,7 +321,12 @@ onUnmounted(() => {
           <kbd aria-hidden="true">{{ shortcut }}</kbd>
           {{ t(`guestbook.moments.name.${command}`) }}
         </button>
-        <button v-if="index" type="button" class="wall-cue" @click="toggleFullscreen">
+        <button
+          v-if="index"
+          type="button"
+          class="wall-cue"
+          @click="onFullscreen"
+        >
           {{ t('guestbook.wall.fullscreen') }}
         </button>
       </div>
@@ -387,7 +410,7 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.wall--idle .wall-bar:not(:focus-within) {
+.wall--idle .wall-bar:not(:has(:focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }

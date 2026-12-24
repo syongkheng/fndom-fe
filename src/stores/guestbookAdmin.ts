@@ -16,6 +16,8 @@ const ADMIN = ApiRoute.GUESTBOOK.ADMIN
 type Changes = { title?: string; tableCount?: number; isOpen?: boolean; isPaused?: boolean }
 
 /** The signed-in owner's guestbooks, and the one being managed. */
+const CUE_TIMEOUT_MS = 10_000
+
 export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const guestbooks = ref<GuestbookSummary[]>([])
   const maxGuestbooks = ref(0)
@@ -97,7 +99,9 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
 
   /** Asks every open wall screen to play something, and says how many heard. */
   async function playMoment(cue: GuestbookCue): Promise<number> {
-    return (await post(ADMIN.CUE(event.value!.id), { cue })).screens
+    // one that hangs must not leave the buttons waiting for good
+    const path = ADMIN.CUE(event.value!.id)
+    return (await HttpClient.post(path, { cue }, { timeout: CUE_TIMEOUT_MS })).data.data.screens
   }
 
   async function remove() {

@@ -38,7 +38,11 @@ describe('guestbook owner store', () => {
     const store = useGuestbookAdminStore()
     await store.load(3)
     expect(await store.playMoment('cake')).toBe(2)
-    expect(post).toHaveBeenCalledWith('/guestbook/admin/events/3/cue', { cue: 'cake' })
+    expect(post).toHaveBeenCalledWith(
+      '/guestbook/admin/events/3/cue',
+      { cue: 'cake' },
+      { timeout: 10_000 },
+    )
   })
 
   it('drops a slow answer for a guestbook no longer asked for', async () => {

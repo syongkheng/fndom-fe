@@ -70,7 +70,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     notice, AvatarPreview, nickname (one QR per guestbook; no table seats), Join, then AvatarBuilder (+ on-device selfie colours) folded in
 │   │     Collapsible "Change look"; MessageForm (screen text 100 / secret note 500, 3 sends, inline "Sent"),
 │   │     PhoneController (hold-to-walk, say hi / "Show my message" with the wall's cooldown mirrored in the store).
-│   │     While a moment plays on the wall, a line says so (store.moment, from the socket's `cue`).
+│   │     While a moment plays on the wall, a line in the guest card says so (store.moment, from the socket's
+│   │     `cue`, which arrives only if a wall got it); inside the card so the controls never move.
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
@@ -206,6 +207,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the
 │     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
 │     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
+│     While one plays, render marks the couple (and their table) as `firm` obstacles, which also move notes
+│     already up, and walks guests aside at a set pace (festivities.sidle). Strips under ~600px high paint at 1x.
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
 │   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session

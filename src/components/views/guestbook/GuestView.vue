@@ -119,9 +119,13 @@ onUnmounted(() => {
           <AvatarSprite :avatar="store.me.guest.avatar" :scale="3" />
           <div class="guest-who">
             <strong>{{ store.me.guest.nickname }}</strong>
+            <!-- what is on the screen, said here so the buttons below never move under a thumb -->
+            <span class="guest-moment" aria-live="polite">{{
+              store.moment ? t(`guestbook.controller.moment.${store.moment}`) : ''
+            }}</span>
           </div>
           <button
-            v-if="!editing && store.me.event.isOpen"
+            v-if="!editing && !store.moment && store.me.event.isOpen"
             type="button"
             class="bp-btn guest-action"
             @click="editing = { ...store.me.guest.avatar }"
@@ -129,14 +133,6 @@ onUnmounted(() => {
             {{ t('guestbook.avatar.edit') }}
           </button>
         </section>
-
-        <p
-          class="guest-moment"
-          :class="store.moment ? 'bp-panel' : 'guest-moment--none'"
-          aria-live="polite"
-        >
-          {{ store.moment ? t(`guestbook.controller.moment.${store.moment}`) : '' }}
-        </p>
 
         <template v-if="editing">
           <AvatarPreview v-model="editing" />
@@ -224,22 +220,13 @@ onUnmounted(() => {
 }
 
 .guest-moment {
-  margin: 0;
-  padding: 16px;
-  text-align: center;
+  font-size: 0.875rem;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--color-heading);
 }
 
 /* kept in the page, so that what appears in it is read out */
-.guest-moment--none {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 
 .guest-edit {
   display: flex;

@@ -136,8 +136,11 @@ const overlap = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
-/** Something a bubble should not cover; the higher the weight, the harder it is avoided. */
-export type Obstacle = Box & { weight: number }
+/**
+ * Something a bubble should not cover; the higher the weight, the harder it is avoided. A `firm` one
+ * also moves a bubble that is already up.
+ */
+export type Obstacle = Box & { weight: number; firm?: boolean }
 
 /** Bubbles hiding each other is worse than anything they could hide in the room. */
 const BUBBLE_WEIGHT = 100
@@ -149,8 +152,8 @@ const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
 /**
  * Puts a box above its speaker, inside the screen. It takes a place close by that covers nothing;
  * failing that, it weighs what a place would cover against how far it strays from the speaker. A bubble already up passes `held`, its
- * offset from the speaker, and stays there unless another bubble is in the way: guests walking about
- * must not make it hop.
+ * offset from the speaker, and stays there unless another bubble or something firm is in the way:
+ * guests walking about must not make it hop.
  */
 export function placeBubble(
   anchor: { x: number; y: number },
@@ -167,9 +170,15 @@ export function placeBubble(
     width,
     height,
   })
+  const hidden = (box: Box) =>
+    avoid.reduce((sum, other) => sum + (other.firm ? overlap(box, other) : 0), 0)
+  let kept: Box | undefined
   if (held) {
     const box = fit(anchor.x + held.x, anchor.y + held.y)
-    if (taken.every((other) => !overlap(box, other))) return box
+    if (taken.every((other) => !overlap(box, other))) {
+      if (!hidden(box)) return box
+      kept = box
+    }
   }
   const x = anchor.x - width / 2
   const y = anchor.y - height
@@ -197,7 +206,8 @@ export function placeBubble(
       bestCost = cost
     }
   }
-  return best
+  // over something firm it moves only to hide much less of it, or it would hop to and fro
+  return kept && hidden(best) > hidden(kept) / 2 ? kept : best
 }
 
 /** The side of a bubble its tail leaves from; null when the bubble already covers its speaker's head. */

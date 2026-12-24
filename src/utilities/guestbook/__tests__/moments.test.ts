@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, type Pose } from '../couple'
-import { drawEffects, drawProps, type Show } from '../festivities'
+import { drawEffects, drawProps, sidle, type Show } from '../festivities'
 import { pixel } from '../garden'
 import { APART, coupleAt, Director, FLIGHT_MS, marks, THROW_MS } from '../moments'
 import { floorSpots, lanterns, layoutWorld } from '../world'
@@ -67,6 +67,55 @@ describe('the director', () => {
     expect(director.catcher).toBe(9)
     director.play('bouquet', [], () => 0.5)
     expect(director.catcher).toBeNull()
+  })
+})
+
+describe('what can change under the director', () => {
+  it('throws to someone else if the catcher is removed, and to nobody if all have gone', () => {
+    const director = new Director()
+    director.play('bouquet', [1, 2], () => 0)
+    director.tick(100, [1, 2])
+    expect(director.catcher).toBe(1)
+    director.tick(100, [2])
+    expect(director.catcher).toBe(2)
+    director.tick(100, [])
+    expect(director.catcher).toBeNull()
+  })
+
+  it('ignores a cue named like something every object has', () => {
+    const director = new Director()
+    director.play('constructor' as GuestbookMoment, [])
+    expect(director.moment).toBeNull()
+  })
+
+  it('leaves the bride holding the flowers when there is nobody to catch them', () => {
+    const after = THROW_MS + 100
+    expect(coupleAt('bouquet', after, stage, false, false).bride.pose.bouquet).not.toBe(false)
+    expect(coupleAt('bouquet', after, stage, false, true).bride.pose.bouquet).toBe(false)
+  })
+
+  it('walks a guest aside a step at a time, however far they are wanted', () => {
+    let by = 0
+    for (let frame = 0; frame < 100; frame++) {
+      const next = sidle(by, -200, 1000 / 30)
+      expect(Math.abs(next - by)).toBeLessThanOrEqual(4.01)
+      by = next
+    }
+    expect(by).toBe(-200)
+    // and after a tab was hidden for a while, still not all the way at once
+    expect(sidle(0, 200, 60_000)).toBeLessThanOrEqual(12)
+  })
+
+  it.each([
+    [844, 390],
+    [640, 360],
+    [1920, 384],
+    [1280, 320],
+    [1920, 480],
+  ])('stands the couple up whole on a %i by %i screen', (width, height) => {
+    const strip = layoutWorld(12, width, height)
+    const u = pixel(strip)
+    expect((marks(strip).home.y - COUPLE_HEIGHT) * u).toBeGreaterThanOrEqual(0)
   })
 })
 

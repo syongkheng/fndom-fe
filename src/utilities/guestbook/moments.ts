@@ -13,6 +13,9 @@ import { pixel, type Point, type WorldLayout } from './world'
 const GAP_MS = 2000
 const DUSK_MS = 1500
 
+const pick = (ids: number[], random: () => number) =>
+  ids.length ? ids[Math.floor(random() * ids.length)]! : null
+
 export class Director {
   moment: GuestbookMoment | null = null
   elapsed = 0
@@ -43,7 +46,7 @@ export class Director {
       return
     }
     // a newer server may know moments this screen does not
-    if (cue !== 'stop' && !(cue in MOMENT_MS)) return
+    if (cue !== 'stop' && !(MOMENTS as readonly string[]).includes(cue)) return
     this.queue = []
     if (cue === 'stop') this.moment = null
     else this.start(cue, guests, random)
@@ -59,14 +62,16 @@ export class Director {
     this.moment = moment
     this.elapsed = 0
     this.serial++
-    this.catcher = null
-    if (moment !== 'bouquet') return
-    const ids = [...guests]
-    if (ids.length) this.catcher = ids[Math.floor(random() * ids.length)]
+    this.catcher = moment === 'bouquet' ? pick([...guests], random) : null
   }
 
   tick(elapsedMs: number, guests: Iterable<number>): void {
     if (this.moment) {
+      // whoever was to catch the flowers has been removed: they go to someone else
+      if (this.catcher !== null) {
+        const here = [...guests]
+        if (!here.includes(this.catcher)) this.catcher = pick(here, Math.random)
+      }
       this.elapsed += elapsedMs
       if (this.elapsed >= MOMENT_MS[this.moment]) {
         this.moment = null
@@ -230,10 +235,11 @@ function dance(t: number, m: Marks, still: boolean): Couple {
 export const THROW_MS = 1700
 export const FLIGHT_MS = 2000
 
-function toss(t: number, m: Marks): Couple {
+function toss(t: number, m: Marks, anyone: boolean): Couple {
   const couple = pair(m.home, APART)
   if (t > 900 && t < THROW_MS + 500) couple.bride.pose = { ...STAND, arm: 'raise' }
-  if (t >= THROW_MS) couple.bride.pose = { ...couple.bride.pose, bouquet: false }
+  // with nobody to catch it, she holds on to it
+  if (t >= THROW_MS && anyone) couple.bride.pose = { ...couple.bride.pose, bouquet: false }
   if (t > THROW_MS + FLIGHT_MS) couple.groom.pose = { ...STAND, arm: 'raise' }
   return couple
 }
@@ -247,6 +253,7 @@ export function coupleAt(
   t: number,
   m: Marks,
   still = false,
+  anyone = true,
 ): Couple {
   switch (moment) {
     case 'march':
@@ -269,7 +276,7 @@ export function coupleAt(
     case 'dance':
       return dance(t, m, still)
     case 'bouquet':
-      return toss(t, m)
+      return toss(t, m, anyone)
     case 'photo':
       return pair(m.home, APART, { arm: 'reach' })
     case 'finale': {
