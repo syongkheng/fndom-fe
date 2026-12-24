@@ -73,4 +73,17 @@ describe('guestbook guest store', () => {
     expect(store.phase).toBe('live')
     expect(store.me?.guest.id).toBe(7)
   })
+
+  it('reads the stored token again when another tab has joined', async () => {
+    get.mockReturnValueOnce(ok({ isOpen: true }))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    localStorage.setItem(KEY, '"other"')
+    get.mockReturnValue(ok({ guest: { id: 7 }, event: { isOpen: true }, messages: [] }))
+    await store.load('join')
+    expect(get).toHaveBeenLastCalledWith('/guestbook/me', {
+      headers: { 'X-Guest-Token': 'other' },
+    })
+    expect(store.phase).toBe('live')
+  })
 })

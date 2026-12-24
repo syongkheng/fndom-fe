@@ -54,7 +54,8 @@ const onVisible = () => {
 /** Joined in another tab: show that avatar here instead of a second join form. */
 const onStorage = (event: StorageEvent) => {
   if (event.key !== StorageKey.GUESTBOOK_GUEST_TOKEN || !event.newValue) return
-  if (store.phase === 'join') void load()
+  // switches straight to the avatar; if that fails the form, and what was typed, stays
+  if (store.phase === 'join') void store.resumeStored().catch(() => {})
 }
 
 onMounted(() => {

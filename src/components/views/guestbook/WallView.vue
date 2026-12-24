@@ -69,7 +69,10 @@ function receive(message: GuestbookWallServerMessage) {
     loadFonts(message.message.publicText)
   }
   paused.value = model.state.isPaused
-  if (layout && layout.cells.length !== model.state.tableCount) relayout()
+  // a snapshot may be the first one for a new model (the link changed), which needs the layout too
+  if (layout && (message.type === 'snapshot' || layout.cells.length !== model.state.tableCount)) {
+    relayout()
+  }
 }
 
 const socket = createGuestbookSocket<GuestbookWallServerMessage>({

@@ -108,6 +108,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     joinToken = token
     left = false
     phase.value = 'loading'
+    // another tab may have joined, or been removed, since this one opened
+    guestToken = StorageUtils.get<string>(StorageKey.GUESTBOOK_GUEST_TOKEN)
     if (guestToken) {
       try {
         const res = await HttpClient.get(ApiRoute.GUESTBOOK.ME, headers())
@@ -231,6 +233,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     replaced,
     load,
     join,
+    resumeStored,
     updateAvatar,
     sendMessage,
     act,

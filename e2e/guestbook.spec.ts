@@ -18,6 +18,16 @@ const tooSmall = async (page: Page, selector: string) => {
   expect(found.length, selector).toBeGreaterThan(0)
   return found.filter((h) => h < 44)
 }
+const avatar = {
+  hair: 'bob',
+  top: 'suit',
+  bottom: 'skirt',
+  accessory: 'none',
+  skinColor: '#f1c7a3',
+  hairColor: '#1c1716',
+  topColor: '#3b5ba9',
+  bottomColor: '#2a2a33',
+}
 const event = { title: 'Mei & Jun', tableCount: 12, isOpen: true, isPaused: false }
 
 /** A small stand-in for the guestbook backend; records what the phone sends. */
@@ -173,6 +183,34 @@ test.describe('guest phone', () => {
     await page.getByRole('button', { name: 'Join the party' }).click()
     await expect(page.getByText('The guestbook is full')).toBeVisible()
     await expect(page.getByText('Table 3', { exact: true })).toBeVisible()
+  })
+
+  test('switches to the avatar another tab created', async ({ page }) => {
+    await stubApi(page)
+    await page.goto(`/g/${TOKEN}?t=3`)
+    await page.getByLabel('Your nickname').fill('Typed here')
+
+    const other = await page.context().newPage()
+    await other.goto('/guestbook/privacy')
+    await page.route(`${API}/guestbook/me`, (route) =>
+      route.fulfill({
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true',
+          'access-control-allow-headers': 'x-guest-token',
+        },
+        json: {
+          data: {
+            guest: { id: 2, nickname: 'Other tab', tableNo: 3, avatar },
+            event,
+            messages: [],
+            messagesRemaining: 3,
+          },
+        },
+      }),
+    )
+    await other.evaluate(() => localStorage.setItem('guestbookGuestToken', '"c"'))
+    await expect(page.getByText('Other tab')).toBeVisible()
   })
 
   test('says when the link is no longer valid', async ({ page }) => {
