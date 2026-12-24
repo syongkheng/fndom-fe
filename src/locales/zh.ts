@@ -926,6 +926,7 @@ export default {
       guests: '宾客（{n}）',
       messageCount: '留言：{n}',
       refresh: '刷新',
+      signedOut: '登录已过期，请重新登录后再试。',
       refreshFailed: '刷新失败，当前内容可能不是最新的，我们会继续尝试。',
       export: '导出 CSV',
       exportFailed: '导出失败，请重试。',

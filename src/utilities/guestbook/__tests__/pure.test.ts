@@ -307,13 +307,16 @@ describe('keeping the room visible', () => {
   })
 
   it('never stands two guests at the entrance on the same spot', () => {
-    const spots = Array.from({ length: 500 }, (_, seat) => entranceSpot(seat))
+    const spots = Array.from({ length: 500 }, (_, seat) => entranceSpot(seat, 500))
     expect(new Set(spots.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`)).size).toBe(500)
     for (const { x, y } of spots) {
       expect(x).toBeGreaterThan(0)
       expect(x).toBeLessThan(1)
       expect(y).toBeLessThanOrEqual(1)
     }
+    // a small group is spread across the strip rather than bunched
+    const few = Array.from({ length: 10 }, (_, seat) => entranceSpot(seat, 10).x)
+    expect(Math.max(...few) - Math.min(...few)).toBeCloseTo(0.45)
   })
 })
 

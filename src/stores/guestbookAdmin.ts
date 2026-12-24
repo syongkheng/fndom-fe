@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
 import type {
@@ -20,6 +21,8 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const event = ref<GuestbookAdminEvent | null>(null)
   const guests = ref<GuestbookAdminGuest[]>([])
   const messages = ref<GuestbookAdminMessage[]>([])
+  /** The sign-in ran out while a guestbook was on screen. */
+  const expired = ref(false)
   /** The guestbook last asked for: a slower answer for another one is dropped. */
   let wanted = 0
   /** Of the people lists asked for, only the newest answer is kept. */
@@ -42,6 +45,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     post(ADMIN.EVENTS, body)
 
   function clear() {
+    expired.value = false
     event.value = null
     guests.value = []
     messages.value = []
@@ -59,10 +63,21 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   async function loadPeople() {
     const id = event.value!.id
     const asked = ++peopleAsked
-    const [g, m] = await Promise.all([
-      HttpClient.get(ADMIN.GUESTS(id)),
-      HttpClient.get(ADMIN.MESSAGES(id)),
-    ])
+    let answers
+    try {
+      answers = await Promise.all([
+        HttpClient.get(ADMIN.GUESTS(id)),
+        HttpClient.get(ADMIN.MESSAGES(id)),
+      ])
+    } catch (error) {
+      // secret notes must not stay up for whoever sits down next
+      if (wanted === id && isAxiosError(error) && error.response?.status === 401) {
+        clear()
+        expired.value = true
+      }
+      throw error
+    }
+    const [g, m] = answers
     if (wanted !== id || asked !== peopleAsked) return
     guests.value = g.data.data.guests
     messages.value = m.data.data.messages
@@ -116,6 +131,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     event,
     guests,
     messages,
+    expired,
     loadList,
     create,
     load,

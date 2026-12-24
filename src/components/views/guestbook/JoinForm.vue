@@ -133,6 +133,22 @@ async function submit() {
   color: var(--color-text-secondary);
 }
 
+/* small phones: tighten up so Join stays on the first screen */
+@media (max-height: 600px) {
+  .join {
+    gap: 8px;
+  }
+
+  .join :deep(.preview) {
+    padding: 4px;
+  }
+
+  .join :deep(.avatar-sprite) {
+    width: 56px;
+    height: 84px;
+  }
+}
+
 .join :deep(.el-input__wrapper) {
   min-height: 44px;
 }

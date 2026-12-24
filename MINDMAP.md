@@ -77,7 +77,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
 │   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), ModerationList (incl. secret notes, CSV;
-│   │     re-reads every 10s unless the tab is hidden or a confirm is open), SessionSettings (title, tables),
+│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
 │   │     SessionLinks (entrance link + QR, wall link, printable table QRs, `qrcode`, each in a Collapsible;
 │   │     Print stays outside), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check

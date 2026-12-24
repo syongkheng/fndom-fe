@@ -107,19 +107,21 @@ export function walk(
   }
 }
 
-/** Where the nth guest at the entrance stands, in floor fractions: two rows, filling from the middle, with room for nicknames below. */
-export function entranceSpot(seat: number): Point {
-  const perRow = 10
+/** Rows at the entrance, in floor fractions up from the foot: the second pair fills in between. */
+const ENTRANCE_ROWS = [0, 0.055, 0.0275, 0.0825]
+
+/**
+ * Where the nth of `count` guests at the entrance stands, in floor fractions: filling from the
+ * middle, with room for nicknames below. A crowd takes four rows, closer together across the strip.
+ */
+export function entranceSpot(seat: number, count: number): Point {
+  const rows = count > 40 ? 4 : 2
+  const perRow = Math.max(10, Math.ceil(count / rows))
   const column = seat % perRow
   const aside = Math.ceil(column / 2) * (column % 2 ? -1 : 1)
-  const row = Math.floor(seat / perRow) % 2
-  // past two rows the spots start over: golden-ratio steps give every further twenty its own nudge
-  const wrap = Math.floor(seat / (perRow * 2))
-  const nudge = ((wrap * 0.618 + 0.5) % 1) - 0.5
-  return {
-    x: 0.53 + aside * 0.045 + nudge * 0.04,
-    y: 0.95 - row * 0.055 - (wrap % 2) * 0.027,
-  }
+  const row = Math.floor(seat / perRow) % rows
+  const gap = 0.5 / perRow
+  return { x: 0.53 + (aside + (row > 1 ? 0.5 : 0)) * gap, y: 0.95 - ENTRANCE_ROWS[row] }
 }
 
 const FLOOR_STEP = { x: 0.03, y: 0.045 }

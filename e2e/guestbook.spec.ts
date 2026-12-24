@@ -151,6 +151,14 @@ test.describe('guest phone', () => {
     await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
   })
 
+  test('keeps Join on the first screen of a small phone', async ({ page }) => {
+    await stubApi(page)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(`/g/${TOKEN}?t=3`)
+    await expect(page.getByRole('button', { name: 'Join the party' })).toBeInViewport({ ratio: 1 })
+    await shot(page, 'guest-join-small')
+  })
+
   test('a selfie fills in colours without being uploaded', async ({ page }) => {
     const { sent } = await stubApi(page)
     await page.goto(`/g/${TOKEN}?t=3`)
@@ -440,6 +448,32 @@ test.describe('owner', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await page.clock.runFor(11_000)
     await expect(page.getByText('Arrived during the question')).toBeVisible()
+  })
+
+  test('takes private notes off the screen when the sign-in ends', async ({ page }) => {
+    await stubOwner(page, 1)
+    await page.clock.install()
+    await page.goto('/guestbook/5')
+    await expect(page.getByText('Love you lots')).toBeVisible()
+
+    let asked = 0
+    await page.route(`${API}/guestbook/admin/events/5/*`, (route) => {
+      asked++
+      return route.fulfill({
+        status: 401,
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true',
+        },
+        json: { status: 'token_invalid' },
+      })
+    })
+    await page.clock.runFor(11_000)
+    await expect(page.getByText('Your sign-in has ended.')).toBeVisible()
+    await expect(page.getByText('Love you lots')).toHaveCount(0)
+    const after = asked
+    await page.clock.runFor(60_000)
+    expect(asked).toBe(after)
   })
 
   test('puts dark text on primary buttons in the dark theme', async ({ page }) => {

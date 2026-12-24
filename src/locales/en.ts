@@ -927,6 +927,7 @@ export default {
       guests: 'Guests ({n})',
       messageCount: 'Messages: {n}',
       refresh: 'Refresh',
+      signedOut: 'Your sign-in has ended. Sign in again, then try again.',
       refreshFailed: 'We could not refresh. What you see may be out of date; we will keep trying.',
       export: 'Export CSV',
       exportFailed: 'We could not export the messages. Please try again.',

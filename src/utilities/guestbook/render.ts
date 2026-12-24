@@ -31,7 +31,8 @@ const C = {
   name: '#e9e2f2',
   bubble: '#fbf4e8',
   bubbleName: '#9a4a63',
-  ringTrack: '#e6d8c6',
+  ringTrack: '#dcc6ac',
+  ringArc: '#c4361f',
   rug: '#3d2c42',
 }
 
@@ -227,7 +228,7 @@ export function drawFrame(
     if (roomy) {
       ctx.font = `700 ${nameSize}px ${FONT}`
       const measure = (s: string) => ctx.measureText(s).width
-      const text = truncate(actor.guest.nickname, cell ? cell.width * 0.28 : 90, measure)
+      const text = truncate(actor.guest.nickname, cell ? cell.width * 0.6 : 150, measure)
       names.push({ text, x, y: y + 1, width: measure(text) })
     }
   }
@@ -294,33 +295,38 @@ function drawBubbles(
   const maxText = Math.max(220, Math.min(size.width * 0.22, font * 16))
   const line = font * 1.3
   const pad = font * 0.7
+  const tail = 14
+  // big enough to read across a room
+  const ring = font * 0.75
+  const ringSpace = ring * 2 + pad
+  const head = Math.max(line, ring * 2.4)
   const taken: Box[] = []
+  const placed: { bubble: Bubble; anchor: Anchor; box: Box; name: string; lines: string[] }[] = []
 
   for (const bubble of model.bubbles.visible) {
     const anchor = anchors.get(bubble.guestId)
     const actor = model.actors.get(bubble.guestId)
     if (!anchor || !actor) continue
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.font = `800 ${font * 0.8}px ${FONT}`
     const measure = (s: string) => ctx.measureText(s).width
-    const ring = font * 0.36
+    ctx.font = `800 ${font * 0.8}px ${FONT}`
     // the countdown sits after the name
-    const ringSpace = ring * 2 + pad
     const name = truncate(actor.guest.nickname, maxText - ringSpace, measure)
     const nameWidth = measure(name) + ringSpace
     ctx.font = `700 ${font}px ${FONT}`
     const lines = wrapText(bubble.text, maxText, measure)
-    const width = Math.max(nameWidth, ...lines.map((l) => ctx.measureText(l).width)) + pad * 2
-    const height = pad * 2 + line * (lines.length + 1)
-    const tail = 14
+    const width = Math.max(nameWidth, ...lines.map(measure)) + pad * 2
+    const height = pad * 2 + head + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
     const box = placeBubble(from, { width, height }, size, taken, obstacles, held.get(bubble))
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)
+    placed.push({ bubble, anchor, box, name, lines })
+  }
 
-    ctx.fillStyle = C.bubble
-    // tail towards the speaker, from whichever side of the box faces them
+  // every tail first, so none crosses another guest's words
+  ctx.fillStyle = C.bubble
+  for (const { anchor, box } of placed) {
+    // towards the speaker, from whichever side of the box faces them
     const fromBottom = anchor.head > box.y + box.height / 2
     const edge = fromBottom ? box.y + box.height - 2 : box.y + 2
     const base = Math.max(box.x + 16, Math.min(box.x + box.width - 16, anchor.x))
@@ -329,16 +335,23 @@ function drawBubbles(
     ctx.lineTo(base + 10, edge)
     ctx.lineTo(anchor.x, anchor.head)
     ctx.fill()
+  }
+
+  for (const { bubble, box, name, lines } of placed) {
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = C.bubble
     roundBox(ctx, box, pad)
 
     ctx.fillStyle = C.bubbleName
     ctx.font = `800 ${font * 0.8}px ${FONT}`
-    ctx.fillText(name, box.x + pad, box.y + pad)
-    const centre = { x: box.x + box.width - pad - ring, y: box.y + pad + ring }
+    ctx.fillText(name, box.x + pad, box.y + pad + head / 2)
+    const centre = { x: box.x + box.width - pad - ring, y: box.y + pad + head / 2 }
     drawCountdown(ctx, centre, ring, bubbleProgress(bubble.remaining))
+    ctx.textBaseline = 'top'
     ctx.fillStyle = C.ink
     ctx.font = `700 ${font}px ${FONT}`
-    lines.forEach((l, i) => ctx.fillText(l, box.x + pad, box.y + pad + line * (i + 1)))
+    lines.forEach((l, i) => ctx.fillText(l, box.x + pad, box.y + pad + head + line * i))
   }
 }
 
@@ -350,7 +363,7 @@ function drawCountdown(
   progress: number,
 ): void {
   const top = -Math.PI / 2
-  ctx.lineWidth = Math.max(2, radius * 0.4)
+  ctx.lineWidth = radius * 0.45
   const arc = (share: number, colour: string) => {
     ctx.strokeStyle = colour
     ctx.beginPath()
@@ -358,5 +371,5 @@ function drawCountdown(
     ctx.stroke()
   }
   arc(1, C.ringTrack)
-  arc(progress, C.bubbleName)
+  arc(progress, C.ringArc)
 }

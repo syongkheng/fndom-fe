@@ -30,6 +30,7 @@ export class WallModel {
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
   private loaded = false
+  private atEntrance = 0
   /** Highest an avatar may stand, in cell fractions: below it, its head stays out of the row above. */
   private top = -ROAM.y
 
@@ -118,6 +119,7 @@ export class WallModel {
 
   private reseat(): void {
     const seats = new Map<number, number>()
+    const arrived: WallActor[] = []
     for (const actor of [...this.actors.values()].sort((a, b) => a.guest.id - b.guest.id)) {
       const table = seatOf(actor.guest.tableNo, this.state.tableCount)
       const seat = seats.get(table) ?? 0
@@ -129,12 +131,15 @@ export class WallModel {
       actor.table = table
       actor.seat = seat
       if (moved) actor.walked = { x: 0, y: 0 }
-      if (isNew || moved) actor.position = this.target(actor)
+      if (isNew || moved) arrived.push(actor)
     }
+    // everyone there shuffles up to make room; `tick` glides them over
+    this.atEntrance = seats.get(ENTRANCE_TABLE_NO) ?? 0
+    for (const actor of arrived) actor.position = this.target(actor)
   }
 
   private home(actor: WallActor): Point {
-    return actor.table === ENTRANCE_TABLE_NO ? entranceSpot(actor.seat) : seatOffset(actor.seat)
+    return actor.table === ENTRANCE_TABLE_NO ? entranceSpot(actor.seat, this.atEntrance) : seatOffset(actor.seat)
   }
 
   target(actor: WallActor): Point {

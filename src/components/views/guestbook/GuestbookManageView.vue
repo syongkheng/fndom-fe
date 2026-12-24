@@ -70,6 +70,12 @@ watch(
         {{ t('guestbook.state.retry') }}
       </button>
     </div>
+    <div v-else-if="store.expired" class="bp-panel failed">
+      <p>{{ t('guestbook.admin.signedOut') }}</p>
+      <button type="button" class="bp-btn retry" @click="load">
+        {{ t('guestbook.state.retry') }}
+      </button>
+    </div>
     <template v-else-if="store.event">
       <SessionControls />
       <ModerationList />
