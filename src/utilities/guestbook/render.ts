@@ -14,6 +14,7 @@ import { drawAvatar } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
 import { archBox, drawEntrance } from './entrance'
+import { drawGarden } from './garden'
 import { drawVase } from './vase'
 import { centrepiece, crowdScale, tableRadius, type Cell, type WorldLayout } from './world'
 
@@ -21,17 +22,13 @@ export const FONT = "'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-se
 
 /** A fixed, muted evening palette: the wall is a backdrop, whatever theme the app uses. */
 const C = {
-  sky: '#161426',
-  skyLow: '#221d33',
-  floor: '#2a2338',
-  floorLine: '#342b45',
-  stage: '#4a3448',
-  stageEdge: '#c9a46a',
   light: '#f5d89a',
-  cloth: '#b9aec6',
-  clothShade: '#8d829e',
+  cloth: '#d9d0c3',
+  clothShade: '#b3a898',
+  mat: '#8f9c7c',
+  shadow: '#2c412f',
   ink: '#1d1a22',
-  name: '#e9e2f2',
+  name: '#f4eff9',
   bubble: '#fbf4e8',
   bubbleName: '#9a4a63',
   ringTrack: '#dcc6ac',
@@ -65,49 +62,24 @@ export function drawBackdrop(
   width: number,
   height: number,
 ): void {
-  const { stage } = layout
-  const sky = ctx.createLinearGradient(0, 0, 0, height)
-  sky.addColorStop(0, C.sky)
-  sky.addColorStop(1, C.skyLow)
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, width, height)
-
-  const floorTop = stage.y + stage.height * 0.62
-  ctx.fillStyle = C.floor
-  ctx.fillRect(0, floorTop, width, height - floorTop)
-  ctx.fillStyle = C.floorLine
-  const plank = Math.max(24, Math.round(height / 18))
-  for (let y = floorTop + plank; y < height; y += plank) ctx.fillRect(0, y, width, 2)
-
-  ctx.fillStyle = C.stage
-  ctx.fillRect(stage.x, floorTop - stage.height * 0.12, stage.width, stage.height * 0.46)
-  ctx.fillStyle = C.stageEdge
-  ctx.fillRect(stage.x, floorTop + stage.height * 0.34, stage.width, 4)
-
+  drawGarden(ctx, layout, width, height)
   drawEntrance(ctx, layout)
-
-  // strings of fairy lights across the top
-  ctx.fillStyle = C.light
-  const span = width / 6
-  for (let x = 0; x <= width; x += 18) {
-    const sag = Math.sin(((x % span) / span) * Math.PI) * height * 0.03
-    ctx.globalAlpha = 0.55
-    ctx.fillRect(x, 6 + sag, 3, 3)
-  }
-  ctx.globalAlpha = 1
 }
 
 /** Scenery: nobody is assigned to a table, so none is numbered. */
 function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number): void {
   const { rx, ry } = tableRadius(cell)
-  const ellipse = (y: number, color: string) => {
+  const ellipse = (y: number, color: string, share = 1) => {
     ctx.fillStyle = color
     ctx.beginPath()
-    ctx.ellipse(cell.cx, y, rx, ry, 0, 0, Math.PI * 2)
+    ctx.ellipse(cell.cx, y, rx * share, ry * share, 0, 0, Math.PI * 2)
     ctx.fill()
   }
-  ellipse(cell.cy + ry * 0.35, C.clothShade)
+  // shadow on the grass, the cloth's fall, its top, and a sage mat so pale vases show
+  ellipse(cell.cy + ry * 0.55, C.shadow, 1.08)
+  ellipse(cell.cy + ry * 0.4, C.clothShade)
   ellipse(cell.cy, C.cloth)
+  ellipse(cell.cy + ry * 0.12, C.mat, 0.55)
   const vase = centrepiece(cell)
   drawVase(ctx, table, cell.cx, vase.bottom, vase.scale)
 }
@@ -142,7 +114,8 @@ export function drawFrame(
   ctx.textBaseline = 'middle'
   ctx.font = `800 ${Math.round(Math.max(14, door.height * 0.18))}px ${FONT}`
   const arch = archBox(layout)
-  ctx.fillText(
+  outlined(
+    ctx,
     labels.entrance,
     arch.x + arch.width / 2,
     door.y + door.height * 0.74,
@@ -151,7 +124,7 @@ export function drawFrame(
 
   // the couple on the stage, with the title above them
   const coupleScale = Math.max(2, Math.round(stage.height / 48))
-  const floor = stage.y + stage.height * 0.86
+  const floor = stage.y + stage.height * 0.88
   const breath = Math.floor(timeMs / 700) % 2
   drawAvatar(ctx, BRIDE, size.width / 2 - 9 * coupleScale, floor - breath, coupleScale)
   drawAvatar(ctx, GROOM, size.width / 2 + 9 * coupleScale, floor - (1 - breath), coupleScale)
@@ -159,7 +132,7 @@ export function drawFrame(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   ctx.font = `800 ${Math.round(Math.max(18, stage.height * 0.16))}px ${FONT}`
-  ctx.fillText(model.state.title, size.width / 2, stage.y + stage.height * 0.08, stage.width)
+  outlined(ctx, model.state.title, size.width / 2, stage.y + stage.height * 0.08, stage.width)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
@@ -209,7 +182,10 @@ export function drawFrame(
     })
     const text = truncate(actor.guest.nickname, 150, measure)
     const keep = actor.nameRemaining > 0 || speaking.has(actor.guest.id)
-    names.push({ text, x, y: y + 1, width: measure(text), keep })
+    const width = measure(text)
+    // someone at the edge of the floor keeps their whole name on the screen
+    const nameX = Math.max(width / 2 + 2, Math.min(size.width - width / 2 - 2, x))
+    names.push({ text, x: nameX, y: y + 1, width, keep })
     bodies.push({ x: x - 6 * scale, y: y - 23 * scale, width: 12 * scale, height: 23 * scale })
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
@@ -228,6 +204,21 @@ export function drawFrame(
 
   drawHellos(ctx, model, anchors, labels.hi)
   if (!model.state.isPaused) drawBubbles(ctx, model, anchors, size, obstacles)
+}
+
+/** Light lettering with a dark edge, readable over anything in the garden. */
+function outlined(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+): void {
+  ctx.strokeStyle = C.ink
+  ctx.lineWidth = 4
+  ctx.lineJoin = 'round'
+  ctx.strokeText(text, x, y, maxWidth)
+  ctx.fillText(text, x, y, maxWidth)
 }
 
 function feet({ position }: WallActor, { floor }: WorldLayout) {

@@ -12,6 +12,7 @@ import { randomAvatar } from '../avatar'
 import { BubbleQueue, bubbleProgress, placeBubble, placeNames, uncrowdedNames } from '../bubbles'
 import { createDemo } from '../demo'
 import { aisleTop, archBox } from '../entrance'
+import { noise, pergolaBox } from '../garden'
 import { joinLink, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
@@ -391,5 +392,27 @@ describe('the way in', () => {
     expect(aisleTop(clear, 40)).toBe(clear.stage.y + clear.stage.height)
     const blocked = layoutWorld(1, 1512, 982)
     expect(aisleTop(blocked, 40)).toBeGreaterThan(blocked.cells[0].cy)
+  })
+})
+
+describe('the garden', () => {
+  it('repeats the same scattering and stays in range', () => {
+    const values = Array.from({ length: 500 }, (_, n) => noise(n, 16))
+    expect(values).toEqual(Array.from({ length: 500 }, (_, n) => noise(n, 16)))
+    expect(Math.min(...values)).toBe(0)
+    expect(Math.max(...values)).toBe(15)
+  })
+
+  it.each([
+    [1, 1920, 1080],
+    [50, 800, 1280],
+  ])('keeps the pergola on the stage, below the title (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    const { stage } = layout
+    const box = pergolaBox(layout)
+    expect(box.x).toBeGreaterThan(stage.x)
+    expect(box.x + box.width).toBeLessThan(stage.x + stage.width)
+    expect(box.y).toBeGreaterThan(stage.y + stage.height * 0.25)
+    expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height)
   })
 })
