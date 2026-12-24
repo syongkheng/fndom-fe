@@ -56,9 +56,15 @@ async function stubApi(page: Page) {
     sent.push({ path: pathname, body })
     if (pathname === `/guestbook/join/${TOKEN}`) {
       if (request.method() === 'GET') {
-        return reply({ ...event, maxGuestsPerTable: 20, maxMessagesPerGuest: 3, fullTables: [] })
+        return reply({
+          ...event,
+          guestbookId: 5,
+          maxGuestsPerTable: 20,
+          maxMessagesPerGuest: 3,
+          fullTables: [],
+        })
       }
-      me = { guest: { id: 1, ...body }, event, messages: [], messagesRemaining: 3 }
+      me = { guestbookId: 5, guest: { id: 1, ...body }, event, messages: [], messagesRemaining: 3 }
       return reply({ ...me, guestToken: 'b'.repeat(48) })
     }
     if (pathname === '/guestbook/me') return reply(me)
@@ -201,6 +207,7 @@ test.describe('guest phone', () => {
         },
         json: {
           data: {
+            guestbookId: 5,
             guest: { id: 2, nickname: 'Other tab', tableNo: 3, avatar },
             event,
             messages: [],
@@ -209,7 +216,9 @@ test.describe('guest phone', () => {
         },
       }),
     )
-    await other.evaluate(() => localStorage.setItem('guestbookGuestToken', '"c"'))
+    await other.evaluate(() =>
+      localStorage.setItem('guestbookSessions', '{"5":{"guestToken":"c","joinToken":"x"}}'),
+    )
     await expect(page.getByText('Other tab')).toBeVisible()
   })
 
@@ -243,64 +252,175 @@ test.describe('LED wall', () => {
   })
 })
 
-test.describe('organiser', () => {
+/** The owner's side of the backend: one signed-in user with `count` guestbooks. */
+async function stubOwner(page: Page, count: number, roles: string[] = []) {
+  const posted: { path: string; body: unknown }[] = []
+  const book = {
+    ...event,
+    id: 5,
+    guestCount: 1,
+    messageCount: 1,
+    createdAt: 0,
+  }
+  await page.route(`${API}/**`, (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const headers = {
+      'access-control-allow-origin': new URL(page.url()).origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-headers': 'content-type, x-csrf-token',
+    }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (request.method() === 'POST' && pathname.startsWith('/guestbook/'))
+      posted.push({ path: pathname, body: request.postDataJSON() })
+    const events = '/guestbook/admin/events'
+    const full = { ...book, joinToken: TOKEN, wallKey: 'c'.repeat(48) }
+    const data: Record<string, unknown> = {
+      '/auth/verification': { exist: true, roles, username: 'demo' },
+      // one dashboard, so an admin gets every link the header can have
+      '/analytics/systems': roles.length ? [{ key: 'fndom', name: 'fndom' }] : [],
+      [events]:
+        request.method() === 'POST'
+          ? full
+          : {
+              guestbooks: Array.from({ length: count }, (_, i) => ({ ...book, id: 5 + i })),
+              maxGuestbooks: 5,
+            },
+      [`${events}/5`]: full,
+      [`${events}/5/guests`]: { guests: [] },
+      [`${events}/5/messages`]: {
+        messages: [
+          {
+            id: 1,
+            guestId: 1,
+            nickname: 'Auntie May',
+            tableNo: 3,
+            publicText: 'Congratulations!',
+            privateText: 'Love you lots',
+            isHidden: false,
+            createdAt: Date.now(),
+          },
+        ],
+      },
+      [`${events}/5/delete`]: { deleted: true },
+    }
+    if (/\/guestbook\/admin\/events\/\d+$/.test(pathname) && !(pathname in data)) {
+      return route.fulfill({ status: 404, headers, json: { data: { code: 'entity_not_found' } } })
+    }
+    return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
+  })
+  return { posted }
+}
+
+const controls =
+  '.guestbook-page .el-input__wrapper, .el-input-number, .el-switch, .el-segmented__item, .page-back, .guestbook-page button.bp-btn'
+/** The number field's own wrapper sits inside a 44px control. */
+const tall = async (page: Page) => (await tooSmall(page, controls)).filter((height) => height < 42)
+
+test.describe('owner', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('shows links, a QR per table and messages', async ({ page }) => {
-    await page.route(`${API}/**`, (route) => {
-      const { pathname } = new URL(route.request().url())
-      const headers = {
-        'access-control-allow-origin': new URL(page.url()).origin,
-        'access-control-allow-credentials': 'true',
-        'access-control-allow-headers': 'content-type, x-csrf-token',
-      }
-      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
-      const admin = '/guestbook/admin'
-      const data: Record<string, unknown> = {
-        '/auth/verification': { exist: true, roles: ['SYSTEM_R5'], username: 'demo' },
-        [`${admin}/event`]: {
-          event: {
-            ...event,
-            joinToken: TOKEN,
-            wallKey: 'c'.repeat(48),
-            guestCount: 1,
-            messageCount: 1,
-            createdAt: 0,
-          },
-        },
-        [`${admin}/guests`]: { guests: [] },
-        [`${admin}/messages`]: {
-          messages: [
-            {
-              id: 1,
-              guestId: 1,
-              nickname: 'Auntie May',
-              tableNo: 3,
-              publicText: 'Congratulations!',
-              privateText: 'Love you lots',
-              isHidden: false,
-              createdAt: Date.now(),
-            },
-          ],
-        },
-      }
-      return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
-    })
-    await page.goto('/guestbook/admin')
+  test('creates a guestbook and shares it', async ({ page }) => {
+    const { posted } = await stubOwner(page, 0)
+    await page.goto('/guestbook')
+    await expect(page.getByText('No guestbooks yet')).toBeVisible()
+    await page.getByLabel('Title shown on the screen').fill('Mei & Jun')
+    await page.getByRole('button', { name: 'Create guestbook' }).click()
+    await expect(page).toHaveURL(/\/guestbook\/5$/)
+    expect(posted[0].body).toEqual({ title: 'Mei & Jun', tableCount: 10 })
+    await expect(page.getByRole('img', { name: 'QR code for the guest link' })).toBeVisible()
+    await expect(page.getByText(new RegExp(`/g/${TOKEN}$`))).toBeVisible()
+  })
+
+  test('lists guestbooks and greys out creating at the limit', async ({ page }) => {
+    await stubOwner(page, 5)
+    await page.goto('/guestbook')
+    await expect(page.locator('.book')).toHaveCount(5)
+    await expect(page.getByRole('button', { name: 'Create guestbook' })).toBeDisabled()
+    await expect(page.getByText('the most one account can have')).toBeVisible()
+    await shot(page, 'list', true)
+    expect(await tall(page)).toEqual([])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot(page, 'list-phone', true)
+  })
+
+  test('manages links, a QR per table and messages, then deletes', async ({ page }) => {
+    const { posted } = await stubOwner(page, 1)
+    await page.goto('/guestbook/5')
     await expect(page.locator('.qr img')).toHaveCount(12)
     await expect(page.getByText('Love you lots')).toBeVisible()
-    await shot(page, 'admin', true)
-    const controls =
-      '.settings-field > .el-input .el-input__wrapper, .el-input-number, .el-switch, .el-segmented__item, .page-back'
-    expect(await tooSmall(page, controls)).toEqual([])
+    await shot(page, 'manage', true)
+    expect(await tall(page)).toEqual([])
 
     await page.getByRole('button', { name: 'New wall link' }).click()
-    const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })
+    const dialog = page.getByRole('dialog')
+    const confirm = dialog.getByRole('button', { name: 'Confirm' })
     await expect(confirm).toBeDisabled()
     await expect(confirm).toBeEnabled()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
-    await shot(page, 'admin-phone', true)
+    await shot(page, 'manage-phone', true)
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+
+    await page.getByRole('button', { name: 'Delete guestbook' }).click()
+    await expect(dialog).toContainText('Delete “Mei & Jun”?')
+    await confirm.click()
+    await expect(page).toHaveURL(/\/guestbook$/)
+    expect(posted.at(-1)?.path).toBe('/guestbook/admin/events/5/delete')
+  })
+
+  test('says so when the guestbook is not yours', async ({ page }) => {
+    await stubOwner(page, 1)
+    await page.goto('/guestbook/6')
+    await expect(page.getByText('We could not find that guestbook.')).toBeVisible()
+  })
+
+  for (const [name, roles] of [
+    ['user', []],
+    ['admin', ['SYSTEM_R5']],
+  ] as const) {
+    test(`is in the navigation and workbench for a signed-in ${name}`, async ({ page }) => {
+      await stubOwner(page, 1, [...roles])
+      for (const width of [1280, 1024, 961, 820]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto('/')
+        // below 961px the links are in the menu
+        const link = page.locator('.primary-link', { hasText: 'Guestbook' })
+        await expect(link).toBeVisible({ visible: width > 960 })
+        await expect(page.locator('.tile', { hasText: 'Guestbook' })).toBeVisible()
+        await shot(page, `workbench-${name}-${width}`)
+        const overflow = await page.evaluate(() => {
+          const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+          return {
+            page: document.documentElement.scrollWidth - window.innerWidth,
+            header: rect('.nav-links').right - window.innerWidth,
+            wrapped: [...document.querySelectorAll<HTMLElement>('.primary-link')].some(
+              (el) => el.offsetHeight > 40,
+            ),
+          }
+        })
+        expect(overflow.page, `${width}`).toBeLessThanOrEqual(0)
+        expect(overflow.header, `${width}`).toBeLessThanOrEqual(0)
+        expect(overflow.wrapped, `${width}`).toBe(false)
+      }
+    })
+  }
+
+  test('is offered to a signed-out visitor, who is asked to sign in', async ({ page }) => {
+    await page.route(`${API}/**`, (route) => route.abort())
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await shot(page, 'workbench-phone', true)
+    await expect(page.locator('.tabbar .tab')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Guestbook' })).toBeVisible()
+    await page.waitForTimeout(500) // let the menu finish fading in
+    await shot(page, 'menu-phone')
+    await page.getByRole('dialog').getByRole('link', { name: 'Guestbook' }).click()
+    await expect(page.getByRole('dialog').filter({ hasText: 'Login' }).last()).toBeVisible()
   })
 })

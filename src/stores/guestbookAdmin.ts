@@ -6,74 +6,117 @@ import type {
   GuestbookAdminEvent,
   GuestbookAdminGuest,
   GuestbookAdminMessage,
+  GuestbookSummary,
 } from '@/interfaces/Guestbook.model'
 
 const ADMIN = ApiRoute.GUESTBOOK.ADMIN
 
+type Changes = { title?: string; tableCount?: number; isOpen?: boolean; isPaused?: boolean }
+
+/** The signed-in owner's guestbooks, and the one being managed. */
 export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
+  const guestbooks = ref<GuestbookSummary[]>([])
+  const maxGuestbooks = ref(0)
   const event = ref<GuestbookAdminEvent | null>(null)
   const guests = ref<GuestbookAdminGuest[]>([])
   const messages = ref<GuestbookAdminMessage[]>([])
-
-  async function load() {
-    const res = await HttpClient.get(ADMIN.EVENT)
-    event.value = res.data.data.event
-    if (event.value) await loadPeople()
-  }
-
-  async function loadPeople() {
-    const [g, m] = await Promise.all([HttpClient.get(ADMIN.GUESTS), HttpClient.get(ADMIN.MESSAGES)])
-    guests.value = g.data.data.guests
-    messages.value = m.data.data.messages
-  }
+  /** The guestbook last asked for: a slower answer for another one is dropped. */
+  let wanted = 0
 
   async function post(path: string, body: object = {}) {
     const res = await HttpClient.post(path, body)
     return res.data.data
   }
 
-  async function save(changes: {
-    title?: string
-    tableCount?: number
-    isOpen?: boolean
-    isPaused?: boolean
-  }) {
-    event.value = await post(ADMIN.EVENT, changes)
+  async function loadList() {
+    // another account may have signed in since the last visit
+    guestbooks.value = []
+    const res = await HttpClient.get(ADMIN.EVENTS)
+    guestbooks.value = res.data.data.guestbooks
+    maxGuestbooks.value = res.data.data.maxGuestbooks
   }
 
-  const rotateJoinLink = async () => (event.value = await post(ADMIN.ROTATE_JOIN_LINK))
-  const rotateWallKey = async () => (event.value = await post(ADMIN.ROTATE_WALL_KEY))
+  const create = (body: { title: string; tableCount: number }): Promise<GuestbookAdminEvent> =>
+    post(ADMIN.EVENTS, body)
 
-  async function setHidden(id: number, hidden: boolean) {
-    await post(hidden ? ADMIN.HIDE_MESSAGE(id) : ADMIN.UNHIDE_MESSAGE(id))
+  function clear() {
+    event.value = null
+    guests.value = []
+    messages.value = []
+  }
+
+  async function load(id: number) {
+    wanted = id
+    clear()
+    const res = await HttpClient.get(ADMIN.EVENT(id))
+    if (wanted !== id) return
+    event.value = res.data.data
     await loadPeople()
   }
 
-  async function deleteMessage(id: number) {
-    await post(ADMIN.DELETE_MESSAGE(id))
+  async function loadPeople() {
+    const id = event.value!.id
+    const [g, m] = await Promise.all([
+      HttpClient.get(ADMIN.GUESTS(id)),
+      HttpClient.get(ADMIN.MESSAGES(id)),
+    ])
+    if (wanted !== id) return
+    guests.value = g.data.data.guests
+    messages.value = m.data.data.messages
+  }
+
+  /** Posts for the guestbook on screen and takes the updated one, unless it has changed meanwhile. */
+  async function update(path: (id: number) => string, body: object = {}) {
+    const id = event.value!.id
+    const updated: GuestbookAdminEvent = await post(path(id), body)
+    if (wanted === id) event.value = updated
+  }
+
+  const save = (changes: Changes) => update(ADMIN.EVENT, changes)
+  const rotateJoinLink = () => update(ADMIN.ROTATE_JOIN_LINK)
+  const rotateWallKey = () => update(ADMIN.ROTATE_WALL_KEY)
+
+  async function remove() {
+    await post(ADMIN.DELETE(event.value!.id))
+    clear()
+  }
+
+  async function setHidden(messageId: number, hidden: boolean) {
+    const path = hidden ? ADMIN.HIDE_MESSAGE : ADMIN.UNHIDE_MESSAGE
+    await post(path(event.value!.id, messageId))
     await loadPeople()
   }
 
-  async function removeGuest(id: number) {
-    await post(ADMIN.REMOVE_GUEST(id))
+  async function deleteMessage(messageId: number) {
+    await post(ADMIN.DELETE_MESSAGE(event.value!.id, messageId))
+    await loadPeople()
+  }
+
+  async function removeGuest(guestId: number) {
+    await post(ADMIN.REMOVE_GUEST(event.value!.id, guestId))
     await loadPeople()
   }
 
   /** The server builds the CSV and neutralises cells that a spreadsheet would run as formulas. */
   async function exportCsv(): Promise<Blob> {
-    const res = await HttpClient.get(ADMIN.EXPORT, { responseType: 'blob' })
+    const res = await HttpClient.get(ADMIN.EXPORT(event.value!.id), { responseType: 'blob' })
     return res.data as Blob
   }
 
   return {
+    guestbooks,
+    maxGuestbooks,
     event,
     guests,
     messages,
+    loadList,
+    create,
     load,
     loadPeople,
     save,
     rotateJoinLink,
     rotateWallKey,
+    remove,
     setHidden,
     deleteMessage,
     removeGuest,

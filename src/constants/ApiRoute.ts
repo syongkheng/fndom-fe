@@ -70,17 +70,24 @@ export const ApiRoute = {
     /** WebSocket paths, joined onto VITE_SERVER_BASE_URL with ws(s):// */
     WS_PHONE: `/guestbook/ws/phone`,
     WS_WALL: `/guestbook/ws/wall`,
+    /** The signed-in owner's own guestbooks. */
     ADMIN: {
-      EVENT: `/guestbook/admin/event`,
-      ROTATE_JOIN_LINK: `/guestbook/admin/event/rotate-join-link`,
-      ROTATE_WALL_KEY: `/guestbook/admin/event/rotate-wall-key`,
-      GUESTS: `/guestbook/admin/guests`,
-      REMOVE_GUEST: (id: number) => `/guestbook/admin/guests/${id}/delete`,
-      MESSAGES: `/guestbook/admin/messages`,
-      HIDE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/hide`,
-      UNHIDE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/unhide`,
-      DELETE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/delete`,
-      EXPORT: `/guestbook/admin/export`,
+      EVENTS: `/guestbook/admin/events`,
+      EVENT: (id: number) => `/guestbook/admin/events/${id}`,
+      DELETE: (id: number) => `/guestbook/admin/events/${id}/delete`,
+      ROTATE_JOIN_LINK: (id: number) => `/guestbook/admin/events/${id}/rotate-join-link`,
+      ROTATE_WALL_KEY: (id: number) => `/guestbook/admin/events/${id}/rotate-wall-key`,
+      GUESTS: (id: number) => `/guestbook/admin/events/${id}/guests`,
+      REMOVE_GUEST: (id: number, guestId: number) =>
+        `/guestbook/admin/events/${id}/guests/${guestId}/delete`,
+      MESSAGES: (id: number) => `/guestbook/admin/events/${id}/messages`,
+      HIDE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/hide`,
+      UNHIDE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/unhide`,
+      DELETE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/delete`,
+      EXPORT: (id: number) => `/guestbook/admin/events/${id}/export`,
     },
   },
   APPLEPAY: {
@@ -99,7 +106,7 @@ export const ApiRoute = {
     },
   },
   SS_KEY: {
-    API_KEY:  `/ss-key/api-key`,
+    API_KEY: `/ss-key/api-key`,
     RENAME_API_KEY: `/ss-key/api-key/name`,
     REVOKE_API_KEY: `/ss-key/api-key/delete`,
   },

@@ -27,6 +27,7 @@ export interface GuestbookState {
 }
 
 export interface GuestbookPublicEvent extends GuestbookState {
+  guestbookId: number
   maxGuestsPerTable: number
   maxMessagesPerGuest: number
   fullTables: number[]
@@ -47,6 +48,7 @@ export interface GuestbookOwnMessage {
 }
 
 export interface GuestbookMe {
+  guestbookId: number
   guest: GuestbookGuest
   event: GuestbookState
   messages: GuestbookOwnMessage[]
@@ -78,12 +80,17 @@ export type GuestbookPhoneServerMessage =
   | { type: 'ready'; isPaused: boolean }
   | ({ type: 'event_updated' } & GuestbookState)
 
-export interface GuestbookAdminEvent extends GuestbookState {
-  joinToken: string
-  wallKey: string
+/** One of the owner's guestbooks, as listed. */
+export interface GuestbookSummary extends GuestbookState {
+  id: number
   guestCount: number
   messageCount: number
   createdAt: number
+}
+
+export interface GuestbookAdminEvent extends GuestbookSummary {
+  joinToken: string
+  wallKey: string
 }
 
 export interface GuestbookAdminGuest extends GuestbookGuest {

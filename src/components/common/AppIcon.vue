@@ -35,6 +35,7 @@ const PATHS: Record<string, string> = {
   trash: 'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   plus: 'M12 5v14M5 12h14',
+  book: 'M12 6.5C10.5 5 8 4.5 4 4.5v13.5c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2V4.5c-4 0-6.5.5-8 2ZM12 6.5V20',
   chevron: 'M9 6l6 6-6 6',
   warning: 'M12 4 21 19.5H3zM12 10v4.5M12 17h.01',
 }

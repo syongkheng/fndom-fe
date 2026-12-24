@@ -34,6 +34,7 @@ describe('text', () => {
 describe('links and privacy', () => {
   it('builds links with the wall key in the fragment', () => {
     expect(joinLink('https://a.test', 'tok', 3)).toBe('https://a.test/g/tok?t=3')
+    expect(joinLink('https://a.test', 'tok')).toBe('https://a.test/g/tok')
     expect(wallLink('https://a.test', 'key')).toBe('https://a.test/guestbook/wall#key')
   })
 

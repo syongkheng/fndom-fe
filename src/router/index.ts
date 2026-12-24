@@ -132,10 +132,17 @@ const router = createRouter({
       meta: { bare: true },
     },
     {
-      path: '/guestbook/admin',
-      name: 'guestbook-admin',
-      component: () => import('../components/views/guestbook/GuestbookAdminView.vue'),
-      beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
+      // The signed-in user's own guestbooks: create, list and manage.
+      path: '/guestbook',
+      name: 'guestbook-list',
+      component: () => import('../components/views/guestbook/GuestbookListView.vue'),
+      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
+    },
+    {
+      path: '/guestbook/:id(\\d+)',
+      name: 'guestbook-manage',
+      component: () => import('../components/views/guestbook/GuestbookManageView.vue'),
+      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
     },
     {
       // The same policy, opened from a guest's phone: no sign-in check or analytics on the venue's Wi-Fi.

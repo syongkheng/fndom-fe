@@ -4,7 +4,12 @@ import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
 import { CLOSE_REPLACED } from '@/constants/Guestbook'
-import { StorageKey, StorageUtils } from '@/utilities/StorageUtils'
+import {
+  findSession,
+  readSession,
+  removeSession,
+  saveSession,
+} from '@/utilities/guestbook/sessions'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import type {
   GuestbookAction,
@@ -38,10 +43,11 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   const replaced = ref(false)
 
   let joinToken = ''
+  let guestbookId: number | null = null
   /** The guest page was left: nothing may open the socket again. */
   let left = false
   let retryTimer: ReturnType<typeof setTimeout> | undefined
-  let guestToken = StorageUtils.get<string>(StorageKey.GUESTBOOK_GUEST_TOKEN)
+  let guestToken: string | null = null
 
   const event = computed(() => me.value?.event ?? info.value)
   const headers = () => ({ headers: { 'X-Guest-Token': guestToken ?? '' } })
@@ -76,7 +82,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     socket.close()
     guestToken = null
     me.value = null
-    StorageUtils.remove(StorageKey.GUESTBOOK_GUEST_TOKEN)
+    if (guestbookId !== null) removeSession(guestbookId)
   }
 
   /** A 401 means the guest was removed: forget them and start over. */
@@ -104,49 +110,52 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     if (!left) socket.connect()
   }
 
+  /** Takes up a stored session; false (and forgotten) if that guest was removed. */
+  async function resume(id: number, token: string): Promise<boolean> {
+    guestbookId = id
+    guestToken = token
+    try {
+      const res = await HttpClient.get(ApiRoute.GUESTBOOK.ME, headers())
+      me.value = res.data.data as GuestbookMe
+    } catch (error) {
+      if (failureOf(error).status !== 401) throw error
+      forget()
+      return false
+    }
+    saveSession(id, { guestToken: token, joinToken })
+    goLive()
+    return true
+  }
+
   async function load(token: string) {
+    socket.close()
+    clearTimeout(retryTimer)
     joinToken = token
+    guestbookId = null
+    guestToken = null
+    me.value = null
+    info.value = null
     left = false
     phase.value = 'loading'
-    // another tab may have joined, or been removed, since this one opened
-    guestToken = StorageUtils.get<string>(StorageKey.GUESTBOOK_GUEST_TOKEN)
-    if (guestToken) {
-      try {
-        const res = await HttpClient.get(ApiRoute.GUESTBOOK.ME, headers())
-        me.value = res.data.data as GuestbookMe
-        return goLive()
-      } catch (error) {
-        if (failureOf(error).status !== 401) {
-          phase.value = 'error'
-          return
-        }
-        forget()
-      }
-    }
     try {
+      const known = findSession(token)
+      if (known && (await resume(known.guestbookId, known.guestToken))) return
       const res = await HttpClient.get(ApiRoute.GUESTBOOK.JOIN(token))
       info.value = res.data.data as GuestbookPublicEvent
+      guestbookId = info.value.guestbookId
+      // the organiser may have changed the link since this phone joined
+      const stored = readSession(guestbookId)
+      if (stored && (await resume(guestbookId, stored.guestToken))) return
       phase.value = info.value.isOpen ? 'join' : 'closed'
     } catch (error) {
       phase.value = failureOf(error).status === 404 ? 'invalid' : 'error'
     }
   }
 
-  /** Another tab of this phone may have joined since this form opened. */
+  /** Another tab of this phone may have joined this guestbook since the form opened. */
   async function resumeStored(): Promise<boolean> {
-    const stored = StorageUtils.get<string>(StorageKey.GUESTBOOK_GUEST_TOKEN)
-    if (!stored) return false
-    guestToken = stored
-    try {
-      const res = await HttpClient.get(ApiRoute.GUESTBOOK.ME, headers())
-      me.value = res.data.data as GuestbookMe
-      goLive()
-      return true
-    } catch (error) {
-      if (failureOf(error).status !== 401) throw error
-      forget()
-      return false
-    }
+    const stored = guestbookId === null ? null : readSession(guestbookId)
+    return stored ? resume(guestbookId!, stored.guestToken) : false
   }
 
   /** One join at a time across this phone's tabs, where the browser can lock. */
@@ -154,7 +163,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     const run = async () => {
       if (!(await resumeStored())) await create(nickname, tableNo, avatar)
     }
-    await (navigator.locks ? navigator.locks.request('guestbook-join', run) : run())
+    const lock = `guestbook-join-${guestbookId}`
+    await (navigator.locks ? navigator.locks.request(lock, run) : run())
   }
 
   async function create(nickname: string, tableNo: number, avatar: GuestbookAvatar) {
@@ -166,7 +176,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       )
       const joined = res.data.data as GuestbookMe & { guestToken: string }
       guestToken = joined.guestToken
-      StorageUtils.set(StorageKey.GUESTBOOK_GUEST_TOKEN, joined.guestToken)
+      guestbookId = joined.guestbookId
+      saveSession(guestbookId, { guestToken: joined.guestToken, joinToken })
       me.value = joined
       goLive()
     } catch (error) {

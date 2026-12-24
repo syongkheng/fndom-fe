@@ -50,8 +50,6 @@ const submit = () => {
 <template>
   <section class="bp-panel settings">
     <h2>{{ t('guestbook.admin.settings') }}</h2>
-    <p v-if="!store.event" class="settings-hint">{{ t('guestbook.admin.setup') }}</p>
-
     <form class="settings-form" @submit.prevent="submit">
       <label class="settings-field">
         <span>{{ t('guestbook.admin.title') }}</span>
@@ -73,7 +71,7 @@ const submit = () => {
         class="bp-btn bp-btn--primary settings-save"
         :disabled="!canSave || saving"
       >
-        {{ t(store.event ? 'common.save' : 'guestbook.admin.create') }}
+        {{ t('common.save') }}
       </button>
     </form>
 
@@ -117,11 +115,6 @@ const submit = () => {
 h2 {
   margin: 0;
   font-size: 1.1rem;
-}
-
-.settings-hint {
-  margin: 0;
-  color: var(--color-text-secondary);
 }
 
 .settings-form {

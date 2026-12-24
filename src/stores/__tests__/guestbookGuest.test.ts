@@ -14,7 +14,17 @@ vi.mock('@/utilities/guestbook/socket', () => ({
 
 import { useGuestbookGuestStore } from '../guestbookGuest'
 
-const KEY = 'guestbookGuestToken'
+const KEY = 'guestbookSessions'
+const store_ = (sessions: object) => localStorage.setItem(KEY, JSON.stringify(sessions))
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{}')
+const session = (guestToken: string, joinToken = 'join') => ({ guestToken, joinToken })
+const me = (id = 1, guestbookId = 5) => ({
+  guestbookId,
+  guest: { id },
+  event: { isOpen: true },
+  messages: [],
+})
+const info = { guestbookId: 5, isOpen: true }
 const failure = (status: number) =>
   new AxiosError('x', 'x', undefined, null, { status, data: { data: {} } } as AxiosResponse)
 const ok = (data: unknown) => Promise.resolve({ data: { data } })
@@ -27,8 +37,8 @@ beforeEach(() => {
 
 describe('guestbook guest store', () => {
   it('comes back to the same guest with a stored token', async () => {
-    localStorage.setItem(KEY, '"tok"')
-    get.mockReturnValue(ok({ guest: { id: 1 }, event: { isOpen: true }, messages: [] }))
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
     const store = useGuestbookGuestStore()
     await store.load('join')
     expect(store.phase).toBe('live')
@@ -37,12 +47,35 @@ describe('guestbook guest store', () => {
   })
 
   it('forgets a removed guest and offers to join again', async () => {
-    localStorage.setItem(KEY, '"tok"')
-    get.mockRejectedValueOnce(failure(401)).mockReturnValueOnce(ok({ isOpen: true }))
+    store_({ 5: session('tok') })
+    get.mockRejectedValueOnce(failure(401)).mockReturnValueOnce(ok(info))
     const store = useGuestbookGuestStore()
     await store.load('join')
     expect(store.phase).toBe('join')
-    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(stored()).toEqual({})
+  })
+
+  it('keeps a separate guest for each guestbook on one phone', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValueOnce(ok({ guestbookId: 9, isOpen: true }))
+    post.mockReturnValue(ok({ ...me(2, 9), guestToken: 'second' }))
+    const store = useGuestbookGuestStore()
+    await store.load('other-book')
+    expect(store.phase).toBe('join')
+    // the first guestbook's token is not offered to the second
+    expect(get).toHaveBeenCalledTimes(1)
+    await store.join('May', 1, {} as never)
+    expect(post.mock.calls[0][2]).toEqual({ headers: { 'X-Guest-Token': '' } })
+    expect(stored()).toEqual({ 5: session('tok'), 9: session('second', 'other-book') })
+  })
+
+  it('comes back after the organiser changes the guest link', async () => {
+    store_({ 5: session('tok', 'old') })
+    get.mockReturnValueOnce(ok(info)).mockReturnValueOnce(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('new')
+    expect(store.phase).toBe('live')
+    expect(stored()).toEqual({ 5: session('tok', 'new') })
   })
 
   it.each([
@@ -63,11 +96,11 @@ describe('guestbook guest store', () => {
   })
 
   it('does not create a second avatar when another tab has joined meanwhile', async () => {
-    get.mockReturnValueOnce(ok({ isOpen: true }))
+    get.mockReturnValueOnce(ok(info))
     const store = useGuestbookGuestStore()
     await store.load('join')
-    localStorage.setItem(KEY, '"other"')
-    get.mockReturnValue(ok({ guest: { id: 7 }, event: { isOpen: true }, messages: [] }))
+    store_({ 5: session('other') })
+    get.mockReturnValue(ok(me(7)))
     await store.join('May', 1, {} as never)
     expect(post).not.toHaveBeenCalled()
     expect(store.phase).toBe('live')
@@ -75,11 +108,11 @@ describe('guestbook guest store', () => {
   })
 
   it('reads the stored token again when another tab has joined', async () => {
-    get.mockReturnValueOnce(ok({ isOpen: true }))
+    get.mockReturnValueOnce(ok(info))
     const store = useGuestbookGuestStore()
     await store.load('join')
-    localStorage.setItem(KEY, '"other"')
-    get.mockReturnValue(ok({ guest: { id: 7 }, event: { isOpen: true }, messages: [] }))
+    store_({ 5: session('other') })
+    get.mockReturnValue(ok(me(7)))
     await store.load('join')
     expect(get).toHaveBeenLastCalledWith('/guestbook/me', {
       headers: { 'X-Guest-Token': 'other' },

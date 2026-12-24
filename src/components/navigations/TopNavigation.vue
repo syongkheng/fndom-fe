@@ -35,6 +35,7 @@ const route = useRoute()
 const links = computed(() => [
   { key: 'workbench', label: t('nav.workbench'), path: '/', show: true },
   { key: 'house', label: t('nav.house'), path: '/house', show: true },
+  { key: 'guestbook', label: t('nav.guestbook'), path: '/guestbook', show: true },
   { key: 'applePay', label: t('nav.applePay'), path: '/apple-pay', show: isAuthenticated.value },
   { key: 'camera', label: t('nav.camera'), path: '/camera', show: isAuthenticated.value },
   { key: 'analytics', label: t('nav.analytics'), path: '/analytics', show: isAuthenticated.value && analyticsSystems.value.length > 0 },
@@ -258,8 +259,22 @@ const isActive = (path: string) => isActivePath(route.path, path)
   }
 }
 
-/* Mobile: links move into the MobileNavigation dialog */
-@media (max-width: 800px) {
+/* Just above the menu breakpoint the links sit closer together */
+@media (max-width: 1100px) {
+  .primary-links {
+    gap: 0;
+  }
+  .primary-link {
+    padding: 0.45rem 0.6rem;
+  }
+  .nav-container {
+    gap: 0.75rem;
+  }
+}
+
+/* Narrow screens: links move into the MobileNavigation dialog. Wider than the phone tab bar's 800px,
+   because an admin's seven links need about 960px. */
+@media (max-width: 960px) {
   .primary-links {
     display: none;
   }

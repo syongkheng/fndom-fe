@@ -57,7 +57,7 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
     <div class="moderation-head">
       <el-segmented v-model="tab" :options="tabs" size="large" />
       <div class="moderation-actions">
-        <button type="button" class="bp-btn moderation-btn" @click="run(store.load)">
+        <button type="button" class="bp-btn moderation-btn" @click="run(store.loadPeople)">
           {{ t('guestbook.admin.refresh') }}
         </button>
         <button type="button" class="bp-btn moderation-btn" @click="download">

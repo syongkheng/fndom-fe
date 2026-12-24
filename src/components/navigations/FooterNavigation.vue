@@ -27,6 +27,7 @@ const year = new Date().getFullYear()
           <div class="col-heading">{{ t('footer.sections.modules') }}</div>
           <ul class="col-links">
             <li><button type="button" class="footer-link" @click="redirectTo('/house')">{{ t('nav.house') }}</button></li>
+            <li><button type="button" class="footer-link" @click="redirectTo('/guestbook')">{{ t('nav.guestbook') }}</button></li>
             <li><button type="button" class="footer-link" @click="redirectTo('/apple-pay')">{{ t('nav.applePay') }}</button></li>
             <li v-if="isInternal"><button type="button" class="footer-link" @click="redirectTo('/admin')">{{ t('nav.admin') }}</button></li>
           </ul>

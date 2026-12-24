@@ -13,6 +13,13 @@ const store = useGuestbookAdminStore()
 
 const rotating = ref<'join' | 'wall' | null>(null)
 const codes = ref<{ table: number; url: string; image: string }[]>([])
+const guest = ref<{ url: string; image: string } | null>(null)
+
+// dark on white whatever the theme: phones read that best
+const qr = async (url: string) => ({
+  url,
+  image: await QRCode.toDataURL(url, { width: 360, margin: 2 }),
+})
 
 const wall = computed(() =>
   store.event ? wallLink(window.location.origin, store.event.wallKey) : '',
@@ -21,14 +28,17 @@ const wall = computed(() =>
 watch(
   () => [store.event?.joinToken, store.event?.tableCount] as const,
   async ([token, count]) => {
-    if (!token || !count) return (codes.value = [])
+    if (!token || !count) {
+      guest.value = null
+      codes.value = []
+      return
+    }
+    guest.value = await qr(joinLink(window.location.origin, token))
     codes.value = await Promise.all(
-      Array.from({ length: count }, async (_, i) => {
-        const url = joinLink(window.location.origin, token, i + 1)
-        // dark on white whatever the theme: phones read that best
-        const image = await QRCode.toDataURL(url, { width: 360, margin: 2 })
-        return { table: i + 1, url, image }
-      }),
+      Array.from({ length: count }, async (_, i) => ({
+        table: i + 1,
+        ...(await qr(joinLink(window.location.origin, token, i + 1))),
+      })),
     )
   },
   { immediate: true },
@@ -59,6 +69,23 @@ const print = () => window.print()
 
 <template>
   <section class="bp-panel links">
+    <h2>{{ t('guestbook.admin.guestLink') }}</h2>
+    <p class="links-hint">{{ t('guestbook.admin.guestLinkHint') }}</p>
+    <div v-if="guest" class="share">
+      <img :src="guest.image" :alt="t('guestbook.admin.guestQrAlt')" />
+      <div class="share-body">
+        <code class="links-url">{{ guest.url }}</code>
+        <div class="links-actions">
+          <button type="button" class="bp-btn bp-btn--primary links-btn" @click="copy(guest.url)">
+            {{ t('guestbook.admin.copy') }}
+          </button>
+          <button type="button" class="bp-btn links-btn" @click="rotating = 'join'">
+            {{ t('guestbook.admin.rotateJoin') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <h2>{{ t('guestbook.admin.wall') }}</h2>
     <p class="links-hint">{{ t('guestbook.admin.wallHint') }}</p>
     <code class="links-url">{{ wall }}</code>
@@ -87,9 +114,6 @@ const print = () => window.print()
     <div class="links-actions">
       <button type="button" class="bp-btn bp-btn--primary links-btn" @click="print">
         {{ t('guestbook.admin.print') }}
-      </button>
-      <button type="button" class="bp-btn links-btn" @click="rotating = 'join'">
-        {{ t('guestbook.admin.rotateJoin') }}
       </button>
     </div>
     <ul class="qr-grid">
@@ -207,6 +231,26 @@ h2 {
   align-items: center;
   min-height: 44px;
   text-decoration: none;
+}
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.share img {
+  width: 180px;
+  border-radius: var(--radius-sm);
+}
+
+.share-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 220px;
 }
 
 .qr-grid {

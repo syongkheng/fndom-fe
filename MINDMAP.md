@@ -69,7 +69,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     secret note 500, 3 sends), PhoneController (hold-to-walk, say hi / greeting).
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n]` rehearses with fake guests. Contract: qindom/docs/guestbook-protocol.md.
-│   │     (/guestbook/admin, SYSTEM_R5, is under Admin.)
+│   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
+│   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
+│   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
+│   │     "not found"): SessionSettings, SessionLinks (general guest link + QR, wall link, printable table
+│   │     QRs, `qrcode`), ModerationList (incl. secret notes, CSV), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
@@ -166,8 +170,6 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │   │   ├── /admin                 admin → AdminView
 │   │   ├── /admin/users           admin-users → UserManagementView
-│   │   ├── /guestbook/admin       guestbook-admin → guestbook/GuestbookAdminView (card on /admin):
-│   │   │       SessionSettings, SessionLinks (wall link + printable table QRs, `qrcode`), ModerationList
 │   │   └── /admin/features        admin-features → FeatureFlagView
 │   │
 │   └── COMMENTED OUT
@@ -181,12 +183,13 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
 │     movement, bubbles), bubbles (max 5, queue, idle rotation, placement), world (table layout, walking),
 │     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
-│     socket (reconnect; no retry on 4000/4401), demo, text, links. Constants: constants/Guestbook.ts
+│     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
-│   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), stored guest token
-│   │         (StorageKey.GUESTBOOK_GUEST_TOKEN), REST + /guestbook/ws/phone.
-│   ├── guestbookAdmin.ts   — organiser: session, guests, messages, rotate links, CSV export (server-built).
+│   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session
+│   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone.
+│   ├── guestbookAdmin.ts   — owner: own guestbook list, create/delete, the one on screen (guests, messages,
+│   │         rotate links, CSV export built by the server).
 │   ├── authentication.ts   — login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
@@ -417,12 +420,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         instead of ElMessage or a bespoke per-feature toast component
 │   ├── navigations/
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (Workbench, House, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
-│   │   │     SVG theme toggle, login/profile, hamburger (<800px) → MobileNavigation. Sticky now
+│   │   │     links (Workbench, House, Guestbook, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
+│   │   │     SVG theme toggle, login/profile, hamburger (≤960px; tab bar stays ≤800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
 │   │   │     listens to scroll).
-│   │   ├── FooterNavigation.vue   — modules (House/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
+│   │   ├── FooterNavigation.vue   — modules (House/Guestbook/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
 │   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): RouterLinks for the header's pages +
 │   │   │     Profile, buttons for Login/Logout (login dialog opens on the menu's @closed, so focus returns to
 │   │   │     the menu button). At ≤359px the header hides the language toggle + theme button and this menu
@@ -551,5 +554,5 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ## Workbench (2026-11-02, route '/')
 DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
 store),
-`adminPanel` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
+`adminPanel` (SYSTEM_R5). Quick-entry tiles (`TILES`): House, Payments, Guestbook, plus Surprise me. Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
 `dashboard.workbench.*` keys. At <=500px every slot is forced to span 1 (a span-2 in a 1-col grid would add a column).
