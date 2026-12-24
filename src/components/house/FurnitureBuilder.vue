@@ -366,7 +366,7 @@ const startGroups = computed(() =>
 .fb-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10000; /* above the sticky header (9999) */
+  z-index: 1600; /* above the header (1500), below Element Plus overlays (2000+) and toasts (3000) */
   display: grid;
   place-items: center;
   padding: 12px;

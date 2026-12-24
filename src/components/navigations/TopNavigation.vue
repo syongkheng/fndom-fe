@@ -11,6 +11,7 @@ import { useThemeStore } from '@/stores/theme'
 import { useLocale } from '@/composables/useLocale'
 import { usePermission } from '@/composables/usePermission'
 import { useAnalyticsStore } from '@/stores/analytics'
+import { isActivePath } from '@/utilities/RouteUtils'
 import StableWidth from '@/components/common/StableWidth.vue'
 
 const { redirectTo, redirectToProfile } = useNav()
@@ -40,8 +41,7 @@ const links = computed(() => [
   { key: 'admin', label: t('nav.admin'), path: '/admin', show: isInternal.value },
 ].filter((l) => l.show))
 
-const isActive = (path: string) =>
-  path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`)
+const isActive = (path: string) => isActivePath(route.path, path)
 </script>
 
 <template>
@@ -74,7 +74,7 @@ const isActive = (path: string) =>
           <button type="button" :class="{ active: locale === 'en' }" @click="setLocale('en')">EN</button>
           <button type="button" :class="{ active: locale === 'zh' }" @click="setLocale('zh')">中</button>
         </div>
-        <button type="button" class="icon-btn" :aria-label="t('nav.toggleTheme')" @click="themeStore.toggle()">
+        <button type="button" class="icon-btn theme-btn" :aria-label="t('nav.toggleTheme')" @click="themeStore.toggle()">
           <svg v-if="themeStore.isDark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.6" />
@@ -123,7 +123,7 @@ const isActive = (path: string) =>
 .header {
   position: sticky;
   top: 0;
-  z-index: 9999;
+  z-index: 1500; /* above Leaflet (1000), below Element Plus overlays (2000+) */
   padding: 0 1em;
   background-color: color-mix(in srgb, var(--color-background-soft) 88%, transparent);
   backdrop-filter: blur(12px);
@@ -272,6 +272,14 @@ const isActive = (path: string) =>
   .nav-links {
     margin-left: auto;
     gap: 0.5rem;
+  }
+}
+
+/* Narrowest phones: language and theme move into the MobileNavigation dialog */
+@media (max-width: 359px) {
+  .lang-toggle,
+  .theme-btn {
+    display: none;
   }
 }
 </style>

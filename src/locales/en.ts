@@ -24,6 +24,8 @@ export default {
     analytics: 'Analytics',
     toggleTheme: 'Toggle light / dark theme',
     menu: 'Open menu',
+    menuTitle: 'Menu',
+    language: 'Language',
   },
   landingHome: {
     eyebrow: 'Home planning / Budgeting',

@@ -24,6 +24,8 @@ export default {
     analytics: '数据分析',
     toggleTheme: '切换浅色 / 深色主题',
     menu: '打开菜单',
+    menuTitle: '菜单',
+    language: '语言',
   },
   landingHome: {
     eyebrow: '家居规划 / 预算',
