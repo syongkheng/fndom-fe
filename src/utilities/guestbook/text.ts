@@ -4,6 +4,14 @@ export const textLength = (text: string): number => [...text].length
 /** Blank or made only of invisible characters. */
 export const isBlank = (text: string): boolean => !text.replace(/[\p{C}\p{Z}\s]/gu, '')
 
+/** Cuts to `maxWidth` and ends with "…", so a long name is never squashed. */
+export function truncate(text: string, maxWidth: number, measure: (s: string) => number): string {
+  if (measure(text) <= maxWidth) return text
+  const chars = [...text]
+  while (chars.length > 1 && measure(`${chars.join('').trimEnd()}…`) > maxWidth) chars.pop()
+  return `${chars.join('').trimEnd()}…`
+}
+
 /** Wraps to `maxWidth`, breaking at spaces where possible and inside words (or CJK runs) otherwise. */
 export function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
   const lines: string[] = []

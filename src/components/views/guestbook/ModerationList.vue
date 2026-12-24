@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useToast } from '@/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { seatLabel } from '@/utilities/guestbook/seat'
+
+const REFRESH_MS = 10_000
 
 const { t, locale } = useI18n()
 const toast = useToast()
@@ -31,6 +33,50 @@ async function run(task: () => Promise<unknown>, failure = 'guestbook.admin.acti
   }
 }
 
+const root = ref<HTMLElement | null>(null)
+/** The last automatic refresh failed, so what is shown may be old. */
+const stale = ref(false)
+let refreshing = false
+let timer: ReturnType<typeof setInterval> | undefined
+
+async function refresh() {
+  // not while hidden, and never under an open question
+  if (document.hidden || pending.value || refreshing) return
+  refreshing = true
+  try {
+    await store.loadPeople()
+    stale.value = false
+  } catch {
+    stale.value = true
+  } finally {
+    refreshing = false
+  }
+}
+
+/** New rows arrive on top: keep the one being read where it is. */
+watch(
+  () => [store.messages, store.guests],
+  () => {
+    const list = root.value?.querySelector('.rows')
+    if (!list || list.getBoundingClientRect().top >= 0) return
+    const row = [...list.children].find((el) => el.getBoundingClientRect().bottom > 0)
+    if (!row) return
+    const before = row.getBoundingClientRect().top
+    void nextTick(() => {
+      if (row.isConnected) window.scrollBy(0, row.getBoundingClientRect().top - before)
+    })
+  },
+)
+
+onMounted(() => {
+  timer = setInterval(() => void refresh(), REFRESH_MS)
+  document.addEventListener('visibilitychange', refresh)
+})
+onUnmounted(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refresh)
+})
+
 function remove() {
   const target = pending.value
   pending.value = null
@@ -55,7 +101,7 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 </script>
 
 <template>
-  <section class="bp-panel moderation">
+  <section ref="root" class="bp-panel moderation">
     <div class="moderation-head">
       <el-segmented v-model="tab" :options="tabs" size="large" />
       <div class="moderation-actions">
@@ -67,6 +113,10 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
         </button>
       </div>
     </div>
+
+    <p v-if="stale" class="moderation-stale" role="status">
+      {{ t('guestbook.admin.refreshFailed') }}
+    </p>
 
     <template v-if="tab === 'messages'">
       <EmptyState
@@ -99,7 +149,7 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
             </button>
             <button
               type="button"
-              class="bp-btn moderation-btn"
+              class="bp-btn moderation-btn destructive"
               @click="pending = { kind: 'message', id: m.id, name: m.nickname }"
             >
               {{ t('common.delete') }}
@@ -127,7 +177,7 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
           <div class="row-actions">
             <button
               type="button"
-              class="bp-btn moderation-btn"
+              class="bp-btn moderation-btn destructive"
               @click="pending = { kind: 'guest', id: g.id, name: g.nickname }"
             >
               {{ t('guestbook.admin.removeGuest') }}
@@ -177,6 +227,22 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 
 .moderation-btn {
   min-height: 44px;
+}
+
+.moderation-stale {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.destructive,
+.destructive:hover:not(:disabled) {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* apart from Hide, so one is not pressed for the other */
+.row-actions .destructive:not(:first-child) {
+  margin-left: 16px;
 }
 
 .rows {

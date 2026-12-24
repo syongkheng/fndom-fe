@@ -29,6 +29,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │
 ├── STYLING — Blueprint / CAD (redesign)
 │   ├── base.css: palette (--vt-c-* → semantic --color-*, plus --color-primary/accent/danger/success,
+│   │     --color-on-primary = text on primary fills (white light, dark brown dark; main.css applies it to
+│   │     .bp-btn and Element Plus, never hardcode #fff on a primary background),
 │   │     --font-sans IBM Plex Sans, --font-mono JetBrains Mono, --radius 2px, --grid-minor/major);
 │   │     body paints an 8px/64px drafting grid. Light = drafting paper + blue ink, Dark = navy + cyan.
 │   ├── main.css: .bp-label / .bp-panel (corner ticks) / .bp-dim / .bp-btn utilities; global
@@ -65,16 +67,19 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
 │   ├── /g/:token?t=<table>    guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone:
-│   │     notice, nickname (never asks for a table: it comes from the QR's `?t`, else the
-│   │     entrance, `utilities/guestbook/seat`), AvatarBuilder (+ on-device selfie colours), MessageForm (screen text 100 /
-│   │     secret note 500, 3 sends), PhoneController (hold-to-walk, say hi / greeting).
+│   │     notice, AvatarPreview, nickname (never asks for a table: it comes from the QR's `?t`, else the
+│   │     entrance, `utilities/guestbook/seat`), Join, then AvatarBuilder (+ on-device selfie colours) folded in
+│   │     Collapsible "Change look"; MessageForm (screen text 100 / secret note 500, 3 sends, inline "Sent"),
+│   │     PhoneController (hold-to-walk, say hi / "Show my message" with the wall's cooldown mirrored in the store).
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n]` rehearses with fake guests. Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
 │   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
 │   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
-│   │     "not found"): SessionSettings, SessionLinks (entrance link + QR, wall link, printable table
-│   │     QRs, `qrcode`), ModerationList (incl. secret notes, CSV), delete.
+│   │     "not found"): SessionControls (open/pause), ModerationList (incl. secret notes, CSV;
+│   │     re-reads every 10s unless the tab is hidden or a confirm is open), SessionSettings (title, tables),
+│   │     SessionLinks (entrance link + QR, wall link, printable table QRs, `qrcode`, each in a Collapsible;
+│   │     Print stays outside), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
@@ -182,7 +187,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
-│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement), world (table layout, entrance strip, walking), seat (table or entrance = 0),
+│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement clear of
+│     tables/guests, countdown ring), world (table layout, entrance strip, walking), seat (table or entrance = 0),
 │     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
 │     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
 │

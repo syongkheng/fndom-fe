@@ -182,7 +182,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
   background: var(--color-primary-soft);
 }
 .primary-link.active {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
@@ -234,7 +234,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
 }
 .lang-toggle button.active {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   opacity: 1;
 }
 
@@ -251,10 +251,10 @@ const isActive = (path: string) => isActivePath(route.path, path)
     display: inline-grid;
     background: var(--color-primary);
     border-color: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
   }
   .auth-icon:hover {
-    color: #fff;
+    color: var(--color-on-primary);
     opacity: 0.9;
   }
 }

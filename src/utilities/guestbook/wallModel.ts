@@ -5,11 +5,10 @@ import type {
   GuestbookWallMessage,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
+import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
 import { ENTRANCE_TABLE_NO, seatOf } from './seat'
 import { entranceSpot, ROAM, seatOffset, walk, walkFloor, type Point } from './world'
-
-export const HI_MS = 2500
 
 export interface WallActor {
   guest: GuestbookGuest

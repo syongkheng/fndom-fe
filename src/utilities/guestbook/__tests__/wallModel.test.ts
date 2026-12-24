@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { randomAvatar } from '../avatar'
+import { bubbleProgress } from '../bubbles'
 import { WallModel } from '../wallModel'
 
 const guest = (id: number, tableNo = 1) => ({
@@ -76,6 +77,21 @@ describe('WallModel', () => {
     model.apply({ type: 'event_updated', ...state })
     model.tick(1)
     expect(model.bubbles.visible).toHaveLength(1)
+  })
+
+  it('freezes a bubble countdown while paused', () => {
+    const model = loaded()
+    model.apply({ type: 'message_added', message: message(1, 1) })
+    model.tick(0)
+    model.tick(4000)
+    const left = () => bubbleProgress(model.bubbles.visible[0].remaining)
+    expect(left()).toBeCloseTo(0.6)
+    model.apply({ type: 'event_updated', ...state, isPaused: true })
+    model.tick(20_000)
+    expect(left()).toBeCloseTo(0.6)
+    model.apply({ type: 'event_updated', ...state })
+    model.tick(1000)
+    expect(left()).toBeCloseTo(0.5)
   })
 
   it('resyncs from a new snapshot: keeps positions, shows what was missed', () => {

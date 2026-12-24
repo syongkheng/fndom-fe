@@ -71,33 +71,6 @@ const submit = () => {
         {{ t('common.save') }}
       </button>
     </form>
-
-    <template v-if="store.event">
-      <label class="settings-switch">
-        <el-switch
-          :model-value="store.event.isOpen"
-          :disabled="saving"
-          :aria-label="t('guestbook.admin.open')"
-          @change="save({ isOpen: !store.event.isOpen })"
-        />
-        <span>
-          <strong>{{ t('guestbook.admin.open') }}</strong>
-          <small>{{ t('guestbook.admin.openHint') }}</small>
-        </span>
-      </label>
-      <label class="settings-switch">
-        <el-switch
-          :model-value="store.event.isPaused"
-          :disabled="saving"
-          :aria-label="t('guestbook.admin.pause')"
-          @change="save({ isPaused: !store.event.isPaused })"
-        />
-        <span>
-          <strong>{{ t('guestbook.admin.pause') }}</strong>
-          <small>{{ t('guestbook.admin.pauseHint') }}</small>
-        </span>
-      </label>
-    </template>
   </section>
 </template>
 
@@ -135,21 +108,5 @@ h2 {
 
 .settings-save {
   min-height: 44px;
-}
-
-.settings-switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-}
-
-.settings-switch span {
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-switch small {
-  color: var(--color-text-secondary);
 }
 </style>

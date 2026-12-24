@@ -125,11 +125,11 @@ main {
 .bp-btn--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 .bp-btn.is-active:hover:not(:disabled),
 .bp-btn--primary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--color-on-primary);
 }
 .bp-btn:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -315,7 +315,33 @@ html.dark {
   transform: scale(0.96);
 }
 .el-button--primary {
-  --el-button-text-color: #fff;
+  --el-button-text-color: var(--color-on-primary);
+}
+/* dark theme: everything Element fills with the primary colour takes dark text, not white */
+html.dark .el-button--primary {
+  --el-button-hover-text-color: var(--color-on-primary);
+  --el-button-active-text-color: var(--color-on-primary);
+  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
+  --el-button-hover-border-color: var(--el-color-primary-dark-2);
+}
+html.dark .el-segmented {
+  --el-segmented-item-selected-color: var(--color-on-primary);
+}
+html.dark .el-radio-button {
+  --el-radio-button-checked-text-color: var(--color-on-primary);
+}
+html.dark .el-checkbox-button {
+  --el-checkbox-button-checked-text-color: var(--color-on-primary);
+}
+html.dark .el-checkbox {
+  --el-checkbox-checked-icon-color: var(--color-on-primary);
+}
+html.dark .el-tag--dark.el-tag--primary {
+  --el-tag-text-color: var(--color-on-primary);
+}
+html.dark .el-pagination.is-background .el-pager li.is-active,
+html.dark .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
+  color: var(--color-on-primary);
 }
 .el-dialog {
   border-radius: 24px;

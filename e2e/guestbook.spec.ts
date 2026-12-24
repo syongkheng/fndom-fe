@@ -96,6 +96,7 @@ test.describe('guest phone', () => {
 
   test('joins from a table QR, sends a message and moves', async ({ page }) => {
     const { sent, frames, urls } = await stubApi(page)
+    await page.clock.install()
     await page.goto(`/g/${TOKEN}?t=3`)
 
     await expect(page.getByRole('heading', { name: 'Mei & Jun' })).toBeVisible()
@@ -107,6 +108,12 @@ test.describe('guest phone', () => {
     expect(await tooSmall(page, '.join .el-input__wrapper, .guest button.bp-btn')).toEqual([])
     const join = page.getByRole('button', { name: 'Join the party' })
     await expect(join).toBeDisabled()
+    // the first screen has the avatar, the nickname and Join; the look is folded away
+    await expect(page.getByText('Enter a nickname to join')).toBeInViewport()
+    await expect(page.locator('.preview canvas')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByLabel('Your nickname')).toBeInViewport({ ratio: 1 })
+    await expect(join).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Hair colour: Black' })).toBeHidden()
     await page.getByLabel('Your nickname').fill('Auntie May')
     await join.click()
 
@@ -115,12 +122,19 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-message')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('Messages you can still send: 2')).toBeVisible()
+    await expect(page.locator('.message-actions')).toContainText('Sent. Thank you!')
+    await shot(page, 'guest-sent')
 
     expect(await tooSmall(page, '.el-segmented__item')).toEqual([])
     await page.getByText('Move', { exact: true }).click()
     await page.getByRole('button', { name: 'Move left' }).click()
     await page.getByRole('button', { name: 'Say hi' }).click()
-    await page.getByRole('button', { name: 'Say my greeting' }).click()
+    await expect(page.getByText('you are saying hi')).toBeVisible()
+    // the message just sent is still up, so the wall would ignore a repeat
+    await expect(page.getByRole('button', { name: /Show again in \d+s/ })).toBeDisabled()
+    await page.clock.runFor(11_000)
+    await page.getByRole('button', { name: 'Show my message' }).click()
+    await expect(page.getByRole('button', { name: /Show again in \d+s/ })).toBeDisabled()
     await expect
       .poll(() => frames.slice(1))
       .toEqual(['left', 'say_hi', 'say_greeting'].map((action) => ({ type: 'action', action })))
@@ -149,13 +163,15 @@ test.describe('guest phone', () => {
       ctx.fillRect(0, 0, 300, 400)
       return c.toDataURL('image/png').split(',')[1]
     })
+    await page.locator('summary', { hasText: 'Change look' }).click()
+    expect(await tooSmall(page, '.join summary, .builder button')).toEqual([])
     await page.locator('input[type=file]').setInputFiles({
       name: 'me.png',
       mimeType: 'image/png',
       buffer: Buffer.from(png, 'base64'),
     })
     await expect(page.getByRole('button', { name: 'Take another selfie' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Hair colour 1' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Hair colour: Black' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -273,6 +289,18 @@ test.describe('LED wall', () => {
 /** The owner's side of the backend: one signed-in user with `count` guestbooks. */
 async function stubOwner(page: Page, count: number, roles: string[] = []) {
   const posted: { path: string; body: unknown }[] = []
+  const messages = [
+    {
+      id: 1,
+      guestId: 1,
+      nickname: 'Auntie May',
+      tableNo: 3,
+      publicText: 'Congratulations!',
+      privateText: 'Love you lots',
+      isHidden: false,
+      createdAt: Date.now(),
+    },
+  ]
   const book = {
     ...event,
     id: 5,
@@ -306,20 +334,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
             },
       [`${events}/5`]: full,
       [`${events}/5/guests`]: { guests: [] },
-      [`${events}/5/messages`]: {
-        messages: [
-          {
-            id: 1,
-            guestId: 1,
-            nickname: 'Auntie May',
-            tableNo: 3,
-            publicText: 'Congratulations!',
-            privateText: 'Love you lots',
-            isHidden: false,
-            createdAt: Date.now(),
-          },
-        ],
-      },
+      [`${events}/5/messages`]: { messages },
       [`${events}/5/delete`]: { deleted: true },
     }
     if (/\/guestbook\/admin\/events\/\d+$/.test(pathname) && !(pathname in data)) {
@@ -327,7 +342,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
     }
     return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
   })
-  return { posted }
+  return { posted, messages }
 }
 
 const controls =
@@ -346,6 +361,7 @@ test.describe('owner', () => {
     await page.getByRole('button', { name: 'Create guestbook' }).click()
     await expect(page).toHaveURL(/\/guestbook\/5$/)
     expect(posted[0].body).toEqual({ title: 'Mei & Jun', tableCount: 10 })
+    await page.locator('summary', { hasText: 'Entrance link' }).click()
     await expect(page.getByRole('img', { name: 'QR code for the entrance link' })).toBeVisible()
     await expect(page.getByText(new RegExp(`/g/${TOKEN}$`))).toBeVisible()
   })
@@ -367,7 +383,23 @@ test.describe('owner', () => {
     await page.goto('/guestbook/5')
     await expect(page.locator('.qr img')).toHaveCount(12)
     await expect(page.getByText('Love you lots')).toBeVisible()
+    // running the night comes first; setting up is below, with the codes folded away
+    const order = await page
+      .locator('.guestbook-page > section')
+      .evaluateAll((els) => els.map((el) => el.classList[1]))
+    expect(order).toEqual(['controls', 'moderation', 'settings', 'links', 'danger'])
+    await expect(page.locator('details[open]')).toHaveCount(0)
+    await expect(page.locator('.qr img').first()).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Print QR codes' })).toBeVisible()
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.locator('.gb-print-card img')).toHaveCount(12)
+    await expect(page.locator('.gb-print-card img').first()).toBeVisible()
+    await page.emulateMedia({ media: 'screen' })
     await shot(page, 'manage', true)
+    expect(await tall(page)).toEqual([])
+    for (const summary of await page.locator('summary').all()) await summary.click()
+    await expect(page.locator('.qr img').first()).toBeVisible()
+    await shot(page, 'manage-open', true)
     expect(await tall(page)).toEqual([])
 
     await page.getByRole('button', { name: 'New wall link' }).click()
@@ -389,6 +421,42 @@ test.describe('owner', () => {
     await confirm.click()
     await expect(page).toHaveURL(/\/guestbook$/)
     expect(posted.at(-1)?.path).toBe('/guestbook/admin/events/5/delete')
+  })
+
+  test('refreshes messages by itself, but not under an open question', async ({ page }) => {
+    const { messages } = await stubOwner(page, 1)
+    await page.clock.install()
+    await page.goto('/guestbook/5')
+    await expect(page.getByText('Congratulations!')).toBeVisible()
+
+    messages.push({ ...messages[0], id: 2, publicText: 'Arrived later' })
+    await page.clock.runFor(11_000)
+    await expect(page.getByText('Arrived later')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Delete', exact: true }).first().click()
+    messages.push({ ...messages[0], id: 3, publicText: 'Arrived during the question' })
+    await page.clock.runFor(25_000)
+    await expect(page.getByText('Arrived during the question')).toHaveCount(0)
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await page.clock.runFor(11_000)
+    await expect(page.getByText('Arrived during the question')).toBeVisible()
+  })
+
+  test('puts dark text on primary buttons in the dark theme', async ({ page }) => {
+    await stubOwner(page, 1)
+    await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+    await page.goto('/guestbook/5')
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    const copy = page.getByRole('button', { name: 'Print QR codes' })
+    await expect(copy).toHaveCSS('color', 'rgb(43, 27, 20)')
+    await expect(copy).toHaveCSS('background-color', 'rgb(255, 107, 74)')
+    await expect(page.locator('.el-segmented__item.is-selected')).toHaveCSS(
+      'color',
+      'rgb(43, 27, 20)',
+    )
+    await shot(page, 'manage-dark', true)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot(page, 'manage-dark-phone', true)
   })
 
   test('says so when the guestbook is not yours', async ({ page }) => {

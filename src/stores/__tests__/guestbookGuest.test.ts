@@ -119,4 +119,23 @@ describe('guestbook guest store', () => {
     })
     expect(store.phase).toBe('live')
   })
+
+  it('holds "show my message" until the wall would take it again', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    store.act('say_hi')
+    expect(store.greetWait).toBe(0)
+    store.act('say_greeting')
+    expect(store.greetWait).toBe(15)
+    store.me!.event.isPaused = true
+    vi.advanceTimersByTime(5000)
+    expect(store.greetWait).toBe(15)
+    store.me!.event.isPaused = false
+    vi.advanceTimersByTime(15_000)
+    expect(store.greetWait).toBe(0)
+    vi.useRealTimers()
+  })
 })

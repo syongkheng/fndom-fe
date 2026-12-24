@@ -22,6 +22,8 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const messages = ref<GuestbookAdminMessage[]>([])
   /** The guestbook last asked for: a slower answer for another one is dropped. */
   let wanted = 0
+  /** Of the people lists asked for, only the newest answer is kept. */
+  let peopleAsked = 0
 
   async function post(path: string, body: object = {}) {
     const res = await HttpClient.post(path, body)
@@ -56,11 +58,12 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
 
   async function loadPeople() {
     const id = event.value!.id
+    const asked = ++peopleAsked
     const [g, m] = await Promise.all([
       HttpClient.get(ADMIN.GUESTS(id)),
       HttpClient.get(ADMIN.MESSAGES(id)),
     ])
-    if (wanted !== id) return
+    if (wanted !== id || asked !== peopleAsked) return
     guests.value = g.data.data.guests
     messages.value = m.data.data.messages
   }

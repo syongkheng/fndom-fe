@@ -41,3 +41,8 @@ export const MAX_TABLE_COUNT = 50
 
 export const CLOSE_REPLACED = 4000
 export const CLOSE_UNAUTHORISED = 4401
+
+/** How long a speech bubble stays on the wall, and how soon a greeting may be repeated: the phone mirrors both. */
+export const BUBBLE_MS = 10_000
+export const GREET_COOLDOWN_MS = 15_000
+export const HI_MS = 2500

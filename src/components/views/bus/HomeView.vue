@@ -671,7 +671,7 @@ onMounted(requestLocation)
   align-items: center;
   justify-content: center;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   cursor: pointer;
   box-shadow: 0 4px 16px color-mix(in srgb, var(--el-color-primary) 40%, transparent);
   z-index: 100;

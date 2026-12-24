@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
-import { CLOSE_REPLACED } from '@/constants/Guestbook'
+import { BUBBLE_MS, CLOSE_REPLACED, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
 import {
   findSession,
   readSession,
@@ -41,6 +41,9 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   const connection = ref<SocketStatus>('stopped')
   /** The controls were opened in another tab or phone with the same token. */
   const replaced = ref(false)
+  /** Seconds until the wall will take "show my message" again; it ignores a repeat before then. */
+  const greetWait = ref(0)
+  let greetTimer: ReturnType<typeof setInterval> | undefined
 
   let joinToken = ''
   let guestbookId: number | null = null
@@ -78,7 +81,24 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     },
   })
 
+  function clearGreetWait() {
+    clearInterval(greetTimer)
+    greetWait.value = 0
+  }
+
+  function holdGreeting(ms: number) {
+    const seconds = Math.max(greetWait.value, Math.ceil(ms / 1000))
+    clearGreetWait()
+    greetWait.value = seconds
+    greetTimer = setInterval(() => {
+      // the wall's clock stands still while paused
+      if (me.value?.event.isPaused) return
+      if (--greetWait.value <= 0) clearGreetWait()
+    }, 1000)
+  }
+
   function forget() {
+    clearGreetWait()
     socket.close()
     guestToken = null
     me.value = null
@@ -130,6 +150,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   async function load(token: string) {
     socket.close()
     clearTimeout(retryTimer)
+    clearGreetWait()
     joinToken = token
     guestbookId = null
     guestToken = null
@@ -207,12 +228,17 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       const data = res.data.data as { message: GuestbookOwnMessage; messagesRemaining: number }
       me.value?.messages.push(data.message)
       if (me.value) me.value.messagesRemaining = data.messagesRemaining
+      // it goes straight up on the wall, which ignores a greeting while it shows
+      if (publicText) holdGreeting(BUBBLE_MS)
     } catch (error) {
       if (!(await handleRemoved(error))) throw error
     }
   }
 
-  const act = (action: GuestbookAction) => socket.send({ type: 'action', action })
+  function act(action: GuestbookAction) {
+    socket.send({ type: 'action', action })
+    if (action === 'say_greeting') holdGreeting(GREET_COOLDOWN_MS)
+  }
 
   function takeOver() {
     replaced.value = false
@@ -229,6 +255,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   function disconnect() {
     left = true
     clearTimeout(retryTimer)
+    clearGreetWait()
     socket.close()
   }
 
@@ -239,6 +266,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     event,
     connection,
     replaced,
+    greetWait,
     load,
     join,
     resumeStored,

@@ -10,6 +10,8 @@ import { parseTableParam } from '@/utilities/guestbook/links'
 import { ENTRANCE_TABLE_NO, seatLabel } from '@/utilities/guestbook/seat'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import AvatarBuilder from './AvatarBuilder.vue'
+import AvatarPreview from './AvatarPreview.vue'
+import Collapsible from './Collapsible.vue'
 
 const props = defineProps<{ info: GuestbookPublicEvent; tableParam: unknown }>()
 const { t } = useI18n()
@@ -55,6 +57,8 @@ async function submit() {
       {{ t('footer.links.privacy') }}
     </router-link>
 
+    <AvatarPreview v-model="avatar" />
+
     <label class="join-field">
       <span>{{ t('guestbook.join.nickname') }}</span>
       <el-input v-model="nickname" size="large" autocomplete="off" />
@@ -65,16 +69,21 @@ async function submit() {
 
     <p class="bp-label">{{ seatLabel(t, table, info.tableCount) }}</p>
 
-    <h2 class="join-heading">{{ t('guestbook.avatar.title') }}</h2>
-    <AvatarBuilder v-model="avatar" />
-
     <button
       type="submit"
       class="bp-btn bp-btn--primary join-submit"
       :disabled="!canJoin || sending"
+      :aria-describedby="canJoin ? undefined : 'join-why'"
     >
       {{ t('guestbook.join.submit') }}
     </button>
+    <p v-if="!canJoin" id="join-why" class="join-why">
+      {{ t(nameTooLong ? 'guestbook.join.shorten' : 'guestbook.join.needName') }}
+    </p>
+
+    <Collapsible :title="t('guestbook.avatar.edit')">
+      <AvatarBuilder v-model="avatar" />
+    </Collapsible>
   </form>
 </template>
 
@@ -117,9 +126,11 @@ async function submit() {
   color: var(--color-danger);
 }
 
-.join-heading {
-  margin: 8px 0 0;
-  font-size: 1.1rem;
+.join-why {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
 }
 
 .join :deep(.el-input__wrapper) {

@@ -2,8 +2,6 @@
 import { useI18n } from 'vue-i18n'
 import { AVATAR_PARTS, CLOTHES_PALETTE, HAIR_PALETTE, SKIN_PALETTE } from '@/constants/Guestbook'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
-import { randomAvatar } from '@/utilities/guestbook/avatar'
-import AvatarSprite from './AvatarSprite.vue'
 import SelfiePicker from './SelfiePicker.vue'
 
 const avatar = defineModel<GuestbookAvatar>({ required: true })
@@ -17,6 +15,12 @@ const COLOUR_ROWS = [
   { key: 'bottomColor', palette: CLOTHES_PALETTE },
 ] as const
 
+const colourLabel = (part: string, colour: string) =>
+  t('guestbook.avatar.colourOption', {
+    part: t(`guestbook.avatar.${part}`),
+    colour: t(`guestbook.avatar.colours.c${colour.slice(1)}`),
+  })
+
 const set = (changes: Partial<Record<keyof GuestbookAvatar, string>>) => {
   avatar.value = { ...avatar.value, ...changes } as GuestbookAvatar
 }
@@ -24,12 +28,6 @@ const set = (changes: Partial<Record<keyof GuestbookAvatar, string>>) => {
 
 <template>
   <div class="builder">
-    <div class="builder-preview">
-      <AvatarSprite :avatar="avatar" :scale="6" />
-      <button type="button" class="bp-btn builder-shuffle" @click="avatar = randomAvatar()">
-        {{ t('guestbook.avatar.shuffle') }}
-      </button>
-    </div>
     <SelfiePicker @colors="set" />
 
     <fieldset v-for="part in PART_ROWS" :key="part" class="builder-row">
@@ -53,19 +51,15 @@ const set = (changes: Partial<Record<keyof GuestbookAvatar, string>>) => {
       <legend>{{ t(`guestbook.avatar.${row.key}`) }}</legend>
       <div class="builder-options">
         <button
-          v-for="(colour, i) in row.palette"
+          v-for="colour in row.palette"
           :key="colour"
           type="button"
           class="builder-swatch"
           :class="{ 'is-active': avatar[row.key] === colour }"
           :style="{ background: colour }"
           :aria-pressed="avatar[row.key] === colour"
-          :aria-label="
-            t('guestbook.avatar.colourOption', {
-              part: t(`guestbook.avatar.${row.key}`),
-              n: i + 1,
-            })
-          "
+          :aria-label="colourLabel(row.key, colour)"
+          :title="colourLabel(row.key, colour)"
           @click="set({ [row.key]: colour })"
         />
       </div>
@@ -80,17 +74,6 @@ const set = (changes: Partial<Record<keyof GuestbookAvatar, string>>) => {
   gap: 16px;
 }
 
-.builder-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius);
-  background: var(--color-background-mute);
-}
-
-.builder-shuffle,
 .builder-chip {
   min-height: 44px;
 }

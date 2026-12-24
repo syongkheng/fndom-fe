@@ -8,6 +8,7 @@ import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
 import ConfirmDialog from './ConfirmDialog.vue'
 import ModerationList from './ModerationList.vue'
+import SessionControls from './SessionControls.vue'
 import SessionLinks from './SessionLinks.vue'
 import SessionSettings from './SessionSettings.vue'
 
@@ -70,9 +71,10 @@ watch(
       </button>
     </div>
     <template v-else-if="store.event">
+      <SessionControls />
+      <ModerationList />
       <SessionSettings />
       <SessionLinks />
-      <ModerationList />
       <section class="bp-panel danger">
         <h2>{{ t('guestbook.admin.dangerHeading') }}</h2>
         <p>{{ t('guestbook.admin.dangerHint') }}</p>

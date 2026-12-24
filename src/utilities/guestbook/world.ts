@@ -113,7 +113,13 @@ export function entranceSpot(seat: number): Point {
   const column = seat % perRow
   const aside = Math.ceil(column / 2) * (column % 2 ? -1 : 1)
   const row = Math.floor(seat / perRow) % 2
-  return { x: 0.53 + aside * 0.045, y: 0.95 - row * 0.055 }
+  // past two rows the spots start over: golden-ratio steps give every further twenty its own nudge
+  const wrap = Math.floor(seat / (perRow * 2))
+  const nudge = ((wrap * 0.618 + 0.5) % 1) - 0.5
+  return {
+    x: 0.53 + aside * 0.045 + nudge * 0.04,
+    y: 0.95 - row * 0.055 - (wrap % 2) * 0.027,
+  }
 }
 
 const FLOOR_STEP = { x: 0.03, y: 0.045 }

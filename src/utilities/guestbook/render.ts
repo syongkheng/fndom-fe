@@ -1,8 +1,16 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
-import { placeBubble, placeNames, type Box, type NameTag } from './bubbles'
+import {
+  bubbleProgress,
+  placeBubble,
+  placeNames,
+  type Box,
+  type Bubble,
+  type NameTag,
+  type Obstacle,
+} from './bubbles'
 import { drawAvatar } from './sprite'
-import { wrapText } from './text'
+import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
 import type { Cell, WorldLayout } from './world'
 
@@ -23,6 +31,7 @@ const C = {
   name: '#e9e2f2',
   bubble: '#fbf4e8',
   bubbleName: '#9a4a63',
+  ringTrack: '#e6d8c6',
   rug: '#3d2c42',
 }
 
@@ -96,9 +105,13 @@ export function drawBackdrop(
 /** Narrow cells: just the table number, and no nicknames (bubbles still name the speaker). */
 const ROOMY_CELL = 200
 
-function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, label: string): void {
+const tableRadius = (cell: Cell) => {
   const rx = cell.width * 0.19
-  const ry = Math.min(cell.height * 0.14, rx * 0.6)
+  return { rx, ry: Math.min(cell.height * 0.14, rx * 0.6) }
+}
+
+function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, label: string): void {
+  const { rx, ry } = tableRadius(cell)
   const ellipse = (y: number, color: string) => {
     ctx.fillStyle = color
     ctx.beginPath()
@@ -119,6 +132,9 @@ export interface FrameLabels {
   entrance: string
   hi: string
 }
+
+/** Where each bubble sits from its speaker, for as long as it is up. */
+const held = new WeakMap<Bubble, { x: number; y: number }>()
 
 interface Anchor {
   x: number
@@ -169,12 +185,32 @@ export function drawFrame(
   // nicknames go on top of everything, so no table cuts one in half
   const names: NameTag[] = []
   const nameSize = Math.max(10, Math.min(16, (cells[0]?.height ?? 0) * 0.065))
+  // what speech bubbles keep clear of where there is room: the title, couple, table numbers and guests
+  const obstacles: Obstacle[] = cells.map((cell) => {
+    const { rx, ry } = tableRadius(cell)
+    return { x: cell.cx - rx, y: cell.cy - ry, width: rx * 2, height: ry * 2, weight: 3 }
+  })
+  obstacles.push({ ...stage, height: stage.height * 0.32, weight: 3 })
+  obstacles.push({
+    x: size.width / 2 - 18 * coupleScale,
+    y: floor - 24 * coupleScale,
+    width: 36 * coupleScale,
+    height: 24 * coupleScale,
+    weight: 3,
+  })
 
   for (const actor of model.actors.values()) {
     const cell = cells[actor.table - 1]
     if (actor.table && !cell) continue
     const { x, y } = feet(actor, layout)
     anchors.set(actor.guest.id, { x, head: y - 23 * scale })
+    obstacles.push({
+      x: x - 8 * scale,
+      y: y - 23 * scale,
+      width: 16 * scale,
+      height: 23 * scale + nameSize,
+      weight: 1,
+    })
     items.push({
       y,
       draw: () => {
@@ -190,9 +226,9 @@ export function drawFrame(
       : (crowd.get(actor.table) ?? 0) <= 30
     if (roomy) {
       ctx.font = `700 ${nameSize}px ${FONT}`
-      const text = actor.guest.nickname
-      const width = Math.min(ctx.measureText(text).width, cell ? cell.width * 0.28 : 90)
-      names.push({ text, x, y: y + 1, width })
+      const measure = (s: string) => ctx.measureText(s).width
+      const text = truncate(actor.guest.nickname, cell ? cell.width * 0.28 : 90, measure)
+      names.push({ text, x, y: y + 1, width: measure(text) })
     }
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
@@ -205,12 +241,12 @@ export function drawFrame(
   ctx.lineWidth = 3
   ctx.lineJoin = 'round'
   for (const name of placeNames(names, nameSize * 1.1)) {
-    ctx.strokeText(name.text, name.x, name.y, name.width)
-    ctx.fillText(name.text, name.x, name.y, name.width)
+    ctx.strokeText(name.text, name.x, name.y)
+    ctx.fillText(name.text, name.x, name.y)
   }
 
   drawHellos(ctx, model, anchors, labels.hi)
-  if (!model.state.isPaused) drawBubbles(ctx, model, anchors, size)
+  if (!model.state.isPaused) drawBubbles(ctx, model, anchors, size, obstacles)
 }
 
 function feet(actor: WallActor, { cells, floor }: WorldLayout) {
@@ -252,6 +288,7 @@ function drawBubbles(
   model: WallModel,
   anchors: Map<number, Anchor>,
   size: { width: number; height: number },
+  obstacles: Obstacle[],
 ): void {
   const font = Math.round(Math.max(16, Math.min(34, size.height * 0.022)))
   const maxText = Math.max(220, Math.min(size.width * 0.22, font * 16))
@@ -266,14 +303,20 @@ function drawBubbles(
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.font = `800 ${font * 0.8}px ${FONT}`
-    const name = actor.guest.nickname
-    const nameWidth = ctx.measureText(name).width
+    const measure = (s: string) => ctx.measureText(s).width
+    const ring = font * 0.36
+    // the countdown sits after the name
+    const ringSpace = ring * 2 + pad
+    const name = truncate(actor.guest.nickname, maxText - ringSpace, measure)
+    const nameWidth = measure(name) + ringSpace
     ctx.font = `700 ${font}px ${FONT}`
-    const lines = wrapText(bubble.text, maxText, (s) => ctx.measureText(s).width)
+    const lines = wrapText(bubble.text, maxText, measure)
     const width = Math.max(nameWidth, ...lines.map((l) => ctx.measureText(l).width)) + pad * 2
     const height = pad * 2 + line * (lines.length + 1)
     const tail = 14
-    const box = placeBubble({ x: anchor.x, y: anchor.head - tail }, { width, height }, size, taken)
+    const from = { x: anchor.x, y: anchor.head - tail }
+    const box = placeBubble(from, { width, height }, size, taken, obstacles, held.get(bubble))
+    held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)
 
     ctx.fillStyle = C.bubble
@@ -291,8 +334,29 @@ function drawBubbles(
     ctx.fillStyle = C.bubbleName
     ctx.font = `800 ${font * 0.8}px ${FONT}`
     ctx.fillText(name, box.x + pad, box.y + pad)
+    const centre = { x: box.x + box.width - pad - ring, y: box.y + pad + ring }
+    drawCountdown(ctx, centre, ring, bubbleProgress(bubble.remaining))
     ctx.fillStyle = C.ink
     ctx.font = `700 ${font}px ${FONT}`
     lines.forEach((l, i) => ctx.fillText(l, box.x + pad, box.y + pad + line * (i + 1)))
   }
+}
+
+/** A ring that empties as the bubble's time runs out. */
+function drawCountdown(
+  ctx: CanvasRenderingContext2D,
+  centre: { x: number; y: number },
+  radius: number,
+  progress: number,
+): void {
+  const top = -Math.PI / 2
+  ctx.lineWidth = Math.max(2, radius * 0.4)
+  const arc = (share: number, colour: string) => {
+    ctx.strokeStyle = colour
+    ctx.beginPath()
+    ctx.arc(centre.x, centre.y, radius, top, top + Math.PI * 2 * share)
+    ctx.stroke()
+  }
+  arc(1, C.ringTrack)
+  arc(progress, C.bubbleName)
 }

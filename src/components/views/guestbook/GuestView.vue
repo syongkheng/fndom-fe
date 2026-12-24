@@ -9,6 +9,7 @@ import { StorageKey } from '@/utilities/StorageUtils'
 import { seatLabel } from '@/utilities/guestbook/seat'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
 import AvatarBuilder from './AvatarBuilder.vue'
+import AvatarPreview from './AvatarPreview.vue'
 import AvatarSprite from './AvatarSprite.vue'
 import JoinForm from './JoinForm.vue'
 import MessageForm from './MessageForm.vue'
@@ -138,6 +139,7 @@ onUnmounted(() => {
         </section>
 
         <template v-if="editing">
+          <AvatarPreview v-model="editing" />
           <AvatarBuilder v-model="editing" />
           <div class="guest-edit">
             <button type="button" class="bp-btn guest-action" @click="editing = null">

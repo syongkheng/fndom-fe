@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/composables/useToast'
 import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
@@ -13,6 +13,11 @@ const store = useGuestbookGuestStore()
 const publicText = ref('')
 const privateText = ref('')
 const sending = ref(false)
+const sent = ref(false)
+// writing the next one takes the confirmation away
+watch([publicText, privateText], ([pub, priv]) => {
+  if (pub || priv) sent.value = false
+})
 
 const remaining = computed(() => store.me?.messagesRemaining ?? 0)
 const isOpen = computed(() => !!store.me?.event.isOpen)
@@ -34,7 +39,7 @@ async function send() {
     await store.sendMessage(publicText.value.trim(), privateText.value.trim())
     publicText.value = ''
     privateText.value = ''
-    toast.success(t('guestbook.message.sent'))
+    sent.value = true
   } catch {
     toast.error(t('guestbook.message.failed'))
   } finally {
@@ -65,14 +70,19 @@ async function send() {
         </small>
       </label>
       <p class="message-note">{{ t('guestbook.message.remaining', { n: remaining }) }}</p>
+    </template>
+
+    <div class="message-actions">
       <button
+        v-if="isOpen && remaining > 0"
         type="submit"
         class="bp-btn bp-btn--primary message-send"
         :disabled="!canSend || sending"
       >
         {{ t('guestbook.message.send') }}
       </button>
-    </template>
+      <p class="message-confirm" role="status">{{ sent ? t('guestbook.message.sent') : '' }}</p>
+    </div>
 
     <ul v-if="store.me?.messages.length" class="message-sent">
       <li v-for="m in store.me.messages" :key="m.id" class="bp-panel">
@@ -113,7 +123,20 @@ async function send() {
   color: var(--color-text-secondary);
 }
 
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.message-confirm {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-success);
+}
+
 .message-send {
+  flex: 1;
   min-height: 48px;
   font-size: 1rem;
 }

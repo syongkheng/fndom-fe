@@ -1,8 +1,8 @@
 /** Which speech bubbles are up: at most `MAX_BUBBLES`, the rest queue; idle messages take turns. */
+import { BUBBLE_MS, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
 import type { GuestbookWallMessage } from '@/interfaces/Guestbook.model'
 
 export const MAX_BUBBLES = 5
-export const BUBBLE_MS = 10_000
 /** Old messages brought back while nothing new is waiting. */
 const IDLE_BUBBLES = 2
 const IDLE_GAP_MS = 4000
@@ -10,7 +10,6 @@ const IDLE_GAP_MS = 4000
 const REPEAT_GAP_MS = 15_000
 /** Greetings leave room for new messages, and one guest cannot keep pressing theirs up. */
 const MAX_GREETINGS = 3
-const GREET_COOLDOWN_MS = 15_000
 
 export interface Bubble {
   messageId: number
@@ -122,6 +121,10 @@ export class BubbleQueue {
   }
 }
 
+/** Share of a bubble's time still to run, 1 (just up) to 0, for its countdown. */
+export const bubbleProgress = (remaining: number): number =>
+  Math.max(0, Math.min(1, remaining / BUBBLE_MS))
+
 export interface Box {
   x: number
   y: number
@@ -133,12 +136,29 @@ const overlap = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
-/** Puts a box above its speaker, inside the screen, moving it aside if it would cover another. */
+/** Something a bubble should not cover; the higher the weight, the harder it is avoided. */
+export type Obstacle = Box & { weight: number }
+
+/** Bubbles hiding each other is worse than anything they could hide in the room. */
+const BUBBLE_WEIGHT = 100
+
+/** Places to try, in bubble widths and heights from straight above the speaker. */
+const SHIFTS_X = [0, -0.55, 0.55, -1.1, 1.1]
+const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
+
+/**
+ * Puts a box above its speaker, inside the screen. It takes the nearest place that covers nothing;
+ * where there is no such room, the one that covers least. A bubble already up passes `held`, its
+ * offset from the speaker, and stays there unless another bubble is in the way: guests walking about
+ * must not make it hop.
+ */
 export function placeBubble(
   anchor: { x: number; y: number },
   size: { width: number; height: number },
   bounds: { width: number; height: number },
   taken: Box[],
+  avoid: Obstacle[] = [],
+  held?: { x: number; y: number },
 ): Box {
   const { width, height } = size
   const fit = (x: number, y: number): Box => ({
@@ -147,20 +167,33 @@ export function placeBubble(
     width,
     height,
   })
+  if (held) {
+    const box = fit(anchor.x + held.x, anchor.y + held.y)
+    if (taken.every((other) => !overlap(box, other))) return box
+  }
   const x = anchor.x - width / 2
   const y = anchor.y - height
-  const shifts = [0, -1, 1, -2, 2]
-  let best = fit(x, y)
-  let bestOverlap = Infinity
-  for (const sy of [0, -1, 1, -2, 2]) {
-    for (const sx of shifts) {
-      const box = fit(x + sx * (width + 8) * 0.55, y + sy * (height + 8))
-      const covered = taken.reduce((sum, other) => sum + overlap(box, other), 0)
-      if (covered === 0) return box
-      if (covered < bestOverlap) {
-        best = box
-        bestOverlap = covered
-      }
+  const spots = SHIFTS_Y.flatMap((sy) =>
+    SHIFTS_X.map((sx) => {
+      const dx = sx * (width + 8)
+      const dy = sy * (height + 8)
+      // below the speaker reads worse than above
+      return { box: fit(x + dx, y + dy), distance: Math.hypot(dx, dy > 0 ? dy * 2 : dy) }
+    }),
+  ).sort((a, b) => a.distance - b.distance)
+
+  let best = spots[0].box
+  let bestCost = Infinity
+  for (const { box, distance } of spots) {
+    const covered =
+      taken.reduce((sum, other) => sum + overlap(box, other) * BUBBLE_WEIGHT, 0) +
+      avoid.reduce((sum, other) => sum + overlap(box, other) * other.weight, 0)
+    if (covered === 0) return box
+    // straying costs too, or a crowded room would send bubbles far off to cover a little less
+    const cost = covered + distance * width
+    if (cost < bestCost) {
+      best = box
+      bestCost = cost
     }
   }
   return best

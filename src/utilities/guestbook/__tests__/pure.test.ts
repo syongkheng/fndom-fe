@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { AVATAR_PARTS, HAIR_PALETTE, SKIN_PALETTE } from '@/constants/Guestbook'
+import {
+  AVATAR_PARTS,
+  BUBBLE_MS,
+  CLOTHES_PALETTE,
+  HAIR_PALETTE,
+  SKIN_PALETTE,
+} from '@/constants/Guestbook'
+import en from '@/locales/en'
+import zh from '@/locales/zh'
 import { randomAvatar } from '../avatar'
-import { BUBBLE_MS, BubbleQueue, placeBubble, placeNames } from '../bubbles'
+import { BubbleQueue, bubbleProgress, placeBubble, placeNames } from '../bubbles'
 import { createDemo } from '../demo'
 import { ENTRANCE_TABLE_NO, seatOf } from '../seat'
 import { joinLink, parseTableParam, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
 import { avatarPixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
-import { isBlank, textLength, wrapText } from '../text'
-import { layoutWorld, ROAM, seatOffset, walk } from '../world'
+import { isBlank, textLength, truncate, wrapText } from '../text'
+import { entranceSpot, layoutWorld, ROAM, seatOffset, walk } from '../world'
 
 const message = (id: number, guestId = id) => ({
   id,
@@ -245,5 +253,77 @@ describe('the entrance', () => {
     const { snapshot } = createDemo({ title: 'T', names: ['a'], messages: ['m'] }, 3)
     const guests = snapshot.type === 'snapshot' ? snapshot.guests : []
     expect(guests.filter((g) => g.tableNo === ENTRANCE_TABLE_NO).length).toBeGreaterThan(0)
+  })
+})
+
+describe('bubble countdown', () => {
+  it('runs from full to empty over the bubble time, never outside it', () => {
+    expect(bubbleProgress(BUBBLE_MS)).toBe(1)
+    expect(bubbleProgress(BUBBLE_MS / 4)).toBe(0.25)
+    expect(bubbleProgress(-40)).toBe(0)
+    expect(bubbleProgress(BUBBLE_MS + 1)).toBe(1)
+  })
+})
+
+describe('keeping the room visible', () => {
+  const size = { width: 100, height: 50 }
+  const bounds = { width: 800, height: 600 }
+  const anchor = { x: 400, y: 300 }
+
+  it('moves a bubble off a table number or a guest when there is room', () => {
+    const table = { x: 380, y: 260, width: 40, height: 30, weight: 3 }
+    const box = placeBubble(anchor, size, bounds, [], [table])
+    const clear =
+      box.x >= table.x + table.width ||
+      box.x + box.width <= table.x ||
+      box.y >= table.y + table.height ||
+      box.y + box.height <= table.y
+    expect(clear).toBe(true)
+  })
+
+  it('still places it above the speaker when there is no room anywhere', () => {
+    const everywhere = { x: 0, y: 0, ...bounds, weight: 1 }
+    expect(placeBubble(anchor, size, bounds, [], [everywhere])).toEqual({
+      x: 350,
+      y: 250,
+      ...size,
+    })
+  })
+
+  it('leaves a bubble where it is when a guest walks under it', () => {
+    const first = placeBubble(anchor, size, bounds, [])
+    const held = { x: first.x - anchor.x, y: first.y - anchor.y }
+    const walker = { x: 380, y: 260, width: 40, height: 30, weight: 3 }
+    expect(placeBubble(anchor, size, bounds, [], [walker], held)).toEqual(first)
+    // another bubble in the way does move it
+    expect(placeBubble(anchor, size, bounds, [first], [], held)).not.toEqual(first)
+  })
+
+  it('cuts a long name with an ellipsis instead of squashing it', () => {
+    const measure = (text: string) => [...text].length
+    expect(truncate('Auntie May', 20, measure)).toBe('Auntie May')
+    expect(truncate('Great Auntie Margaret', 8, measure)).toBe('Great A…')
+    expect(truncate('喜喜喜喜喜', 3, measure)).toBe('喜喜…')
+  })
+
+  it('never stands two guests at the entrance on the same spot', () => {
+    const spots = Array.from({ length: 500 }, (_, seat) => entranceSpot(seat))
+    expect(new Set(spots.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`)).size).toBe(500)
+    for (const { x, y } of spots) {
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(1)
+      expect(y).toBeLessThanOrEqual(1)
+    }
+  })
+})
+
+describe('colour names', () => {
+  it('has a spoken name for every swatch in both languages', () => {
+    for (const colour of [...SKIN_PALETTE, ...HAIR_PALETTE, ...CLOTHES_PALETTE]) {
+      for (const locale of [en, zh]) {
+        const names: Record<string, string> = locale.guestbook.avatar.colours
+        expect(names[`c${colour.slice(1)}`], colour).toBeTruthy()
+      }
+    }
   })
 })
