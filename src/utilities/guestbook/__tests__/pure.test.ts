@@ -383,6 +383,16 @@ describe('keeping the room visible', () => {
     expect(placeBubble(anchor, size, bounds, [], [everywhere], held)).toEqual(first)
   })
 
+  it('leaves a bubble where it is over a sliver: hopping would be worse', () => {
+    const first = placeBubble(anchor, size, bounds, [])
+    const held = { x: first.x - anchor.x, y: first.y - anchor.y }
+    // three pixels of its right edge
+    const edge = { x: first.x + first.width - 3, y: first.y, width: 40, height: 50 }
+    expect(placeBubble(anchor, size, bounds, [edge], [], held)).toEqual(first)
+    const firm = { ...edge, weight: 60, firm: true }
+    expect(placeBubble(anchor, size, bounds, [], [firm], held)).toEqual(first)
+  })
+
   it('cuts a long name with an ellipsis instead of squashing it', () => {
     const measure = (text: string) => [...text].length
     expect(truncate('Auntie May', 20, measure)).toBe('Auntie May')

@@ -170,6 +170,19 @@ describe('WallModel', () => {
     }
   })
 
+  it('never leaves a guest walking for ever, however the walls lie', () => {
+    const model = new WallModel()
+    // a place nobody can walk to, being inside a wall
+    model.setFloor([{ x: 0.5, y: 0.5 }], 0.1, [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }])
+    model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
+    model.apply({ type: 'guest_joined', guest: guest(1) })
+    for (let frame = 0; frame < 45 * 30; frame++) model.tick(1000 / 30)
+    const actor = model.actors.get(1)!
+    expect([actor.strolling, actor.moving]).toEqual([false, false])
+    expect(actor.position.x).toBeCloseTo(0.5)
+    expect(actor.position.y).toBeCloseTo(0.5)
+  })
+
   it('keeps a place for as long as its guest is here, and reuses it afterwards', () => {
     const model = loaded()
     model.apply({ type: 'guest_removed', guestId: 1 })

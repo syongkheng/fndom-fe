@@ -207,8 +207,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the
 │     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
 │     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
-│     While one plays, render marks the couple (and their table) as `firm` obstacles, which also move notes
-│     already up, and walks guests aside at a set pace (festivities.sidle). Strips under ~600px high paint at 1x.
+│     Notes are put away for the march-in, first dance and photo (director.holdsNotes); in other moments they keep
+│     off one fixed area (moments.coupleArea, a `firm` obstacle: it also moves notes already up). Guests walk
+│     aside at a set pace (festivities.sidle). Screens under ~430px high (~570px past 24 tables) paint at 1x.
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
 │   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session

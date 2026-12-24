@@ -18,6 +18,8 @@ import { doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './wor
 const NAME_MS = 6000
 /** A walk from the entrance, in floor fractions per millisecond. */
 const STROLL = { x: 0.00012, y: 0.00025 }
+/** Well past the longest walk. */
+const GIVE_UP_MS = 40_000
 
 export interface WallActor {
   guest: GuestbookGuest
@@ -30,6 +32,8 @@ export interface WallActor {
   moving: boolean
   /** On the way from the entrance to their place. */
   strolling: boolean
+  /** How long they have been on that way. */
+  strolled: number
   hiRemaining: number
   nameRemaining: number
 }
@@ -139,6 +143,7 @@ export class WallModel {
       position: doorSpot(guest.id),
       moving: false,
       strolling: this.loaded,
+      strolled: 0,
       hiRemaining: 0,
       nameRemaining: 0,
     }
@@ -188,7 +193,9 @@ export class WallModel {
       if (actor.strolling) {
         const left = Math.max(Math.abs(dx) / STROLL.x, Math.abs(dy) / STROLL.y)
         share = held ? 0 : left > elapsedMs ? elapsedMs / left : 1
-        if (share === 1 && to === goal) actor.strolling = false
+        if (!held) actor.strolled += elapsedMs
+        // arrived, or caught on a corner they cannot get round: then they are simply put there
+        if ((share === 1 && to === goal) || actor.strolled > GIVE_UP_MS) actor.strolling = false
       }
       actor.moving = away && !held
       actor.position = { x: actor.position.x + dx * share, y: actor.position.y + dy * share }

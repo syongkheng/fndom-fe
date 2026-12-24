@@ -165,20 +165,30 @@ function run(command: Command) {
   sync()
 }
 
+/** A tap that brought the hidden bar up: nobody meant whichever button turned out to be under it. */
+let revealing = false
+
+function onPointerDown() {
+  revealing = !controls.value
+  showControls()
+}
+
 /** A click must not leave the bar held open over the wall; keyboard focus keeps it. */
 function release(event: MouseEvent) {
   if (event.detail) (event.currentTarget as HTMLElement).blur()
 }
 
 function press(event: MouseEvent, command: Command) {
-  run(command)
   release(event)
+  if (event.detail && revealing) return
+  run(command)
   // the bar lies over the couple's way in, so it goes at once when a moment is picked by hand
   if (event.detail && command !== 'lights' && command !== 'stop') hideControls()
 }
 
 function onFullscreen(event: MouseEvent) {
   release(event)
+  if (event.detail && revealing) return
   toggleFullscreen()
 }
 
@@ -291,7 +301,7 @@ onUnmounted(() => {
     class="wall"
     :class="{ 'wall--idle': !controls }"
     @pointermove="showControls"
-    @pointerdown="showControls"
+    @pointerdown="onPointerDown"
   >
     <canvas ref="canvas" class="wall-canvas" role="img" :aria-label="t('guestbook.name')" />
     <p

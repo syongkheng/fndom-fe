@@ -4,7 +4,7 @@ import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, type Pose } from '../couple'
 import { drawEffects, drawProps, sidle, type Show } from '../festivities'
 import { pixel } from '../garden'
-import { APART, coupleAt, Director, FLIGHT_MS, marks, THROW_MS } from '../moments'
+import { APART, coupleArea, coupleAt, Director, FLIGHT_MS, marks, THROW_MS } from '../moments'
 import { floorSpots, lanterns, layoutWorld } from '../world'
 
 const layout = layoutWorld(12, 1512, 982)
@@ -67,6 +67,30 @@ describe('the director', () => {
     expect(director.catcher).toBe(9)
     director.play('bouquet', [], () => 0.5)
     expect(director.catcher).toBeNull()
+  })
+})
+
+describe('notes while the couple move', () => {
+  it('are put away for the march-in, the first dance and the flash, and no other time', () => {
+    const held = MOMENTS.filter((moment) => {
+      const director = new Director()
+      director.play(moment, [])
+      run(director, 5000)
+      return director.holdsNotes
+    })
+    expect(held).toEqual(['march', 'dance', 'photo'])
+  })
+
+  it.each(MOMENTS)('keep off one fixed area that the couple never leave in the %s', (moment) => {
+    const area = coupleArea(moment, stage)
+    expect(coupleArea(moment, stage)).toBe(area)
+    for (let t = 0; t <= MOMENT_MS[moment]; t += 250) {
+      for (const { x, y } of Object.values(coupleAt(moment, t, stage)).slice(0, 2)) {
+        expect(x - COUPLE_WIDTH / 2).toBeGreaterThanOrEqual(area.x - 1)
+        expect(x + COUPLE_WIDTH / 2).toBeLessThanOrEqual(area.x + area.width + 1)
+        expect(y).toBeLessThanOrEqual(area.y + area.height + 1)
+      }
+    }
   })
 })
 

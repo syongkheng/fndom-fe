@@ -74,7 +74,13 @@ onUnmounted(() => {
 <template>
   <div class="guest">
     <header class="guest-head">
-      <h1>{{ store.event?.title || t('guestbook.name') }}</h1>
+      <div class="guest-heading">
+        <h1>{{ store.event?.title || t('guestbook.name') }}</h1>
+        <!-- what is on the screen, said over the title so that nothing below moves under a thumb -->
+        <p class="guest-moment" :class="{ 'guest-moment--on': store.moment }" aria-live="polite">
+          {{ store.moment ? t(`guestbook.controller.moment.${store.moment}`) : '' }}
+        </p>
+      </div>
       <button
         type="button"
         class="bp-btn guest-lang"
@@ -119,13 +125,9 @@ onUnmounted(() => {
           <AvatarSprite :avatar="store.me.guest.avatar" :scale="3" />
           <div class="guest-who">
             <strong>{{ store.me.guest.nickname }}</strong>
-            <!-- what is on the screen, said here so the buttons below never move under a thumb -->
-            <span class="guest-moment" aria-live="polite">{{
-              store.moment ? t(`guestbook.controller.moment.${store.moment}`) : ''
-            }}</span>
           </div>
           <button
-            v-if="!editing && !store.moment && store.me.event.isOpen"
+            v-if="!editing && store.me.event.isOpen"
             type="button"
             class="bp-btn guest-action"
             @click="editing = { ...store.me.guest.avatar }"
@@ -219,14 +221,31 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
+.guest-heading {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* always in the page, so that what appears in it is read out */
 .guest-moment {
+  position: absolute;
+  inset: -6px 0;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 12px;
   font-size: 0.875rem;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--color-heading);
 }
 
-/* kept in the page, so that what appears in it is read out */
+.guest-moment--on {
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius);
+}
 
 .guest-edit {
   display: flex;

@@ -10,12 +10,13 @@ import type { GuestbookCue } from '@/interfaces/Guestbook.model'
 const { t } = useI18n()
 const toast = useToast()
 const store = useGuestbookAdminStore()
-const sending = ref(false)
+/** Requests not yet answered. */
+const pending = ref(0)
 
 const CUES: GuestbookCue[] = [...MOMENTS, 'lights', 'stop']
 
 /** Stop always goes; anything else waits, or a second press would switch the lights straight back. */
-const waiting = (cue: GuestbookCue) => sending.value && cue !== 'stop'
+const waiting = (cue: GuestbookCue) => pending.value > 0 && cue !== 'stop'
 
 /** An expired sign-in says so itself and asks for a new one, so nothing is added to that. */
 const signedOut = (error: unknown) =>
@@ -25,7 +26,7 @@ const signedOut = (error: unknown) =>
 
 async function play(cue: GuestbookCue) {
   if (waiting(cue)) return
-  sending.value = true
+  pending.value++
   try {
     const screens = await store.playMoment(cue)
     if (screens) toast.success(t('guestbook.moments.sent', { n: screens }, screens))
@@ -33,7 +34,7 @@ async function play(cue: GuestbookCue) {
   } catch (error) {
     if (!signedOut(error)) toast.error(t('guestbook.moments.failed'))
   } finally {
-    sending.value = false
+    pending.value--
   }
 }
 </script>

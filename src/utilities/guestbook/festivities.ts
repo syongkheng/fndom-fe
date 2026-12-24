@@ -388,10 +388,12 @@ export function drawEffects(show: Show, catcher: Point | null): void {
     case 'rings':
       if (t > 1100 && t < 6800) {
         const float = still ? 0 : Math.round(Math.sin(t / 400) * 2)
-        bands(p, mid.x, mid.y - 62 + float)
+        // over their heads, or as high as a short screen has room for
+        const high = Math.max(14, mid.y - 62)
+        bands(p, mid.x, high + float)
         for (let i = 0; i < 4 && !still; i++) {
           const angle = t / 600 + (i * Math.PI) / 2
-          const at = { x: mid.x + Math.cos(angle) * 19, y: mid.y - 62 + Math.sin(angle) * 12 }
+          const at = { x: mid.x + Math.cos(angle) * 19, y: high + Math.sin(angle) * 12 }
           sparkle(p, at.x, at.y, 2 + (Math.floor(t / 180 + i) % 2))
         }
       }

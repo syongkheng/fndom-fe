@@ -145,6 +145,13 @@ export type Obstacle = Box & { weight: number; firm?: boolean }
 /** Bubbles hiding each other is worse than anything they could hide in the room. */
 const BUBBLE_WEIGHT = 100
 
+/** A bubble already up does not move for an overlap this shallow: the hop would be worse. */
+const SLIVER = 6
+
+const clashes = (a: Box, b: Box) =>
+  Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > SLIVER &&
+  Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > SLIVER
+
 /** Places to try, in bubble widths and heights from straight above the speaker. */
 const SHIFTS_X = [0, -0.4, 0.4, -0.7, 0.7]
 const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
@@ -170,15 +177,14 @@ export function placeBubble(
     width,
     height,
   })
-  const hidden = (box: Box) =>
-    avoid.reduce((sum, other) => sum + (other.firm ? overlap(box, other) : 0), 0)
+  // what a bubble already up will not stay over: other bubbles, and anything firm
+  const inTheWay = [...taken, ...avoid.filter((other) => other.firm)]
+  const hidden = (box: Box) => inTheWay.reduce((sum, other) => sum + overlap(box, other), 0)
   let kept: Box | undefined
   if (held) {
     const box = fit(anchor.x + held.x, anchor.y + held.y)
-    if (taken.every((other) => !overlap(box, other))) {
-      if (!hidden(box)) return box
-      kept = box
-    }
+    if (!inTheWay.some((other) => clashes(box, other))) return box
+    kept = box
   }
   const x = anchor.x - width / 2
   const y = anchor.y - height
@@ -206,7 +212,7 @@ export function placeBubble(
       bestCost = cost
     }
   }
-  // over something firm it moves only to hide much less of it, or it would hop to and fro
+  // and it moves only to hide much less, or it would swap between two bad places for ever
   return kept && hidden(best) > hidden(kept) / 2 ? kept : best
 }
 

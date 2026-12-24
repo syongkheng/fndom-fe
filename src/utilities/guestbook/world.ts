@@ -107,9 +107,19 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
  * On a strip too short to stand the couple up at 2, it is 1.
  */
 export const pixel = ({ stage }: WorldLayout) =>
-  stage.y + stage.height * 0.88 < 2 * (COUPLE_HEIGHT + 10)
+  coupleFeet(stage) < 2 * (COUPLE_HEIGHT + 2)
     ? 1
     : Math.max(2, Math.round(Math.min(stage.height, stage.width * 0.4) / 90))
+
+/** How far down the screen the couple stand: at the foot of the rotunda. */
+const coupleFeet = (stage: WorldLayout['stage']) => stage.y + stage.height * 0.88
+
+/** The ribbon with the couple's names: just above the floor, or below their feet where that is lower. */
+export function namesRibbon({ stage, floor }: WorldLayout) {
+  // type follows the narrower side, so a tall screen is not all lettering
+  const size = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
+  return { size, y: Math.max(floor.y - size * 0.78, coupleFeet(stage) + size * 0.7) }
+}
 
 /** Where the painted border down each side ends, in from the floor's edge. */
 const border = (layout: WorldLayout) => layout.floor.width * SIDE + 3 * pixel(layout)
@@ -304,7 +314,9 @@ export function floorSpots(layout: WorldLayout): Point[] {
     )
   const free: Point[] = []
   // head room for the largest sprite, so the couple's names are never stood in front of
-  for (let y = floor.y + 23 * scale + 4; y <= entrance.y - 4; y += step) {
+  const ribbon = namesRibbon(layout)
+  const clear = Math.max(floor.y, ribbon.y + ribbon.size * 0.75)
+  for (let y = clear + 23 * scale + 4; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
       if (!hidesFlowers(x, y) && !hidesFountain(x, y) && !hidesLantern(x, y)) free.push({ x, y })
     }

@@ -4,10 +4,10 @@
  */
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookCue, GuestbookMoment } from '@/interfaces/Guestbook.model'
-import { STAND, type Pose } from './couple'
+import { COUPLE_WIDTH, STAND, type Pose } from './couple'
 import { pavilionBox, poolArt, toArt } from './garden'
 import { banquetSpots } from './pavilion'
-import { pixel, type Point, type WorldLayout } from './world'
+import { pixel, type Area, type Point, type WorldLayout } from './world'
 
 /** A breath between moments when the whole day is played through. */
 const GAP_MS = 2000
@@ -35,9 +35,13 @@ export class Director {
     return this.queue.length > 0
   }
 
-  /** While the camera is out, the guests' notes wait. */
+  /**
+   * Whether the guests' notes wait: while the couple travel the room, when a note would have to keep
+   * getting out of their way, and while the camera is out.
+   */
   get holdsNotes(): boolean {
-    return this.moment === 'photo' && this.elapsed > 3200
+    const { moment, elapsed } = this
+    return moment === 'march' || moment === 'dance' || (moment === 'photo' && elapsed > 3200)
   }
 
   play(cue: GuestbookCue, guests: Iterable<number>, random: () => number = Math.random): void {
@@ -67,8 +71,8 @@ export class Director {
 
   tick(elapsedMs: number, guests: Iterable<number>): void {
     if (this.moment) {
-      // whoever was to catch the flowers has been removed: they go to someone else
-      if (this.catcher !== null) {
+      // whoever was to catch the flowers has been removed before they landed: they go to someone else
+      if (this.catcher !== null && this.elapsed < THROW_MS + FLIGHT_MS) {
         const here = [...guests]
         if (!here.includes(this.catcher)) this.catcher = pick(here, Math.random)
       }
@@ -287,4 +291,31 @@ export function coupleAt(
     default:
       return pair(m.home, APART)
   }
+}
+
+const areas = new WeakMap<Marks, Map<string, Area>>()
+
+/**
+ * Everywhere the couple will be while a moment plays, and straight above that, in art pixels. Notes
+ * keep off all of it: following the couple about, they would hop with every step.
+ */
+export function coupleArea(moment: GuestbookMoment, m: Marks, still = false): Area {
+  let known = areas.get(m)
+  if (!known) areas.set(m, (known = new Map()))
+  const key = `${moment} ${still}`
+  let area = known.get(key)
+  if (!area) {
+    let left = Infinity
+    let right = -Infinity
+    let foot = 0
+    for (let t = 0; t <= MOMENT_MS[moment]; t += 100) {
+      const { bride, groom } = coupleAt(moment, t, m, still)
+      left = Math.min(left, bride.x - COUPLE_WIDTH / 2, groom.x - COUPLE_WIDTH / 2)
+      right = Math.max(right, bride.x + COUPLE_WIDTH / 2, groom.x + COUPLE_WIDTH / 2)
+      foot = Math.max(foot, bride.y, groom.y)
+    }
+    // to the top of the screen, or a note above them would trail its tail down through their faces
+    known.set(key, (area = { x: left, y: 0, width: right - left, height: foot }))
+  }
+  return area
 }

@@ -15,9 +15,9 @@ const ADMIN = ApiRoute.GUESTBOOK.ADMIN
 
 type Changes = { title?: string; tableCount?: number; isOpen?: boolean; isPaused?: boolean }
 
-/** The signed-in owner's guestbooks, and the one being managed. */
 const CUE_TIMEOUT_MS = 10_000
 
+/** The signed-in owner's guestbooks, and the one being managed. */
 export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const guestbooks = ref<GuestbookSummary[]>([])
   const maxGuestbooks = ref(0)

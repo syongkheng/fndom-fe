@@ -34,7 +34,7 @@ import {
 import { drawWater } from './fountain'
 import { paintGarden, pavilionBox, pixel, poolArt, toArt } from './garden'
 import { FONT, ribbon, roundBox, sign, STATIONERY } from './lettering'
-import { coupleAt, marks, type Couple, type Marks } from './moments'
+import { coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
 import { paintNight, type Lamp } from './night'
 import { brush } from './paint'
 import { pavilionLights } from './pavilion'
@@ -43,6 +43,7 @@ import {
   centrepiece,
   crowdScale,
   lanterns,
+  namesRibbon,
   solids,
   tableRadius,
   type Cell,
@@ -275,13 +276,7 @@ export function drawFrame(
   )
 
   // the couple's names, on a ribbon at the foot of their steps
-  // type follows the narrower side, so a tall screen is not all lettering
-  const titleSize = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
-  // on a strip too short for them to stand clear above it, it drops below their feet
-  const titleY = Math.max(
-    layout.floor.y - titleSize * 0.78,
-    stageMarks.home.y * u + titleSize * 0.7,
-  )
+  const { size: titleSize, y: titleY } = namesRibbon(layout)
   ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
@@ -317,26 +312,22 @@ export function drawFrame(
   })
   obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
   obstacles.push({ ...solids(layout)[0], weight: 2 })
-  // while a moment plays, the couple and what they are using are what the room is watching: a note
-  // already up moves off them too
-  const watched = director.moment !== null
-  for (const { x, y } of [couple.bride, couple.groom]) {
-    const top = (y - 46) * u
-    const body = { x: (x - 14) * u, y: top, width: 28 * u, height: 46 * u }
-    obstacles.push({ ...body, weight: watched ? 60 : 8, firm: watched })
-    // nor straight above them, where a note's tail would run down through their faces
-    const above = { x: (x - 8) * u, y: 0, width: 16 * u, height: top }
-    if (watched) obstacles.push({ ...above, weight: 60, firm: true })
-  }
-  const table =
-    director.moment === 'cake'
-      ? stageMarks.cake
-      : director.moment === 'toast'
-        ? stageMarks.tower
-        : null
-  if (table) {
-    const box = { x: (table.x - 18) * u, y: (table.y - 50) * u, width: 36 * u, height: 50 * u }
-    obstacles.push({ ...box, weight: 60, firm: true })
+  // while a moment plays, the couple are what the room is watching: notes keep off wherever it will
+  // take them, and off the champagne as it is poured
+  if (director.moment) {
+    const { x, y, width, height } = coupleArea(director.moment, stageMarks, still)
+    const area = { x: x * u, y: y * u, width: width * u, height: height * u }
+    obstacles.push({ ...area, weight: 60, firm: true })
+    if (director.moment === 'toast') {
+      const { tower } = stageMarks
+      const pour = { x: (tower.x - 18) * u, y: (tower.y - 50) * u, width: 36 * u, height: 50 * u }
+      obstacles.push({ ...pour, weight: 60, firm: true })
+    }
+  } else {
+    for (const { x, y } of [couple.bride, couple.groom]) {
+      const body = { x: (x - 14) * u, y: (y - 46) * u, width: 28 * u, height: 46 * u }
+      obstacles.push({ ...body, weight: 8 })
+    }
   }
   const sparklers: { id: number; x: number; head: number }[] = []
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
@@ -355,7 +346,8 @@ export function drawFrame(
     // their legs move while they are on their way aside, or back
     const stepping = !!last && Math.abs(by - last.by) > 0.05
     const cheer = cheerOf(director, id, still)
-    anchors.set(id, { x, head: y - (23 + cheer.lift) * scale })
+    // from where they stand, not the top of a hop, so their note does not hop with them
+    anchors.set(id, { x, head: y - 23 * scale })
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, head: y - (23 + cheer.lift) * scale })
     obstacles.push({
       x: x - 8 * scale,
