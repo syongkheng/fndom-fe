@@ -118,6 +118,26 @@ const router = createRouter({
       component: () => import('../components/views/bus/HomeView.vue'),
     },
     {
+      // Wedding guestbook, guest's phone: public, reached by the table QR. bare: no app chrome or sign-in check.
+      path: '/g/:token',
+      name: 'guestbook-guest',
+      component: () => import('../components/views/guestbook/GuestView.vue'),
+      meta: { bare: true },
+    },
+    {
+      // LED screen: the wall key is in the #fragment, which is never sent to a server.
+      path: '/guestbook/wall',
+      name: 'guestbook-wall',
+      component: () => import('../components/views/guestbook/WallView.vue'),
+      meta: { bare: true },
+    },
+    {
+      path: '/guestbook/admin',
+      name: 'guestbook-admin',
+      component: () => import('../components/views/guestbook/GuestbookAdminView.vue'),
+      beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
+    },
+    {
       // Public privacy policy (linked from the footer).
       path: '/privacy',
       name: 'privacy',

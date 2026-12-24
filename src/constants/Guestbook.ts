@@ -1,0 +1,43 @@
+/** Keep in sync with qindom src/guestbook/Guestbook.constants.ts and docs/guestbook-protocol.md. */
+export const AVATAR_PARTS = {
+  hair: ['short', 'long', 'bob', 'bun', 'ponytail', 'curly', 'spiky', 'bald'],
+  top: ['tshirt', 'shirt', 'suit', 'dress', 'hoodie'],
+  bottom: ['trousers', 'shorts', 'skirt'],
+  accessory: ['none', 'glasses', 'cap', 'flower', 'bowtie'],
+} as const
+
+/** Curated colours; selfie averages are snapped to these. */
+export const SKIN_PALETTE = ['#fbe0cc', '#f1c7a3', '#dfa779', '#c4895a', '#9a6440', '#6e4430']
+export const HAIR_PALETTE = [
+  '#1c1716',
+  '#3b2a20',
+  '#6b4630',
+  '#a5693c',
+  '#d9ac62',
+  '#8b8a8c',
+  '#b4452f',
+  '#3f4f8f',
+]
+export const CLOTHES_PALETTE = [
+  '#f4f1ea',
+  '#2a2a33',
+  '#7a7f8c',
+  '#c0392b',
+  '#e98fa6',
+  '#e0902f',
+  '#e8c547',
+  '#4a8c5c',
+  '#3f8ea3',
+  '#3b5ba9',
+  '#7a55a3',
+  '#8b5e3c',
+]
+
+export const NICKNAME_MAX_LENGTH = 20
+export const PUBLIC_TEXT_MAX_LENGTH = 100
+export const PRIVATE_TEXT_MAX_LENGTH = 500
+export const TITLE_MAX_LENGTH = 100
+export const MAX_TABLE_COUNT = 50
+
+export const CLOSE_REPLACED = 4000
+export const CLOSE_UNAUTHORISED = 4401

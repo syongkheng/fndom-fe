@@ -1,6 +1,7 @@
 import { StorageUtils } from '@/utilities/StorageUtils'
 import { Breakpoint } from '@/constants/Breakpoint'
 import { ApiRoute } from '@/constants/ApiRoute'
+import { redactPath } from '@/utilities/guestbook/redact'
 
 const BASE_URL = (import.meta.env.VITE_SERVER_BASE_URL as string | undefined) ?? 'http://localhost:3000'
 const ENDPOINT = `${BASE_URL}${ApiRoute.ANALYTICS.COLLECT}`
@@ -38,8 +39,8 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
     event,
     sessionId: StorageUtils.getVisitorSessionId(),
     timestamp: Date.now(),
-    page: window.location.pathname,
-    referrer: document.referrer,
+    page: redactPath(window.location.pathname),
+    referrer: redactPath(document.referrer),
     screen: currentScreen(),
     properties,
   }

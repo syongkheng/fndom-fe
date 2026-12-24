@@ -1,11 +1,13 @@
 import { onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Analytics } from '@/analytics/events'
+import { redactPath } from '@/utilities/guestbook/redact'
 
 export function usePageTracking() {
   const router = useRouter()
   const stop = router.afterEach((to) => {
-    Analytics.pageView(to.path, String(to.name ?? to.path))
+    const path = redactPath(to.path)
+    Analytics.pageView(path, String(to.name ?? path))
   })
   onUnmounted(stop)
 }

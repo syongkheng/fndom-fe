@@ -80,6 +80,15 @@ onMounted(async () => {
         <div class="admin-card-arrow">→</div>
       </div>
 
+      <div class="admin-card" @click="router.push('/guestbook/admin')">
+        <div class="admin-card-icon"><AppIcon name="clipboard" /></div>
+        <div class="admin-card-body">
+          <div class="admin-card-title">{{ t('guestbook.name') }}</div>
+          <div class="admin-card-desc">{{ t('guestbook.admin.cardDesc') }}</div>
+        </div>
+        <div class="admin-card-arrow">→</div>
+      </div>
+
       <div class="admin-card" @click="router.push('/admin/analytics-access')">
         <div class="admin-card-icon"><AppIcon name="target" /></div>
         <div class="admin-card-body">

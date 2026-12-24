@@ -62,6 +62,27 @@ export const ApiRoute = {
     /** WebSocket path, joined onto VITE_SERVER_BASE_URL with ws(s):// */
     WS_DASHBOARD: `/camera/ws/dashboard`,
   },
+  GUESTBOOK: {
+    JOIN: (token: string) => `/guestbook/join/${encodeURIComponent(token)}`,
+    ME: `/guestbook/me`,
+    AVATAR: `/guestbook/me/avatar`,
+    MESSAGES: `/guestbook/me/messages`,
+    /** WebSocket paths, joined onto VITE_SERVER_BASE_URL with ws(s):// */
+    WS_PHONE: `/guestbook/ws/phone`,
+    WS_WALL: `/guestbook/ws/wall`,
+    ADMIN: {
+      EVENT: `/guestbook/admin/event`,
+      ROTATE_JOIN_LINK: `/guestbook/admin/event/rotate-join-link`,
+      ROTATE_WALL_KEY: `/guestbook/admin/event/rotate-wall-key`,
+      GUESTS: `/guestbook/admin/guests`,
+      REMOVE_GUEST: (id: number) => `/guestbook/admin/guests/${id}/delete`,
+      MESSAGES: `/guestbook/admin/messages`,
+      HIDE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/hide`,
+      UNHIDE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/unhide`,
+      DELETE_MESSAGE: (id: number) => `/guestbook/admin/messages/${id}/delete`,
+      EXPORT: `/guestbook/admin/export`,
+    },
+  },
   APPLEPAY: {
     GET_ALL: `/applepay`,
     CREATE: `/applepay`,

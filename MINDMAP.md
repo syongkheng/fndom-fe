@@ -43,7 +43,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── ROUTER (src/router/index.ts)  — 21 active routes
+├── ROUTER (src/router/index.ts)  — 24 active routes
 │   │
 │   ├── PUBLIC (no auth)
 │   │   ├── /                      home → dashboard/DashboardView — the Awense workbench. PUBLIC, no
@@ -64,6 +64,14 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
+│   ├── /g/:token?t=<table>    guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone:
+│   │     notice, nickname, AvatarBuilder (+ on-device selfie colours), MessageForm (screen text 100 /
+│   │     secret note 500, 3 sends), PhoneController (hold-to-walk, say hi / greeting).
+│   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
+│   │     world; `?demo[&tables=n]` rehearses with fake guests. Contract: qindom/docs/guestbook-protocol.md.
+│   │     (/guestbook/admin, SYSTEM_R5, is under Admin.)
+│   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
+│   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
@@ -156,6 +164,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │   │   ├── /admin                 admin → AdminView
 │   │   ├── /admin/users           admin-users → UserManagementView
+│   │   ├── /guestbook/admin       guestbook-admin → guestbook/GuestbookAdminView (card on /admin):
+│   │   │       SessionSettings, SessionLinks (wall link + printable table QRs, `qrcode`), ModerationList
 │   │   └── /admin/features        admin-features → FeatureFlagView
 │   │
 │   └── COMMENTED OUT
@@ -166,7 +176,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── authGuard            — check JWT token present
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
-├── STORES (src/stores/)  — 9 Pinia stores
+├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
+│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement), world (table layout, walking),
+│     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
+│     socket (reconnect; no retry on 4000/4401), demo, text, links. Constants: constants/Guestbook.ts
+│
+├── STORES (src/stores/)  — 11 Pinia stores
+│   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), stored guest token
+│   │         (StorageKey.GUESTBOOK_GUEST_TOKEN), REST + /guestbook/ws/phone.
+│   ├── guestbookAdmin.ts   — organiser: session, guests, messages, rotate links, CSV export (server-built).
 │   ├── authentication.ts   — login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
