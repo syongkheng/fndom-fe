@@ -11,15 +11,27 @@ import zh from '@/locales/zh'
 import { randomAvatar } from '../avatar'
 import { BubbleQueue, bubbleProgress, placeBubble, placeNames, uncrowdedNames } from '../bubbles'
 import { createDemo } from '../demo'
-import { aisleTop, archBox } from '../entrance'
-import { noise, pergolaBox } from '../garden'
+import { archBox } from '../entrance'
+import { noise, pavilionBox } from '../garden'
 import { joinLink, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
 import { avatarPixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
 import { isBlank, textLength, truncate, wrapText } from '../text'
 import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
-import { crowdScale, doorSpot, floorSpots, layoutWorld, tableRadius, walkFloor } from '../world'
+import {
+  crowdScale,
+  doorSpot,
+  floorSpots,
+  inside,
+  layoutWorld,
+  SIDE,
+  solids,
+  tableRadius,
+  walkFloor,
+  walls,
+  wayTo,
+} from '../world'
 
 const message = (id: number, guestId = id) => ({
   id,
@@ -116,23 +128,27 @@ describe('world', () => {
     }
   })
 
+  it('keeps people readable on a large screen, however many tables', () => {
+    expect(layoutWorld(50, 1512, 982).scale).toBeGreaterThanOrEqual(2)
+  })
+
   it('walks across the floor, but not off it or onto the stage', () => {
     let at = { x: 0.5, y: 0.5 }
     for (let i = 0; i < 40; i++) at = walkFloor(walkFloor(at, 'up', 0.2), 'left', 0.2)
-    expect(at).toEqual({ x: 0.015, y: 0.2 })
+    expect(at).toEqual({ x: SIDE, y: 0.2 })
     // one step back moves at once, with no dead zone at the edge
     expect(walkFloor(at, 'right', 0.2).x).toBeGreaterThan(at.x)
   })
 })
 
 describe('bubbles', () => {
-  it('shows at most five, queues the rest and expires them after ten seconds', () => {
+  it('shows at most three, queues the rest and expires them after ten seconds', () => {
     const queue = new BubbleQueue()
     for (let i = 1; i <= 7; i++) queue.push(message(i))
     queue.tick(0, [])
-    expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2, 3, 4, 5])
+    expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2, 3])
     queue.tick(BUBBLE_MS, [])
-    expect(queue.visible.map((b) => b.messageId)).toEqual([6, 7])
+    expect(queue.visible.map((b) => b.messageId)).toEqual([4, 5, 6])
   })
 
   it('lets each message of a guest finish before the next, dropping none', () => {
@@ -160,7 +176,7 @@ describe('bubbles', () => {
     for (let i = 1; i <= 8; i++) queue.greet(message(i))
     queue.greet(message(1))
     queue.tick(0, [])
-    expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2, 3])
+    expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2])
     queue.push(message(20))
     queue.tick(1, [])
     expect(queue.visible.map((b) => b.messageId)).toContain(20)
@@ -386,13 +402,6 @@ describe('the way in', () => {
       expect(floor.y + spot.y * floor.height).toBeLessThanOrEqual(arch.y)
     }
   })
-
-  it('stops the runner below a table that is in its way', () => {
-    const clear = layoutWorld(12, 1512, 982)
-    expect(aisleTop(clear, 40)).toBe(clear.stage.y + clear.stage.height)
-    const blocked = layoutWorld(1, 1512, 982)
-    expect(aisleTop(blocked, 40)).toBeGreaterThan(blocked.cells[0].cy)
-  })
 })
 
 describe('the garden', () => {
@@ -406,13 +415,55 @@ describe('the garden', () => {
   it.each([
     [1, 1920, 1080],
     [50, 800, 1280],
-  ])('keeps the pergola on the stage, below the title (%i, %i×%i)', (n, w, h) => {
+  ])('keeps the rotunda on the stage, below the title (%i, %i×%i)', (n, w, h) => {
     const layout = layoutWorld(n, w, h)
     const { stage } = layout
-    const box = pergolaBox(layout)
+    const box = pavilionBox(layout)
     expect(box.x).toBeGreaterThan(stage.x)
     expect(box.x + box.width).toBeLessThan(stage.x + stage.width)
     expect(box.y).toBeGreaterThan(stage.y + stage.height * 0.25)
     expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height)
+  })
+})
+
+describe('the walk and its fountain', () => {
+  it.each([
+    [1, 1920, 1080],
+    [12, 1512, 982],
+    [50, 800, 1280],
+  ])('keeps tables and standing places off the fountain (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    const [pool] = solids(layout)
+    for (const cell of layout.cells) {
+      const { rx } = tableRadius(cell)
+      expect(cell.cx + rx <= pool.x || cell.cx - rx >= pool.x + pool.width).toBe(true)
+    }
+    const barriers = walls(layout)
+    for (const spot of floorSpots(layout)) {
+      expect(barriers.some((wall) => inside(spot, wall))).toBe(false)
+    }
+  })
+
+  it('walks round a wall that is in the way', () => {
+    const wall = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 }
+    let at = { x: 0.5, y: 0.97 }
+    const goal = { x: 0.55, y: 0.2 }
+    for (let leg = 0; leg < 3; leg++) at = wayTo(at, goal, [wall])
+    expect(at).toEqual(goal)
+    expect(wayTo({ x: 0.5, y: 0.97 }, goal, [wall]).x).toBeGreaterThan(0.6)
+  })
+})
+
+describe('a compact bubble', () => {
+  const size = { width: 300, height: 100 }
+  const bounds = { width: 1500, height: 1000 }
+  const anchor = { x: 700, y: 600 }
+
+  it('would rather cover a little than stray far from its speaker', () => {
+    // a sliver of something right above the speaker, with clear room only well away from it
+    const table = { x: 0, y: 590, width: 1500, height: 5, weight: 3 }
+    const wall = { x: 0, y: 200, width: 1500, height: 300, weight: 3 }
+    const box = placeBubble(anchor, size, bounds, [], [table, wall])
+    expect(Math.abs(box.y - (anchor.y - size.height))).toBeLessThanOrEqual(size.height)
   })
 })

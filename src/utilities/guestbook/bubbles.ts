@@ -2,14 +2,14 @@
 import { BUBBLE_MS, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
 import type { GuestbookWallMessage } from '@/interfaces/Guestbook.model'
 
-export const MAX_BUBBLES = 5
+export const MAX_BUBBLES = 3
 /** Old messages brought back while nothing new is waiting. */
 const IDLE_BUBBLES = 2
 const IDLE_GAP_MS = 4000
 /** A message that just left the screen is not brought straight back. */
 const REPEAT_GAP_MS = 15_000
 /** Greetings leave room for new messages, and one guest cannot keep pressing theirs up. */
-const MAX_GREETINGS = 3
+const MAX_GREETINGS = 2
 
 export interface Bubble {
   messageId: number
@@ -147,8 +147,8 @@ const SHIFTS_X = [0, -0.4, 0.4, -0.7, 0.7]
 const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
 
 /**
- * Puts a box above its speaker, inside the screen. It takes the nearest place that covers nothing;
- * where there is no such room, the one that covers least. A bubble already up passes `held`, its
+ * Puts a box above its speaker, inside the screen. It takes a place close by that covers nothing;
+ * failing that, it weighs what a place would cover against how far it strays from the speaker. A bubble already up passes `held`, its
  * offset from the speaker, and stays there unless another bubble is in the way: guests walking about
  * must not make it hop.
  */
@@ -188,7 +188,8 @@ export function placeBubble(
     const covered =
       taken.reduce((sum, other) => sum + overlap(box, other) * BUBBLE_WEIGHT, 0) +
       avoid.reduce((sum, other) => sum + overlap(box, other) * other.weight, 0)
-    if (covered === 0) return box
+    // a clear place is only worth it if it is close: a long tail is hard to follow
+    if (covered === 0 && distance <= height * 2) return box
     // straying costs too, or a crowded room would send bubbles far off to cover a little less
     const cost = covered + distance * width
     if (cost < bestCost) {

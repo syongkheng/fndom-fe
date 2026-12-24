@@ -8,7 +8,7 @@ import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import { WallModel } from '@/utilities/guestbook/wallModel'
-import { floorSpots, layoutWorld, type WorldLayout } from '@/utilities/guestbook/world'
+import { floorSpots, layoutWorld, type WorldLayout, walls } from '@/utilities/guestbook/world'
 
 const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
@@ -91,7 +91,7 @@ function relayout() {
   el.height = Math.round(size.height * ratio)
   layout = layoutWorld(model.state.tableCount, size.width, size.height)
   // as high as an avatar may stand with its head still off the stage
-  model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height)
+  model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height, walls(layout))
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width

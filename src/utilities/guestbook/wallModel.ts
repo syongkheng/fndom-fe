@@ -7,7 +7,7 @@ import type {
 } from '@/interfaces/Guestbook.model'
 import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
-import { doorSpot, walkFloor, type Point } from './world'
+import { doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './world'
 
 /** How long a name is sure to show after its guest moved, waved or spoke. */
 const NAME_MS = 6000
@@ -38,10 +38,12 @@ export class WallModel {
   /** Standing places and the highest an avatar may stand, once the screen is laid out. */
   private spots: Point[] = []
   private top = 0
+  private walls: Area[] = []
 
-  setFloor(spots: Point[], top: number): void {
+  setFloor(spots: Point[], top: number, walls: Area[] = []): void {
     this.spots = spots
     this.top = top
+    this.walls = walls
     for (const actor of this.actors.values()) {
       if (!actor.strolling) actor.position = this.target(actor)
     }
@@ -138,7 +140,9 @@ export class WallModel {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
       // a press takes over from the stroll, from wherever it has got to
       const from = actor.strolling ? actor.position : this.target(actor)
-      actor.walkedTo = walkFloor(from, action, this.top)
+      const next = walkFloor(from, action, this.top)
+      // a press into the fountain or a hedge goes nowhere
+      actor.walkedTo = this.walls.some((wall) => inside(next, wall)) ? from : next
       actor.strolling = false
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
@@ -154,7 +158,8 @@ export class WallModel {
   tick(elapsedMs: number): void {
     const glide = Math.min(1, elapsedMs / 180)
     for (const actor of this.actors.values()) {
-      const to = this.target(actor)
+      const goal = this.target(actor)
+      const to = actor.strolling ? wayTo(actor.position, goal, this.walls) : goal
       const dx = to.x - actor.position.x
       const dy = to.y - actor.position.y
       const away = Math.abs(dx) + Math.abs(dy) > 0.005
@@ -163,7 +168,7 @@ export class WallModel {
       if (actor.strolling) {
         const left = Math.max(Math.abs(dx) / STROLL.x, Math.abs(dy) / STROLL.y)
         share = held ? 0 : left > elapsedMs ? elapsedMs / left : 1
-        if (share === 1) actor.strolling = false
+        if (share === 1 && to === goal) actor.strolling = false
       }
       actor.moving = away && !held
       actor.position = { x: actor.position.x + dx * share, y: actor.position.y + dy * share }

@@ -1,6 +1,7 @@
 /**
- * Layout of the wall world: a stage for the couple, tables as scenery in a grid that reflows to any
- * screen, the entrance, and the floor the guests stand on.
+ * Layout of the wall world: a stage for the couple, a walk with a fountain down the middle, tables as
+ * scenery in a grid either side that reflows to any screen, the entrance, and the floor the guests
+ * stand on.
  */
 
 import { VASE_HEIGHT, VASE_WIDTH } from './vase'
@@ -17,6 +18,17 @@ export interface Cell {
   width: number
   height: number
 }
+
+/** A rectangle, in pixels or in floor fractions. */
+export interface Area {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The share of the floor's width each side border takes; nobody stands or walks in it. */
+export const SIDE = 0.05
 
 export interface WorldLayout {
   stage: { x: number; y: number; width: number; height: number }
@@ -46,36 +58,46 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
     height: doorHeight,
   }
   const areaHeight = floor.height - doorHeight
+  // the walk down the middle, and the width left for tables on each side of it
+  const walk = Math.round(Math.min(width * 0.2, height * 0.3))
+  const half = (floor.width * (1 - SIDE * 2) - walk) / 2
 
-  // the column count whose cells hold the largest 6:5 box
+  // the column count per side whose cells hold the largest 6:5 box
   let columns = 1
   let best = 0
-  for (let c = 1; c <= tableCount; c++) {
-    const rows = Math.ceil(tableCount / c)
-    const fit = Math.min(areaWidth / c / 1.2, areaHeight / rows)
+  for (let c = 1; c <= Math.ceil(tableCount / 2); c++) {
+    const rows = Math.ceil(tableCount / (c * 2))
+    const fit = Math.min(half / c / 1.2, areaHeight / rows)
     if (fit > best) {
       best = fit
       columns = c
     }
   }
-  const rows = Math.max(1, Math.ceil(tableCount / columns))
-  const cellWidth = Math.min(areaWidth / columns, (areaHeight / rows) * 1.8)
+  const rows = Math.max(1, Math.ceil(tableCount / (columns * 2)))
+  const cellWidth = Math.min(half / columns, (areaHeight / rows) * 1.8)
   const cellHeight = areaHeight / rows
 
   const cells: Cell[] = []
   for (let i = 0; i < tableCount; i++) {
-    const row = Math.floor(i / columns)
-    // the last row is centred
-    const inRow = Math.min(columns, tableCount - row * columns)
-    const left = (width - inRow * cellWidth) / 2
+    const row = Math.floor(i / (columns * 2))
+    const at = i % (columns * 2)
+    // a short last row is shared between the sides, and each side is centred
+    const inRow = Math.min(columns * 2, tableCount - row * columns * 2)
+    const onLeft = Math.ceil(inRow / 2)
+    const side = at < onLeft ? -1 : 1
+    const count = side < 0 ? onLeft : inRow - onLeft
+    const index = side < 0 ? at : at - onLeft
+    const centre = width / 2 + side * (walk / 2 + half / 2)
     cells.push({
-      cx: left + ((i % columns) + 0.5) * cellWidth,
+      cx: centre + (index - (count - 1) / 2) * cellWidth,
       cy: top + (row + 0.5) * cellHeight,
       width: cellWidth,
       height: cellHeight,
     })
   }
-  const scale = Math.max(1, Math.min(5, Math.floor(Math.min(cellWidth / 70, cellHeight / 60))))
+  const fits = Math.min(5, Math.floor(Math.min(cellWidth / 70, cellHeight / 60)))
+  // however many tables there are, a large screen keeps people big enough to make out
+  const scale = Math.max(1, fits, Math.min(2, Math.floor(Math.min(width, height) / 450)))
   return { stage, cells, floor, entrance, scale }
 }
 
@@ -92,6 +114,62 @@ export function centrepiece(cell: Cell) {
   const width = VASE_WIDTH * scale
   const height = VASE_HEIGHT * scale
   return { x: cell.cx - width / 2, y: bottom - height, width, height, scale, bottom }
+}
+
+/** The round pool in the middle of the walk; its upper bowl stands about `rx` × 0.85 above it. */
+export function fountain({ floor, entrance }: WorldLayout) {
+  const width = floor.x * 2 + floor.width
+  const height = floor.y + floor.height + floor.x
+  const rx = Math.min(width * 0.2, height * 0.3) * 0.4
+  return { cx: width / 2, cy: floor.y + (entrance.y - floor.y) * 0.54, rx, ry: rx * 0.46 }
+}
+
+/** What nobody may stand in: the fountain, and the hedges either side of the entrance. */
+export function solids(layout: WorldLayout): Area[] {
+  const { floor, entrance } = layout
+  const { cx, cy, rx, ry } = fountain(layout)
+  const hedgeTop = entrance.y + entrance.height * 0.3
+  const hedge = (x: number, width: number) => ({
+    x,
+    y: hedgeTop,
+    width,
+    height: floor.y + floor.height - hedgeTop,
+  })
+  return [
+    { x: cx - rx * 1.05, y: cy - rx * 0.85, width: rx * 2.1, height: rx * 0.85 + ry },
+    hedge(floor.x, entrance.x - floor.x),
+    hedge(entrance.x + entrance.width, floor.x + floor.width - entrance.x - entrance.width),
+  ]
+}
+
+/** The solids as guests' feet meet them: in floor fractions, widened by half a sprite. */
+export function walls(layout: WorldLayout): Area[] {
+  const { floor, scale } = layout
+  const half = 7 * Math.min(scale, 3)
+  return solids(layout).map((area) => ({
+    x: (area.x - half - floor.x) / floor.width,
+    y: (area.y - floor.y) / floor.height,
+    width: (area.width + half * 2) / floor.width,
+    height: (area.height + 4) / floor.height,
+  }))
+}
+
+export const inside = ({ x, y }: Point, area: Area) =>
+  x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height
+
+/** The next point to head for on the way from `from` to `to`, going round any wall between. */
+export function wayTo(from: Point, to: Point, barriers: Area[]): Point {
+  const crosses = (a: Point, b: Point, wall: Area) =>
+    Array.from({ length: 41 }, (_, i) => i / 40).some((t) =>
+      inside({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, wall),
+    )
+  const wall = barriers.find((area) => crosses(from, to, area))
+  if (!wall) return to
+  // round the side the destination is on: the near corner first, then the far one
+  const x = to.x < wall.x + wall.width / 2 ? wall.x - 0.005 : wall.x + wall.width + 0.005
+  const below = { x, y: wall.y + wall.height + 0.005 }
+  const above = { x, y: wall.y - 0.005 }
+  return crosses(from, above, wall) ? below : above
 }
 
 /** A crowded floor draws everyone smaller, but never below 2 where the screen allows it. */
@@ -114,9 +192,10 @@ const MAX_SPOTS = 500
  * Standing places among the tables, in floor fractions. Each is the free point farthest from those
  * before it, so the first hundred already cover the room and later guests fill the gaps.
  */
-export function floorSpots({ floor, entrance, cells, scale }: WorldLayout): Point[] {
+export function floorSpots(layout: WorldLayout): Point[] {
+  const { floor, entrance, cells, scale } = layout
   const size = Math.min(scale, 3)
-  const margin = floor.width * 0.03
+  const margin = floor.width * SIDE
   const step = Math.max(6, Math.round(floor.width / 120))
   // a guest standing here would hide the flowers
   const hidesFlowers = (x: number, y: number) =>
@@ -129,10 +208,21 @@ export function floorSpots({ floor, entrance, cells, scale }: WorldLayout): Poin
           y > vase.y &&
           y < vase.bottom + 23 * size,
       )
+  const pool = solids(layout)[0]
+  const hidesFountain = (x: number, y: number) =>
+    inside(
+      { x, y },
+      {
+        x: pool.x - 8 * size,
+        y: pool.y,
+        width: pool.width + 16 * size,
+        height: pool.height + 23 * size,
+      },
+    )
   const free: Point[] = []
   for (let y = floor.y + 23 * size + 4; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
-      if (!hidesFlowers(x, y)) free.push({ x, y })
+      if (!hidesFlowers(x, y) && !hidesFountain(x, y)) free.push({ x, y })
     }
   }
 
@@ -154,7 +244,6 @@ export function floorSpots({ floor, entrance, cells, scale }: WorldLayout): Poin
 }
 
 const STEP = { x: 0.03, y: 0.045 }
-const EDGE = 0.015
 
 /** One step from `from` across the floor; `top` keeps a guest off the stage. */
 export function walkFloor(
@@ -165,7 +254,7 @@ export function walkFloor(
   const dx = direction === 'left' ? -STEP.x : direction === 'right' ? STEP.x : 0
   const dy = direction === 'up' ? -STEP.y : direction === 'down' ? STEP.y : 0
   return {
-    x: Math.max(EDGE, Math.min(1 - EDGE, from.x + dx)),
+    x: Math.max(SIDE, Math.min(1 - SIDE, from.x + dx)),
     y: Math.max(top, Math.min(1, from.y + dy)),
   }
 }

@@ -187,8 +187,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
 │     movement, bubbles), bubbles (max 5, queue, idle rotation, placement clear of
-│     tables/guests, countdown ring), world (scenery tables, entrance, standing places
-│     among the tables, walking), vase (a different flower centrepiece per table), garden (dusk sky, hedges, lawn, pergola, beds), entrance (petal aisle, flower arch,
+│     tables/guests, countdown ring), world (scenery tables either side of the walk, entrance, fountain/hedge walls, standing places
+│     among the tables, walking), vase (a different flower centrepiece per table), garden (sky, cypresses, rotunda stage, lawns, paved walk, fountain, hedges), entrance (steps, flower arch,
 │     stands; both drawn once into the backdrop),
 │     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
 │     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts

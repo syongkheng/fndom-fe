@@ -14,26 +14,32 @@ import { drawAvatar } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
 import { archBox, drawEntrance } from './entrance'
-import { drawGarden } from './garden'
+import { drawGarden, drawWater } from './garden'
 import { drawVase } from './vase'
-import { centrepiece, crowdScale, tableRadius, type Cell, type WorldLayout } from './world'
+import { centrepiece, crowdScale, solids, tableRadius, type Cell, type WorldLayout } from './world'
 
 export const FONT = "'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif"
 
 /** A fixed, muted evening palette: the wall is a backdrop, whatever theme the app uses. */
 const C = {
   light: '#f5d89a',
-  cloth: '#d9d0c3',
-  clothShade: '#b3a898',
+  cloth: '#e6dcc6',
+  clothShade: '#b9ac92',
+  clothDeep: '#968a74',
   mat: '#8f9c7c',
-  shadow: '#2c412f',
-  ink: '#1d1a22',
-  name: '#f4eff9',
-  bubble: '#fbf4e8',
-  bubbleName: '#9a4a63',
-  ringTrack: '#dcc6ac',
+  shadow: '#3f573b',
+  ink: '#1d241f',
+  pill: 'rgba(24, 34, 28, 0.78)',
+  name: '#f6f1e4',
+  bubble: 'rgba(251, 244, 232, 0.75)',
+  bubbleEdge: 'rgba(74, 68, 56, 0.75)',
+  ringTrack: '#c2a886',
   ringArc: '#c4361f',
 }
+
+/** A note's padding and countdown radius, in font sizes. */
+const PAD = 0.45
+const RING = 0.36
 
 const BRIDE: GuestbookAvatar = {
   hair: 'bun',
@@ -77,7 +83,8 @@ function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number): vo
   }
   // shadow on the grass, the cloth's fall, its top, and a sage mat so pale vases show
   ellipse(cell.cy + ry * 0.55, C.shadow, 1.08)
-  ellipse(cell.cy + ry * 0.4, C.clothShade)
+  ellipse(cell.cy + ry * 0.4, C.clothDeep)
+  ellipse(cell.cy + ry * 0.24, C.clothShade)
   ellipse(cell.cy, C.cloth)
   ellipse(cell.cy + ry * 0.12, C.mat, 0.55)
   const vase = centrepiece(cell)
@@ -108,17 +115,16 @@ export function drawFrame(
   const { stage, cells } = layout
   const scale = crowdScale(layout, model.actors.size)
 
+  drawWater(ctx, layout, timeMs)
+
   const door = layout.entrance
-  ctx.fillStyle = C.light
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = `800 ${Math.round(Math.max(14, door.height * 0.18))}px ${FONT}`
   const arch = archBox(layout)
-  outlined(
+  plaque(
     ctx,
     labels.entrance,
     arch.x + arch.width / 2,
     door.y + door.height * 0.74,
+    Math.round(Math.max(14, door.height * 0.18)),
     arch.width / 2,
   )
 
@@ -128,11 +134,9 @@ export function drawFrame(
   const breath = Math.floor(timeMs / 700) % 2
   drawAvatar(ctx, BRIDE, size.width / 2 - 9 * coupleScale, floor - breath, coupleScale)
   drawAvatar(ctx, GROOM, size.width / 2 + 9 * coupleScale, floor - (1 - breath), coupleScale)
-  ctx.fillStyle = C.light
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
-  ctx.font = `800 ${Math.round(Math.max(18, stage.height * 0.16))}px ${FONT}`
-  outlined(ctx, model.state.title, size.width / 2, stage.y + stage.height * 0.08, stage.width)
+  const titleSize = Math.round(Math.max(18, stage.height * 0.12))
+  const titleY = stage.y + titleSize * 0.7
+  plaque(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.92)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
@@ -140,7 +144,7 @@ export function drawFrame(
   }))
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
-  const names: NameTag[] = []
+  const names: (NameTag & { speaker: boolean })[] = []
   const bodies: Box[] = []
   const nameSize = Math.max(10, Math.min(16, size.height * 0.016))
   // what speech bubbles keep clear of where there is room: the title, couple, tables, flowers and guests
@@ -149,13 +153,14 @@ export function drawFrame(
     const top = Math.min(cell.cy - ry, centrepiece(cell).y)
     return { x: cell.cx - rx, y: top, width: rx * 2, height: cell.cy + ry - top, weight: 3 }
   })
-  obstacles.push({ ...stage, height: stage.height * 0.32, weight: 3 })
+  obstacles.push({ ...stage, height: stage.height * 0.32, weight: 8 })
+  obstacles.push({ ...solids(layout)[0], weight: 2 })
   obstacles.push({
     x: size.width / 2 - 18 * coupleScale,
     y: floor - 24 * coupleScale,
     width: 36 * coupleScale,
     height: 24 * coupleScale,
-    weight: 3,
+    weight: 8,
   })
 
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
@@ -185,39 +190,61 @@ export function drawFrame(
     const width = measure(text)
     // someone at the edge of the floor keeps their whole name on the screen
     const nameX = Math.max(width / 2 + 2, Math.min(size.width - width / 2 - 2, x))
-    names.push({ text, x: nameX, y: y + 1, width, keep })
+    const speaker = speaking.has(actor.guest.id)
+    names.push({ text, x: nameX, y: y + 1, width, keep, speaker })
+    if (speaker) {
+      obstacles.push({ x: nameX - width / 2, y, width, height: nameSize * 1.4, weight: 8 })
+    }
     bodies.push({ x: x - 6 * scale, y: y - 23 * scale, width: 12 * scale, height: 23 * scale })
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
 
+  // the notes are placed before the names are drawn: they are see-through, so a name left under one
+  // would show among its words
+  const cards = model.state.isPaused ? [] : placeCards(ctx, model, anchors, size, obstacles)
+  const clear = names.filter(
+    (name) =>
+      name.speaker ||
+      cards.every(
+        ({ box }) =>
+          Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
+          name.y >= box.y + box.height ||
+          name.y + nameSize <= box.y,
+      ),
+  )
+
   ctx.font = `700 ${nameSize}px ${FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
-  ctx.fillStyle = C.name
-  ctx.strokeStyle = C.ink
-  ctx.lineWidth = 3
-  ctx.lineJoin = 'round'
-  for (const name of placeNames(uncrowdedNames(names, bodies, nameSize), nameSize * 1.1)) {
-    ctx.strokeText(name.text, name.x, name.y)
+  const shown = placeNames(uncrowdedNames(clear, bodies, nameSize), nameSize * 1.1)
+  // a dark tab under each name reads on stone and lawn alike, and costs less than an outline
+  for (const name of shown) {
+    ctx.fillStyle = C.pill
+    ctx.fillRect(name.x - name.width / 2 - 3, name.y - 1, name.width + 6, nameSize * 1.1 + 1)
+    ctx.fillStyle = C.name
     ctx.fillText(name.text, name.x, name.y)
   }
 
   drawHellos(ctx, model, anchors, labels.hi)
-  if (!model.state.isPaused) drawBubbles(ctx, model, anchors, size, obstacles)
+  drawCards(ctx, cards)
 }
 
-/** Light lettering with a dark edge, readable over anything in the garden. */
-function outlined(
+/** A dark plaque with light lettering, centred on (`x`, `y`). */
+function plaque(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
+  size: number,
   maxWidth: number,
 ): void {
-  ctx.strokeStyle = C.ink
-  ctx.lineWidth = 4
-  ctx.lineJoin = 'round'
-  ctx.strokeText(text, x, y, maxWidth)
+  ctx.font = `800 ${size}px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const width = Math.min(maxWidth, ctx.measureText(text).width) + size
+  ctx.fillStyle = C.pill
+  roundBox(ctx, { x: x - width / 2, y: y - size * 0.7, width, height: size * 1.4 }, size * 0.4)
+  ctx.fillStyle = C.light
   ctx.fillText(text, x, y, maxWidth)
 }
 
@@ -251,83 +278,127 @@ function drawHellos(
   }
 }
 
-/** Towards the speaker, from whichever side of the box faces them. */
-function drawTail(ctx: CanvasRenderingContext2D, box: Box, { x, head }: Anchor): void {
+/**
+ * The card and its tail as one outline, so the see-through fill is laid once and shows no seam. The
+ * tail leaves from whichever side faces the speaker.
+ */
+function traceBubble(
+  ctx: CanvasRenderingContext2D,
+  box: Box,
+  { x, head }: Anchor,
+  radius: number,
+): void {
+  const right = box.x + box.width
+  const bottom = box.y + box.height
+  const side = x < box.x ? 'left' : x > right ? 'right' : head > bottom ? 'bottom' : null
+  const edge = side ?? (head < box.y ? 'top' : 'bottom')
   const within = (value: number, from: number, size: number) =>
-    Math.max(from + 16, Math.min(from + size - 16, value))
+    Math.max(from + radius + 5, Math.min(from + size - radius - 5, value))
+  const alongX = within(x, box.x, box.width)
+  const alongY = within(head, box.y, box.height)
+
   ctx.beginPath()
-  if (x < box.x || x > box.x + box.width) {
-    const edge = x < box.x ? box.x + 2 : box.x + box.width - 2
-    const base = within(head, box.y, box.height)
-    ctx.moveTo(edge, base - 10)
-    ctx.lineTo(edge, base + 10)
-  } else {
-    const edge = head > box.y + box.height / 2 ? box.y + box.height - 2 : box.y + 2
-    const base = within(x, box.x, box.width)
-    ctx.moveTo(base - 10, edge)
-    ctx.lineTo(base + 10, edge)
+  ctx.moveTo(box.x + radius, box.y)
+  if (edge === 'top') {
+    ctx.lineTo(alongX - 5, box.y)
+    ctx.lineTo(x, head)
+    ctx.lineTo(alongX + 5, box.y)
   }
-  ctx.lineTo(x, head)
-  ctx.fill()
+  ctx.arcTo(right, box.y, right, bottom, radius)
+  if (edge === 'right') {
+    ctx.lineTo(right, alongY - 5)
+    ctx.lineTo(x, head)
+    ctx.lineTo(right, alongY + 5)
+  }
+  ctx.arcTo(right, bottom, box.x, bottom, radius)
+  if (edge === 'bottom') {
+    ctx.lineTo(alongX + 5, bottom)
+    ctx.lineTo(x, head)
+    ctx.lineTo(alongX - 5, bottom)
+  }
+  ctx.arcTo(box.x, bottom, box.x, box.y, radius)
+  if (edge === 'left') {
+    ctx.lineTo(box.x, alongY + 5)
+    ctx.lineTo(x, head)
+    ctx.lineTo(box.x, alongY - 5)
+  }
+  ctx.arcTo(box.x, box.y, right, box.y, radius)
+  ctx.closePath()
 }
 
-function drawBubbles(
+interface Card {
+  bubble: Bubble
+  anchor: Anchor
+  box: Box
+  lines: string[]
+  font: number
+}
+
+/**
+ * Where each note goes this frame. Words only: who spoke is named under their feet, which stays up
+ * for as long as the note does.
+ */
+function placeCards(
   ctx: CanvasRenderingContext2D,
   model: WallModel,
   anchors: Map<number, Anchor>,
   size: { width: number; height: number },
   obstacles: Obstacle[],
-): void {
-  const font = Math.round(Math.max(16, Math.min(34, size.height * 0.022)))
-  const maxText = Math.max(220, Math.min(size.width * 0.22, font * 16))
-  const line = font * 1.3
-  const pad = font * 0.7
-  const tail = 14
-  const ring = font * 0.38
-  const ringSpace = ring * 2 + pad
-  const head = line
+): Card[] {
+  // compact, so a note hides as little of the room as it can and still reads across it
+  const font = Math.round(Math.max(14, Math.min(28, size.height * 0.018)))
+  const line = font * 1.2
+  const pad = Math.round(font * PAD)
+  const tail = 8
+  const ring = font * RING
+  // the countdown has a narrow column of its own in the top right corner
+  const corner = ring * 2 + pad
   const taken: Box[] = []
-  const placed: { bubble: Bubble; anchor: Anchor; box: Box; name: string; lines: string[] }[] = []
+  const placed: Card[] = []
 
+  ctx.font = `700 ${font}px ${FONT}`
+  const measure = (s: string) => ctx.measureText(s).width
   for (const bubble of model.bubbles.visible) {
     const anchor = anchors.get(bubble.guestId)
-    const actor = model.actors.get(bubble.guestId)
-    if (!anchor || !actor) continue
-    const measure = (s: string) => ctx.measureText(s).width
-    ctx.font = `800 ${font * 0.8}px ${FONT}`
-    // the countdown sits after the name
-    const name = truncate(actor.guest.nickname, maxText - ringSpace, measure)
-    const nameWidth = measure(name) + ringSpace
-    ctx.font = `700 ${font}px ${FONT}`
-    const lines = wrapText(bubble.text, maxText, measure)
-    const width = Math.max(nameWidth, ...lines.map(measure)) + pad * 2
-    const height = pad * 2 + head + line * lines.length
+    if (!anchor) continue
+    // narrow where the words allow; long notes, Chinese ones above all, get a wider card instead
+    let lines: string[] = []
+    for (const ems of [15, 20, 26]) {
+      lines = wrapText(bubble.text, Math.min(font * ems, size.width * 0.6), measure)
+      if (lines.length <= 3) break
+    }
+    const width = Math.max(...lines.map(measure)) + corner + pad * 2
+    const height = pad * 2 + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
     const box = placeBubble(from, { width, height }, size, taken, obstacles, held.get(bubble))
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)
-    placed.push({ bubble, anchor, box, name, lines })
+    placed.push({ bubble, anchor, box, lines, font })
+  }
+  return placed
+}
+
+function drawCards(ctx: CanvasRenderingContext2D, cards: Card[]): void {
+  // every card first, so no tail crosses another guest's words
+  ctx.fillStyle = C.bubble
+  ctx.strokeStyle = C.bubbleEdge
+  ctx.lineWidth = 1
+  for (const { anchor, box, font } of cards) {
+    traceBubble(ctx, box, anchor, Math.round(font * PAD))
+    ctx.fill()
+    ctx.stroke()
   }
 
-  // every tail first, so none crosses another guest's words
-  ctx.fillStyle = C.bubble
-  for (const { anchor, box } of placed) drawTail(ctx, box, anchor)
-
-  for (const { bubble, box, name, lines } of placed) {
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = C.bubble
-    roundBox(ctx, box, pad)
-
-    ctx.fillStyle = C.bubbleName
-    ctx.font = `800 ${font * 0.8}px ${FONT}`
-    ctx.fillText(name, box.x + pad, box.y + pad + head / 2)
-    const centre = { x: box.x + box.width - pad - ring, y: box.y + pad + head / 2 }
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  for (const { bubble, box, lines, font } of cards) {
+    const pad = Math.round(font * PAD)
+    const ring = font * RING
+    const centre = { x: box.x + box.width - pad - ring, y: box.y + pad + ring }
     drawCountdown(ctx, centre, ring, bubbleProgress(bubble.remaining))
-    ctx.textBaseline = 'top'
     ctx.fillStyle = C.ink
     ctx.font = `700 ${font}px ${FONT}`
-    lines.forEach((l, i) => ctx.fillText(l, box.x + pad, box.y + pad + head + line * i))
+    lines.forEach((l, i) => ctx.fillText(l, box.x + pad, box.y + pad + font * 1.2 * i))
   }
 }
 
