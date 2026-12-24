@@ -148,23 +148,3 @@ export function vasePixels(table: number): Pixels[] {
   add(shade(glaze, 40), [belly[0] + 1, belly[1], 1, belly[3]])
   return out
 }
-
-const drawn = new Map<number, Pixels[]>()
-
-/** Draws at integer scale with the vase's foot at (`x`, `bottom`), centred horizontally. */
-export function drawVase(
-  ctx: CanvasRenderingContext2D,
-  table: number,
-  x: number,
-  bottom: number,
-  scale: number,
-): void {
-  let pixels = drawn.get(table)
-  if (!pixels) drawn.set(table, (pixels = vasePixels(table)))
-  const left = Math.round(x - (VASE_WIDTH * scale) / 2)
-  const top = Math.round(bottom - VASE_HEIGHT * scale)
-  for (const p of pixels) {
-    ctx.fillStyle = p.color
-    ctx.fillRect(left + p.x * scale, top + p.y * scale, p.w * scale, p.h * scale)
-  }
-}

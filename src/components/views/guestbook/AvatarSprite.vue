@@ -13,7 +13,9 @@ function paint() {
   const ctx = canvas.value?.getContext('2d')
   if (!ctx) return
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-  drawAvatar(ctx, props.avatar, ctx.canvas.width / 2, ctx.canvas.height - props.scale, props.scale)
+  // one sprite pixel of room all round for the outline
+  const { width, height } = ctx.canvas
+  drawAvatar(ctx, props.avatar, width / 2, height - props.scale * 2, props.scale)
 }
 
 onMounted(paint)
@@ -24,8 +26,8 @@ watch(() => [props.avatar, props.scale], paint, { deep: true, flush: 'post' })
   <canvas
     ref="canvas"
     class="avatar-sprite"
-    :width="SPRITE_WIDTH * scale"
-    :height="SPRITE_HEIGHT * scale"
+    :width="(SPRITE_WIDTH + 2) * scale"
+    :height="(SPRITE_HEIGHT + 2) * scale"
     aria-hidden="true"
   />
 </template>

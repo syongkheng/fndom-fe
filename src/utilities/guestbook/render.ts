@@ -1,5 +1,6 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
+import { drawAmbient } from './ambient'
 import {
   bubbleProgress,
   placeBubble,
@@ -13,23 +14,27 @@ import {
 import { drawAvatar } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
-import { archBox, drawEntrance } from './entrance'
-import { drawGarden, drawWater } from './garden'
-import { drawVase } from './vase'
+import { archBox, paintEntrance } from './entrance'
+import { drawWater } from './fountain'
+import { paintGarden, pixel, poolArt } from './garden'
+import { brush } from './paint'
+import { tableArt } from './tables'
 import { centrepiece, crowdScale, solids, tableRadius, type Cell, type WorldLayout } from './world'
 
 export const FONT = "'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif"
+/** The couple's title is set like their stationery, in a serif the device already has. */
+const TITLE_FONT = "Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif"
 
-/** A fixed, muted evening palette: the wall is a backdrop, whatever theme the app uses. */
+/** A fixed palette: the wall is a backdrop, whatever theme the app uses. */
 const C = {
   light: '#f5d89a',
-  cloth: '#e6dcc6',
-  clothShade: '#b9ac92',
-  clothDeep: '#968a74',
-  mat: '#8f9c7c',
-  shadow: '#3f573b',
+  paper: '#fbf1d6',
+  paperShade: '#d9c398',
+  gilt: '#c9a45c',
+  script: '#4a3526',
+  shadow: 'rgba(16, 30, 38, 0.3)',
   ink: '#1d241f',
-  pill: 'rgba(24, 34, 28, 0.78)',
+  pill: 'rgba(22, 38, 36, 0.8)',
   name: '#f6f1e4',
   bubble: 'rgba(251, 244, 232, 0.75)',
   bubbleEdge: 'rgba(74, 68, 56, 0.75)',
@@ -68,27 +73,58 @@ export function drawBackdrop(
   width: number,
   height: number,
 ): void {
-  drawGarden(ctx, layout, width, height)
-  drawEntrance(ctx, layout)
+  const u = pixel(layout)
+  const art = document.createElement('canvas')
+  art.width = Math.ceil(width / u)
+  art.height = Math.ceil(height / u)
+  const small = art.getContext('2d')
+  if (!small) return
+  const b = brush(small)
+  paintGarden(b, layout, art.width, art.height)
+  paintEntrance(b, layout, art.width)
+  grade(small, art.width, art.height)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(art, 0, 0, art.width * u, art.height * u)
+}
+
+/** A late-afternoon wash: warm where the sun comes from, cool in the far corner, dim at the edges. */
+function grade(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const sun = ctx.createLinearGradient(0, 0, width, height)
+  sun.addColorStop(0, 'rgba(255, 190, 90, 0.5)')
+  sun.addColorStop(0.55, 'rgba(255, 214, 150, 0.04)')
+  sun.addColorStop(1, 'rgba(28, 52, 110, 0.6)')
+  ctx.globalCompositeOperation = 'soft-light'
+  ctx.fillStyle = sun
+  ctx.fillRect(0, 0, width, height)
+  ctx.globalCompositeOperation = 'source-over'
+  const x = width / 2
+  const y = height / 2
+  const edge = ctx.createRadialGradient(x, y, height * 0.48, x, y, Math.hypot(x, y))
+  edge.addColorStop(0, 'rgba(10, 26, 38, 0)')
+  edge.addColorStop(1, 'rgba(10, 26, 38, 0.36)')
+  ctx.fillStyle = edge
+  ctx.fillRect(0, 0, width, height)
 }
 
 /** Scenery: nobody is assigned to a table, so none is numbered. */
-function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number): void {
+function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number, u: number): void {
   const { rx, ry } = tableRadius(cell)
-  const ellipse = (y: number, color: string, share = 1) => {
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.ellipse(cell.cx, y, rx * share, ry * share, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  // shadow on the grass, the cloth's fall, its top, and a sage mat so pale vases show
-  ellipse(cell.cy + ry * 0.55, C.shadow, 1.08)
-  ellipse(cell.cy + ry * 0.4, C.clothDeep)
-  ellipse(cell.cy + ry * 0.24, C.clothShade)
-  ellipse(cell.cy, C.cloth)
-  ellipse(cell.cy + ry * 0.12, C.mat, 0.55)
-  const vase = centrepiece(cell)
-  drawVase(ctx, table, cell.cx, vase.bottom, vase.scale)
+  const vase = Math.max(1, Math.round(centrepiece(cell).scale / u))
+  // held to a size people could sit at, however few tables there are
+  const wide = Math.max(3, Math.min(30, Math.round(rx / u)))
+  const deep = Math.max(2, Math.min(18, Math.round(ry / u)))
+  const art = tableArt(table, wide, deep, vase)
+  if (!art) return
+  const x = (Math.round(cell.cx / u) - art.cx) * u
+  const y = (Math.round(cell.cy / u) - art.cy) * u
+  ctx.drawImage(art.image, x, y, art.image.width * u, art.image.height * u)
+}
+
+/** A soft patch under someone's feet, in sprite pixels of size `scale`. */
+function groundShadow(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+  ctx.fillStyle = C.shadow
+  ctx.fillRect(x - scale * 6, y - scale, scale * 12, scale * 2)
+  ctx.fillRect(x - scale * 4, y + scale, scale * 8, scale)
 }
 
 export interface FrameLabels {
@@ -114,12 +150,13 @@ export function drawFrame(
 ): void {
   const { stage, cells } = layout
   const scale = crowdScale(layout, model.actors.size)
+  const u = pixel(layout)
 
-  drawWater(ctx, layout, timeMs)
+  drawWater(ctx, poolArt(layout), u, timeMs)
 
   const door = layout.entrance
   const arch = archBox(layout)
-  plaque(
+  sign(
     ctx,
     labels.entrance,
     arch.x + arch.width / 2,
@@ -132,15 +169,18 @@ export function drawFrame(
   const coupleScale = Math.max(2, Math.round(stage.height / 48))
   const floor = stage.y + stage.height * 0.88
   const breath = Math.floor(timeMs / 700) % 2
+  for (const side of [-1, 1]) {
+    groundShadow(ctx, size.width / 2 + side * 9 * coupleScale, floor, coupleScale)
+  }
   drawAvatar(ctx, BRIDE, size.width / 2 - 9 * coupleScale, floor - breath, coupleScale)
   drawAvatar(ctx, GROOM, size.width / 2 + 9 * coupleScale, floor - (1 - breath), coupleScale)
   const titleSize = Math.round(Math.max(18, stage.height * 0.12))
-  const titleY = stage.y + titleSize * 0.7
-  plaque(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.92)
+  const titleY = stage.y + titleSize * 0.68
+  ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
 
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
-    draw: () => drawTable(ctx, cell, table),
+    draw: () => drawTable(ctx, cell, table, u),
   }))
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
@@ -182,6 +222,7 @@ export function drawFrame(
         // idle: a slow bob out of step with the neighbours; walking: two-frame steps
         const bob = !actor.moving && Math.floor(timeMs / 600 + actor.guest.id) % 2 ? scale / 2 : 0
         const step = actor.moving && Math.floor(timeMs / 160) % 2 ? 1 : 0
+        groundShadow(ctx, x, y, scale)
         drawAvatar(ctx, actor.guest.avatar, x, y - bob, scale, step)
       },
     })
@@ -198,6 +239,7 @@ export function drawFrame(
     bodies.push({ x: x - 6 * scale, y: y - 23 * scale, width: 12 * scale, height: 23 * scale })
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
+  drawAmbient(ctx, layout, size, timeMs)
 
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
@@ -220,7 +262,8 @@ export function drawFrame(
   // a dark tab under each name reads on stone and lawn alike, and costs less than an outline
   for (const name of shown) {
     ctx.fillStyle = C.pill
-    ctx.fillRect(name.x - name.width / 2 - 3, name.y - 1, name.width + 6, nameSize * 1.1 + 1)
+    const tab = { x: name.x - name.width / 2 - 4, y: name.y - 1, width: name.width + 8 }
+    roundBox(ctx, { ...tab, height: nameSize * 1.1 + 1 }, 4)
     ctx.fillStyle = C.name
     ctx.fillText(name.text, name.x, name.y)
   }
@@ -229,8 +272,8 @@ export function drawFrame(
   drawCards(ctx, cards)
 }
 
-/** A dark plaque with light lettering, centred on (`x`, `y`). */
-function plaque(
+/** The title on a cream ribbon with forked tails, centred on (`x`, `y`). */
+function ribbon(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
@@ -238,14 +281,58 @@ function plaque(
   size: number,
   maxWidth: number,
 ): void {
-  ctx.font = `800 ${size}px ${FONT}`
+  ctx.font = `700 ${size}px ${TITLE_FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const width = Math.min(maxWidth, ctx.measureText(text).width) + size
-  ctx.fillStyle = C.pill
-  roundBox(ctx, { x: x - width / 2, y: y - size * 0.7, width, height: size * 1.4 }, size * 0.4)
-  ctx.fillStyle = C.light
-  ctx.fillText(text, x, y, maxWidth)
+  const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.6
+  const height = size * 1.5
+  const top = y - height / 2
+  const drop = size * 0.34
+  // the tails hang a little lower, behind the face
+  ctx.fillStyle = C.paperShade
+  for (const side of [-1, 1]) {
+    const inner = x + side * (width / 2 - size * 0.6)
+    const outer = x + side * (width / 2 + size)
+    ctx.beginPath()
+    ctx.moveTo(inner, top + drop)
+    ctx.lineTo(outer, top + drop)
+    ctx.lineTo(outer - side * size * 0.45, top + drop + height / 2)
+    ctx.lineTo(outer, top + drop + height)
+    ctx.lineTo(inner, top + drop + height)
+    ctx.fill()
+  }
+  ctx.fillStyle = C.shadow
+  ctx.fillRect(x - width / 2 + 3, top + 4, width, height)
+  ctx.fillStyle = C.paper
+  ctx.fillRect(x - width / 2, top, width, height)
+  ctx.fillStyle = C.gilt
+  ctx.fillRect(x - width / 2 + 5, top + 4, width - 10, 2)
+  ctx.fillRect(x - width / 2 + 5, top + height - 6, width - 10, 2)
+  ctx.fillStyle = C.script
+  ctx.fillText(text, x, y + 1, maxWidth)
+}
+
+/** A small cream sign with a gilt edge, centred on (`x`, `y`). */
+function sign(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  maxWidth: number,
+): void {
+  ctx.font = `700 ${size}px ${TITLE_FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.2
+  const height = size * 1.45
+  ctx.fillStyle = C.gilt
+  roundBox(ctx, { x: x - width / 2, y: y - height / 2, width, height }, size * 0.35)
+  ctx.fillStyle = C.paper
+  const face = { x: x - width / 2 + 2, y: y - height / 2 + 2, width: width - 4, height: height - 4 }
+  roundBox(ctx, face, size * 0.3)
+  ctx.fillStyle = C.script
+  ctx.fillText(text, x, y + 1, maxWidth)
 }
 
 function feet({ position }: WallActor, { floor }: WorldLayout) {

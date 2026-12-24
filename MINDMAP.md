@@ -186,12 +186,17 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
-│     movement, bubbles), bubbles (max 5, queue, idle rotation, placement clear of
+│     movement, bubbles), bubbles (max 3, queue, idle rotation, placement clear of
 │     tables/guests, countdown ring), world (scenery tables either side of the walk, entrance, fountain/hedge walls, standing places
-│     among the tables, walking), vase (a different flower centrepiece per table), garden (sky, cypresses, rotunda stage, lawns, paved walk, fountain, hedges), entrance (steps, flower arch,
-│     stands; both drawn once into the backdrop),
-│     sprite (original code-drawn pixel art), render (canvas), selfie (region average → palette),
+│     among the tables, walking), sprite (original code-drawn avatar, outlined; each look painted once and cached),
+│     render (canvas: backdrop, then each frame), selfie (region average → palette),
 │     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
+│   Wall art (all original, code-drawn): painted in ART PIXELS (garden.pixel screen px each) and blown up
+│     unsmoothed, so keep to whole squares via paint.brush — no canvas arcs/ellipses in scenery.
+│     palette (colour ramps), flora (foliage, roses, cypresses, hedges), stonework (balustrades, urns, steps,
+│     paving), garden (sky, woodland, terraces, lawns, walk, court, aisle), pavilion (rotunda), fountain (+ moving
+│     water), entrance (flower arch, foreground) → the backdrop, painted once per size; tables (+ vase: dressed
+│     table with chairs, one cached image each), ambient (petals, butterflies, lights; off for reduced motion).
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
 │   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session

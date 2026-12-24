@@ -11,12 +11,13 @@ import zh from '@/locales/zh'
 import { randomAvatar } from '../avatar'
 import { BubbleQueue, bubbleProgress, placeBubble, placeNames, uncrowdedNames } from '../bubbles'
 import { createDemo } from '../demo'
-import { archBox } from '../entrance'
-import { noise, pavilionBox } from '../garden'
+import { archBox, paintEntrance } from '../entrance'
+import { paintGarden, pavilionBox, pixel } from '../garden'
 import { joinLink, wallLink } from '../links'
+import { brush, noise } from '../paint'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
-import { avatarPixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
+import { avatarPixels, outlinePixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
 import { isBlank, textLength, truncate, wrapText } from '../text'
 import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
 import {
@@ -100,6 +101,28 @@ describe('sprite', () => {
             expect(p.y >= 0 && p.y + p.h <= SPRITE_HEIGHT).toBe(true)
           }
         }
+      }
+    }
+  })
+
+  it('is ringed by an outline that covers none of it and stays within one pixel', () => {
+    const cells = (list: { x: number; y: number; w: number; h: number }[]) =>
+      new Set(
+        list.flatMap((p) =>
+          Array.from(
+            { length: p.w * p.h },
+            (_, i) => `${p.x + (i % p.w)},${p.y + ((i / p.w) | 0)}`,
+          ),
+        ),
+      )
+    for (const hair of AVATAR_PARTS.hair) {
+      const body = avatarPixels({ ...randomAvatar(() => 0), hair })
+      const ring = outlinePixels(body)
+      const filled = cells(body)
+      expect([...cells(ring)].filter((at) => filled.has(at))).toEqual([])
+      for (const p of ring) {
+        expect(p.x >= -1 && p.x <= SPRITE_WIDTH).toBe(true)
+        expect(p.y >= -1 && p.y <= SPRITE_HEIGHT).toBe(true)
       }
     }
   })
@@ -465,5 +488,42 @@ describe('a compact bubble', () => {
     const wall = { x: 0, y: 200, width: 1500, height: 300, weight: 3 }
     const box = placeBubble(anchor, size, bounds, [], [table, wall])
     expect(Math.abs(box.y - (anchor.y - size.height))).toBeLessThanOrEqual(size.height)
+  })
+})
+
+/** A canvas context that only notes what is painted on it. */
+function recorder() {
+  const rects: [number, number, number, number][] = []
+  const ctx = {
+    fillStyle: '',
+    fillRect: (...rect: [number, number, number, number]) => void rects.push(rect),
+  }
+  return { b: brush(ctx as unknown as CanvasRenderingContext2D), rects }
+}
+
+describe('the art grid', () => {
+  it('steps an ellipse in whole rows and stops at its base', () => {
+    const { b, rects } = recorder()
+    b.oval('red', 10.4, 10, 6.5, 4, 11)
+    expect(rects.map(([, y]) => y)).toEqual([6, 7, 8, 9, 10])
+    expect(rects.every((rect) => rect.every(Number.isInteger))).toBe(true)
+  })
+
+  it.each([
+    [1, 1920, 1080],
+    [12, 1512, 982],
+    [50, 800, 1280],
+    [12, 320, 568],
+  ])('paints the scene in whole art pixels (%i, %i×%i)', (n, w, h) => {
+    const layout = layoutWorld(n, w, h)
+    const u = pixel(layout)
+    const { b, rects } = recorder()
+    paintGarden(b, layout, Math.ceil(w / u), Math.ceil(h / u))
+    paintEntrance(b, layout, Math.ceil(w / u))
+    expect(rects.length).toBeGreaterThan(1000)
+    const bad = rects.filter(([x, y, wide, tall]) => {
+      return ![x, y, wide, tall].every(Number.isInteger) || wide < 0 || tall < 0
+    })
+    expect(bad).toEqual([])
   })
 })

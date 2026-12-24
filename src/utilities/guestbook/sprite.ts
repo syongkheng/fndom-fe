@@ -14,6 +14,8 @@ export interface Pixels {
 
 const INK = '#1d1a22'
 const WHITE = '#ffffff'
+const OUTLINE = '#2b2130'
+const BLUSH = '#e0636a'
 
 /** `percent` < 0 darkens, > 0 lightens. */
 export function shade(hex: string, percent: number): string {
@@ -30,6 +32,43 @@ export function shade(hex: string, percent: number): string {
 }
 
 type Rect = [x: number, y: number, w: number, h: number]
+
+/** Part of the way from one colour to another. */
+function blend(from: string, to: string, share: number): string {
+  return `#${[1, 3, 5]
+    .map((i) => {
+      const a = parseInt(from.slice(i, i + 2), 16)
+      const b = parseInt(to.slice(i, i + 2), 16)
+      return Math.round(a + (b - a) * share)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`
+}
+
+/** The one-pixel line round a sprite, so it stands clear of whatever is behind it. */
+export function outlinePixels(pixels: Pixels[]): Pixels[] {
+  const filled = new Set<string>()
+  for (const p of pixels) {
+    for (let x = p.x; x < p.x + p.w; x++) {
+      for (let y = p.y; y < p.y + p.h; y++) filled.add(`${x},${y}`)
+    }
+  }
+  const edge = new Map<string, Pixels>()
+  for (const at of filled) {
+    const [x, y] = at.split(',').map(Number)
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const key = `${x + dx},${y + dy}`
+      if (!filled.has(key)) edge.set(key, { x: x + dx, y: y + dy, w: 1, h: 1, color: OUTLINE })
+    }
+  }
+  return [...edge.values()]
+}
 
 export function avatarPixels(avatar: GuestbookAvatar, step: 0 | 1 = 0): Pixels[] {
   const out: Pixels[] = []
@@ -75,10 +114,14 @@ export function avatarPixels(avatar: GuestbookAvatar, step: 0 | 1 = 0): Pixels[]
       add(skin, [3, 14, 1, 1], [12, 14, 1, 1])
       add(shade(top, 30), [6, 12, 4, 1])
   }
+  // the side away from the sun
+  add(shade(top, -16), [11, 13, 1, 4])
 
   // head
   add(skin, [5, 3, 6, 1], [4, 4, 8, 6], [5, 10, 6, 1], [7, 11, 2, 1])
+  add(shade(skin, -10), [11, 5, 1, 4])
   add(INK, [6, 7, 1, 1], [9, 7, 1, 1])
+  add(blend(skin, BLUSH, 0.45), [5, 8, 1, 1], [10, 8, 1, 1])
   add(shade(skin, -30), [7, 9, 2, 1])
 
   // hair on top
@@ -122,6 +165,8 @@ export function avatarPixels(avatar: GuestbookAvatar, step: 0 | 1 = 0): Pixels[]
     case 'bald':
       break
   }
+  // a shine on the hair
+  if (avatar.hair !== 'bald') add(shade(hair, 28), [6, 3, 2, 1])
 
   switch (avatar.accessory) {
     case 'glasses':
@@ -143,6 +188,30 @@ export function avatarPixels(avatar: GuestbookAvatar, step: 0 | 1 = 0): Pixels[]
   return out
 }
 
+/** Each look is painted once, pixel for pixel with room for its outline, then blown up. */
+const looks = new Map<string, HTMLCanvasElement>()
+
+function lookOf(avatar: GuestbookAvatar, step: 0 | 1): HTMLCanvasElement | null {
+  const { hair, top, bottom, accessory, skinColor, hairColor, topColor, bottomColor } = avatar
+  const colours = [skinColor, hairColor, topColor, bottomColor]
+  const key = [step, hair, top, bottom, accessory, ...colours].join('|')
+  const known = looks.get(key)
+  if (known) return known
+  const canvas = document.createElement('canvas')
+  canvas.width = SPRITE_WIDTH + 2
+  canvas.height = SPRITE_HEIGHT + 2
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const pixels = avatarPixels(avatar, step)
+  for (const p of [...outlinePixels(pixels), ...pixels]) {
+    ctx.fillStyle = p.color
+    ctx.fillRect(p.x + 1, p.y + 1, p.w, p.h)
+  }
+  if (looks.size >= 2000) looks.clear()
+  looks.set(key, canvas)
+  return canvas
+}
+
 /** Draws at integer scale with the sprite's feet at (`x`, `bottom`), centred horizontally. */
 export function drawAvatar(
   ctx: CanvasRenderingContext2D,
@@ -152,10 +221,10 @@ export function drawAvatar(
   scale: number,
   step: 0 | 1 = 0,
 ): void {
+  const look = lookOf(avatar, step)
+  if (!look) return
   const left = Math.round(x - (SPRITE_WIDTH * scale) / 2)
   const top = Math.round(bottom - 23 * scale)
-  for (const p of avatarPixels(avatar, step)) {
-    ctx.fillStyle = p.color
-    ctx.fillRect(left + p.x * scale, top + p.y * scale, p.w * scale, p.h * scale)
-  }
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(look, left - scale, top - scale, look.width * scale, look.height * scale)
 }
