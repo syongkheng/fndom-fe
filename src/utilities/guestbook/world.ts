@@ -23,7 +23,8 @@ export interface WorldLayout {
 
 export function layoutWorld(tableCount: number, width: number, height: number): WorldLayout {
   const margin = Math.round(Math.min(width, height) * 0.02)
-  const stageHeight = Math.round(height * 0.25)
+  // a crowded room gets a lower stage and more floor
+  const stageHeight = Math.round(height * (tableCount > 24 ? 0.19 : 0.25))
   const stage = { x: width * 0.2, y: margin, width: width * 0.6, height: stageHeight - margin }
   const top = stageHeight + margin
   const areaWidth = width - margin * 2
@@ -84,11 +85,12 @@ export function walk(
   home: Point,
   walked: Point,
   direction: 'up' | 'down' | 'left' | 'right',
+  top = -ROAM.y,
 ): Point {
   const dx = direction === 'left' ? -STEP.x : direction === 'right' ? STEP.x : 0
   const dy = direction === 'up' ? -STEP.y : direction === 'down' ? STEP.y : 0
   return {
     x: clamp(home.x + walked.x + dx, ROAM.x) - home.x,
-    y: clamp(home.y + walked.y + dy, ROAM.y) - home.y,
+    y: Math.max(top, clamp(home.y + walked.y + dy, ROAM.y)) - home.y,
   }
 }

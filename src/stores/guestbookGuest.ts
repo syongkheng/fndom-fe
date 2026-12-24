@@ -130,7 +130,32 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     }
   }
 
-  async function join(nickname: string, tableNo: number, avatar: GuestbookAvatar) {
+  /** Another tab of this phone may have joined since this form opened. */
+  async function resumeStored(): Promise<boolean> {
+    const stored = StorageUtils.get<string>(StorageKey.GUESTBOOK_GUEST_TOKEN)
+    if (!stored) return false
+    guestToken = stored
+    try {
+      const res = await HttpClient.get(ApiRoute.GUESTBOOK.ME, headers())
+      me.value = res.data.data as GuestbookMe
+      goLive()
+      return true
+    } catch (error) {
+      if (failureOf(error).status !== 401) throw error
+      forget()
+      return false
+    }
+  }
+
+  /** One join at a time across this phone's tabs, where the browser can lock. */
+  async function join(nickname: string, tableNo: number, avatar: GuestbookAvatar): Promise<void> {
+    const run = async () => {
+      if (!(await resumeStored())) await create(nickname, tableNo, avatar)
+    }
+    await (navigator.locks ? navigator.locks.request('guestbook-join', run) : run())
+  }
+
+  async function create(nickname: string, tableNo: number, avatar: GuestbookAvatar) {
     try {
       const res = await HttpClient.post(
         ApiRoute.GUESTBOOK.JOIN(joinToken),

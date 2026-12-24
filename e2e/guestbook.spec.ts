@@ -9,6 +9,15 @@ const shot = async (page: Page, name: string, fullPage = false) => {
 }
 
 const TOKEN = 'a'.repeat(48)
+
+/** Controls that are lower than a finger needs. */
+const tooSmall = async (page: Page, selector: string) => {
+  const found = await page
+    .locator(selector)
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight))
+  expect(found.length, selector).toBeGreaterThan(0)
+  return found.filter((h) => h < 44)
+}
 const event = { title: 'Mei & Jun', tableCount: 12, isOpen: true, isPaused: false }
 
 /** A small stand-in for the guestbook backend; records what the phone sends. */
@@ -16,6 +25,9 @@ async function stubApi(page: Page) {
   const sent: { path: string; body?: unknown }[] = []
   const frames: unknown[] = []
   const urls: string[] = []
+  page.on('request', (r) => {
+    if (r.url().startsWith(API) && r.method() !== 'OPTIONS') urls.push(new URL(r.url()).pathname)
+  })
   let me: Record<string, unknown> | null = null
 
   await page.route(`${API}/**`, async (route) => {
@@ -31,10 +43,6 @@ async function stubApi(page: Page) {
     const reply = (data: unknown, status = 200) =>
       route.fulfill({ status, headers, json: { data } })
 
-    if (pathname === '/analytics/collect') {
-      urls.push(JSON.stringify(body))
-      return reply({})
-    }
     sent.push({ path: pathname, body })
     if (pathname === `/guestbook/join/${TOKEN}`) {
       if (request.method() === 'GET') {
@@ -80,6 +88,7 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-join')
     await shot(page, 'guest-join-full', true)
 
+    expect(await tooSmall(page, '.join .el-input__wrapper, .guest button.bp-btn')).toEqual([])
     const join = page.getByRole('button', { name: 'Join the party' })
     await expect(join).toBeDisabled()
     await page.getByLabel('Your nickname').fill('Auntie May')
@@ -91,6 +100,7 @@ test.describe('guest phone', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('Messages you can still send: 2')).toBeVisible()
 
+    expect(await tooSmall(page, '.el-segmented__item')).toEqual([])
     await page.getByText('Move', { exact: true }).click()
     await page.getByRole('button', { name: 'Move left' }).click()
     await page.getByRole('button', { name: 'Say hi' }).click()
@@ -102,7 +112,8 @@ test.describe('guest phone', () => {
 
     const posted = sent.find((r) => r.path.endsWith(TOKEN) && r.body)
     expect(posted?.body).toMatchObject({ nickname: 'Auntie May', tableNo: 3 })
-    expect(urls.join()).not.toContain(TOKEN)
+    // nothing that counts against the venue's shared allowance (no analytics, no sign-in check)
+    expect(urls.filter((path) => !path.startsWith('/guestbook/'))).toEqual([])
 
     // a refresh comes back to the same avatar
     await page.reload()
@@ -134,6 +145,34 @@ test.describe('guest phone', () => {
     )
     expect(sent.filter((r) => r.body)).toEqual([])
     await shot(page, 'guest-selfie')
+  })
+
+  test('the privacy link stays off the sign-in check and analytics', async ({ page }) => {
+    const { urls } = await stubApi(page)
+    await page.goto('/guestbook/privacy')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('.header')).toHaveCount(0)
+    expect(urls).toEqual([])
+  })
+
+  test('tells a full guestbook apart from a full table', async ({ page }) => {
+    await stubApi(page)
+    await page.route(`${API}/guestbook/join/*`, (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      return route.fulfill({
+        status: 400,
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true',
+        },
+        json: { data: { code: 'invalid_request_guests', typeOfError: 'limit' } },
+      })
+    })
+    await page.goto(`/g/${TOKEN}?t=3`)
+    await page.getByLabel('Your nickname').fill('May')
+    await page.getByRole('button', { name: 'Join the party' }).click()
+    await expect(page.getByText('The guestbook is full')).toBeVisible()
+    await expect(page.getByText('Table 3', { exact: true })).toBeVisible()
   })
 
   test('says when the link is no longer valid', async ({ page }) => {
@@ -213,6 +252,9 @@ test.describe('organiser', () => {
     await expect(page.locator('.qr img')).toHaveCount(12)
     await expect(page.getByText('Love you lots')).toBeVisible()
     await shot(page, 'admin', true)
+    const controls =
+      '.settings-field > .el-input .el-input__wrapper, .el-input-number, .el-switch, .el-segmented__item, .page-back'
+    expect(await tooSmall(page, controls)).toEqual([])
 
     await page.getByRole('button', { name: 'New wall link' }).click()
     const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm' })

@@ -738,6 +738,7 @@ export default {
       tableFull: 'That table is full. Please choose another, or ask the organiser.',
       submit: 'Join the party',
       failed: 'We could not add you just now. Please try again.',
+      full: 'The guestbook is full. Please tell the organiser.',
     },
     selfie: {
       take: 'Match colours with a selfie (optional)',

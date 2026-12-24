@@ -1,6 +1,6 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
-import { placeBubble, type Box } from './bubbles'
+import { placeBubble, placeNames, type Box, type NameTag } from './bubbles'
 import { drawAvatar } from './sprite'
 import { wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
@@ -150,7 +150,7 @@ export function drawFrame(
   }))
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
-  const names: { text: string; x: number; y: number; max: number }[] = []
+  const names: NameTag[] = []
   const nameSize = Math.max(10, Math.min(16, (cells[0]?.height ?? 0) * 0.065))
 
   for (const actor of model.actors.values()) {
@@ -168,7 +168,10 @@ export function drawFrame(
       },
     })
     if (cell.width >= ROOMY_CELL && (crowd.get(actor.guest.tableNo) ?? 0) <= 12) {
-      names.push({ text: actor.guest.nickname, x, y: y + 1, max: cell.width * 0.32 })
+      ctx.font = `700 ${nameSize}px ${FONT}`
+      const text = actor.guest.nickname
+      const width = Math.min(ctx.measureText(text).width, cell.width * 0.28)
+      names.push({ text, x, y: y + 1, width })
     }
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
@@ -180,9 +183,9 @@ export function drawFrame(
   ctx.strokeStyle = C.ink
   ctx.lineWidth = 3
   ctx.lineJoin = 'round'
-  for (const name of names) {
-    ctx.strokeText(name.text, name.x, name.y, name.max)
-    ctx.fillText(name.text, name.x, name.y, name.max)
+  for (const name of placeNames(names, nameSize * 1.1)) {
+    ctx.strokeText(name.text, name.x, name.y, name.width)
+    ctx.fillText(name.text, name.x, name.y, name.width)
   }
 
   drawHellos(ctx, model, anchors, labels.hi)

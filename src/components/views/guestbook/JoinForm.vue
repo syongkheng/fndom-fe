@@ -36,9 +36,16 @@ async function submit() {
   try {
     await store.join(nickname.value.trim(), table.value!, avatar.value)
   } catch (error) {
-    const full = failureOf(error).typeOfError === 'limit'
-    if (full) table.value = undefined
-    toast.error(t(full ? 'guestbook.join.tableFull' : 'guestbook.join.failed'))
+    // two different limits: this table, or the whole guestbook
+    const { code, typeOfError } = failureOf(error)
+    let message = 'guestbook.join.failed'
+    if (typeOfError === 'limit' && code === 'invalid_request_tableNo') {
+      table.value = undefined
+      message = 'guestbook.join.tableFull'
+    } else if (typeOfError === 'limit' && code === 'invalid_request_guests') {
+      message = 'guestbook.join.full'
+    }
+    toast.error(t(message))
   } finally {
     sending.value = false
   }
@@ -50,7 +57,7 @@ async function submit() {
     <p class="join-notice">{{ t('guestbook.join.notice') }}</p>
     <router-link
       class="hyperlink join-privacy"
-      to="/privacy"
+      to="/guestbook/privacy"
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -145,6 +152,11 @@ async function submit() {
 .join-heading {
   margin: 8px 0 0;
   font-size: 1.1rem;
+}
+
+.join :deep(.el-input__wrapper),
+.join :deep(.el-select__wrapper) {
+  min-height: 44px;
 }
 
 .join-submit {

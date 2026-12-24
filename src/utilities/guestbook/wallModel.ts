@@ -6,7 +6,7 @@ import type {
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
 import { BubbleQueue } from './bubbles'
-import { seatOffset, walk, type Point } from './world'
+import { ROAM, seatOffset, walk, type Point } from './world'
 
 export const HI_MS = 2500
 
@@ -28,6 +28,13 @@ export class WallModel {
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
   private loaded = false
+  /** Highest an avatar may stand, in cell fractions: below it, its head stays out of the row above. */
+  private top = -ROAM.y
+
+  /** `height` of a sprite as a fraction of the table's area, known once the screen is laid out. */
+  setSpriteHeight(height: number): void {
+    this.top = Math.max(-ROAM.y, height - 0.5)
+  }
 
   apply(message: GuestbookWallServerMessage): void {
     switch (message.type) {
@@ -115,14 +122,17 @@ export class WallModel {
 
   target(actor: WallActor): Point {
     const home = seatOffset(actor.seat)
-    return { x: home.x + actor.walked.x, y: home.y + actor.walked.y }
+    return { x: home.x + actor.walked.x, y: Math.max(this.top, home.y + actor.walked.y) }
   }
 
   private act(guestId: number, action: string): void {
     const actor = this.actors.get(guestId)
     if (!actor || this.state.isPaused) return
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
-      actor.walked = walk(seatOffset(actor.seat), actor.walked, action)
+      const home = seatOffset(actor.seat)
+      // start from where the avatar is shown, so the first step away from the top edge counts
+      const from = { x: actor.walked.x, y: this.target(actor).y - home.y }
+      actor.walked = walk(home, from, action, this.top)
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
     } else if (action === 'say_greeting') {
@@ -130,7 +140,7 @@ export class WallModel {
       for (const m of this.messages.values()) {
         if (m.guestId === guestId && (!newest || m.id > newest.id)) newest = m
       }
-      if (newest) this.bubbles.push(newest)
+      if (newest) this.bubbles.greet(newest)
     }
   }
 

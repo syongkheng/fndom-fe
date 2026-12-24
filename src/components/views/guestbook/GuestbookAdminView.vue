@@ -58,6 +58,29 @@ onMounted(load)
   padding-bottom: 48px;
 }
 
+.guestbook-admin :deep(.el-input__wrapper),
+.guestbook-admin :deep(.el-input-number),
+.guestbook-admin :deep(.el-input-number__decrease),
+.guestbook-admin :deep(.el-input-number__increase),
+.guestbook-admin :deep(.el-switch),
+.guestbook-admin :deep(.el-segmented__item) {
+  min-height: 44px;
+}
+
+.guestbook-admin :deep(.el-input-number .el-input__wrapper) {
+  min-height: 42px;
+}
+
+.guestbook-admin :deep(.el-switch) {
+  min-width: 44px;
+  justify-content: center;
+}
+
+.guestbook-admin :deep(.page-back) {
+  width: 44px;
+  height: 44px;
+}
+
 .head {
   display: flex;
   align-items: center;

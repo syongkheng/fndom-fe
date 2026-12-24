@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AVATAR_PARTS, HAIR_PALETTE, SKIN_PALETTE } from '@/constants/Guestbook'
 import { randomAvatar } from '../avatar'
-import { BUBBLE_MS, BubbleQueue, MAX_BUBBLES, placeBubble } from '../bubbles'
+import { BUBBLE_MS, BubbleQueue, placeBubble, placeNames } from '../bubbles'
 import { joinLink, parseTableParam, wallLink } from '../links'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
@@ -94,6 +94,13 @@ describe('sprite', () => {
 })
 
 describe('world', () => {
+  it('stops at the given top edge', () => {
+    const home = seatOffset(0)
+    let walked = { x: 0, y: 0 }
+    for (let i = 0; i < 20; i++) walked = walk(home, walked, 'up', -0.2)
+    expect(home.y + walked.y).toBeCloseTo(-0.2)
+  })
+
   it.each([1, 7, 12, 50])('fits %i tables on a wide and a tall screen', (count) => {
     for (const [w, h] of [
       [1512, 982],
@@ -131,15 +138,55 @@ describe('bubbles', () => {
     expect(queue.visible.map((b) => b.messageId)).toEqual([6, 7])
   })
 
-  it('keeps one bubble per guest and takes removed ones down at once', () => {
+  it('lets each message of a guest finish before the next, dropping none', () => {
     const queue = new BubbleQueue()
     queue.push(message(1, 9))
     queue.tick(0, [])
     queue.push(message(2, 9))
-    queue.tick(1, [])
-    expect(queue.visible.map((b) => b.messageId)).toEqual([2])
-    queue.removeMessage(2)
+    queue.push(message(3, 9))
+    const seen: number[] = []
+    for (let i = 0; i < 3; i++) {
+      seen.push(...queue.visible.map((b) => b.messageId))
+      queue.tick(BUBBLE_MS - 1, [])
+      expect(queue.visible.map((b) => b.messageId)).toEqual([seen[i]])
+      queue.tick(1, [])
+    }
+    expect(seen).toEqual([1, 2, 3])
+    queue.push(message(4, 9))
+    queue.tick(0, [])
+    queue.removeMessage(4)
     expect(queue.visible).toEqual([])
+  })
+
+  it('puts new messages ahead of greetings and throttles greeting presses', () => {
+    const queue = new BubbleQueue()
+    for (let i = 1; i <= 8; i++) queue.greet(message(i))
+    queue.greet(message(1))
+    queue.tick(0, [])
+    expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2, 3])
+    queue.push(message(20))
+    queue.tick(1, [])
+    expect(queue.visible.map((b) => b.messageId)).toContain(20)
+
+    const one = new BubbleQueue()
+    one.greet(message(1))
+    one.tick(0, [])
+    one.tick(BUBBLE_MS, [])
+    one.greet(message(1))
+    one.tick(0, [])
+    expect(one.visible).toEqual([])
+  })
+
+  it('leaves a gap before a lone message comes back', () => {
+    const queue = new BubbleQueue()
+    const idle = [message(1)]
+    queue.tick(0, idle)
+    queue.tick(BUBBLE_MS, idle)
+    expect(queue.visible).toEqual([])
+    queue.tick(14_000, idle)
+    expect(queue.visible).toEqual([])
+    queue.tick(1000, idle)
+    expect(queue.visible).toHaveLength(1)
   })
 
   it('brings old messages back in turn when it is quiet', () => {
@@ -149,7 +196,18 @@ describe('bubbles', () => {
     queue.tick(5000, idle)
     expect(queue.visible.map((b) => b.messageId)).toEqual([1, 2])
     queue.tick(BUBBLE_MS, idle)
+    queue.tick(4000, idle)
     expect(queue.visible.map((b) => b.messageId)).toEqual([3])
+  })
+
+  it('drops a crossing nickname a line, or leaves it out', () => {
+    const tag = (text: string, x: number) => ({ text, x, y: 10, width: 40 })
+    const out = placeNames([tag('a', 0), tag('b', 10), tag('c', 20), tag('d', 100)], 12)
+    expect(out.map((n) => [n.text, n.y])).toEqual([
+      ['a', 10],
+      ['b', 22],
+      ['d', 10],
+    ])
   })
 
   it('moves a bubble aside rather than covering another', () => {

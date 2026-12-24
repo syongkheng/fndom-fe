@@ -6,6 +6,7 @@ import { ApiRoute } from '@/constants/ApiRoute'
 import type { GuestbookWallServerMessage } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
+import { SPRITE_HEIGHT } from '@/utilities/guestbook/sprite'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import { WallModel } from '@/utilities/guestbook/wallModel'
 import { layoutWorld, type WorldLayout } from '@/utilities/guestbook/world'
@@ -87,6 +88,8 @@ function relayout() {
   el.width = Math.round(size.width * ratio)
   el.height = Math.round(size.height * ratio)
   layout = layoutWorld(model.state.tableCount, size.width, size.height)
+  const cell = layout.cells[0]
+  if (cell) model.setSpriteHeight((SPRITE_HEIGHT * layout.scale) / cell.height)
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width

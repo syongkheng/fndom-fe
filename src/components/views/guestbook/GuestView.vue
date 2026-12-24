@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useLocale } from '@/composables/useLocale'
 import { useToast } from '@/composables/useToast'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
+import { StorageKey } from '@/utilities/StorageUtils'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
 import AvatarBuilder from './AvatarBuilder.vue'
 import AvatarSprite from './AvatarSprite.vue'
@@ -50,11 +51,19 @@ const onVisible = () => {
   if (document.visibilityState === 'visible') store.wake()
 }
 
+/** Joined in another tab: show that avatar here instead of a second join form. */
+const onStorage = (event: StorageEvent) => {
+  if (event.key !== StorageKey.GUESTBOOK_GUEST_TOKEN || !event.newValue) return
+  if (store.phase === 'join') void load()
+}
+
 onMounted(() => {
+  window.addEventListener('storage', onStorage)
   document.addEventListener('visibilitychange', onVisible)
   void load()
 })
 onUnmounted(() => {
+  window.removeEventListener('storage', onStorage)
   document.removeEventListener('visibilitychange', onVisible)
   store.disconnect()
 })
@@ -156,6 +165,10 @@ onUnmounted(() => {
   padding: 16px 16px 32px;
   box-sizing: border-box;
   min-height: 100dvh;
+}
+
+.guest :deep(.el-segmented__item) {
+  min-height: 44px;
 }
 
 .guest-head {

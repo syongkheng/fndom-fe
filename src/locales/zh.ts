@@ -737,6 +737,7 @@ export default {
       tableFull: '这一桌已满，请选择其他桌，或联系主办人。',
       submit: '加入派对',
       failed: '暂时无法加入，请重试。',
+      full: '留言册人数已满，请告知主办人。',
     },
     selfie: {
       take: '用自拍匹配颜色（可选）',

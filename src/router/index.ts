@@ -138,6 +138,13 @@ const router = createRouter({
       beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
     },
     {
+      // The same policy, opened from a guest's phone: no sign-in check or analytics on the venue's Wi-Fi.
+      path: '/guestbook/privacy',
+      name: 'guestbook-privacy',
+      component: () => import('../components/views/PrivacyPolicyView.vue'),
+      meta: { bare: true },
+    },
+    {
       // Public privacy policy (linked from the footer).
       path: '/privacy',
       name: 'privacy',

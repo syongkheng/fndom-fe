@@ -38,8 +38,9 @@ describe('WallModel', () => {
     model.apply({ type: 'message_added', message: message(1, 1) })
     model.apply({ type: 'message_added', message: message(2, 1) })
     model.tick(0)
-    expect(model.bubbles.visible.map((b) => b.text)).toEqual(['m2'])
+    expect(model.bubbles.visible.map((b) => b.text)).toEqual(['m1'])
     model.apply({ type: 'message_removed', messageId: 2 })
+    model.tick(10_000)
     model.apply({ type: 'action', guestId: 1, action: 'say_greeting' })
     model.tick(0)
     expect(model.bubbles.visible.map((b) => b.text)).toEqual(['m1'])
@@ -47,6 +48,16 @@ describe('WallModel', () => {
     expect(model.actors.has(1)).toBe(false)
     expect(model.messages.size).toBe(0)
     expect(model.bubbles.visible).toEqual([])
+  })
+
+  it('keeps heads out of the row above, however far up a guest walks', () => {
+    const model = loaded()
+    model.setSpriteHeight(0.33)
+    for (let i = 0; i < 20; i++) model.apply({ type: 'action', guestId: 1, action: 'up' })
+    const actor = model.actors.get(1)!
+    expect(model.target(actor).y).toBeCloseTo(-0.17)
+    model.apply({ type: 'action', guestId: 1, action: 'down' })
+    expect(model.target(actor).y).toBeGreaterThan(-0.17)
   })
 
   it('walks, and holds everything while paused', () => {

@@ -61,4 +61,16 @@ describe('guestbook guest store', () => {
     await store.load('join')
     expect(store.phase).toBe('closed')
   })
+
+  it('does not create a second avatar when another tab has joined meanwhile', async () => {
+    get.mockReturnValueOnce(ok({ isOpen: true }))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    localStorage.setItem(KEY, '"other"')
+    get.mockReturnValue(ok({ guest: { id: 7 }, event: { isOpen: true }, messages: [] }))
+    await store.join('May', 1, {} as never)
+    expect(post).not.toHaveBeenCalled()
+    expect(store.phase).toBe('live')
+    expect(store.me?.guest.id).toBe(7)
+  })
 })

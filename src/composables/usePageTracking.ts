@@ -6,6 +6,9 @@ import { redactPath } from '@/utilities/guestbook/redact'
 export function usePageTracking() {
   const router = useRouter()
   const stop = router.afterEach((to) => {
+    // Guestbook pages send no analytics: a whole venue shares one address, and the server's per-IP
+    // allowance is also what the organiser's sign-in check draws on.
+    if (to.meta.bare) return
     const path = redactPath(to.path)
     Analytics.pageView(path, String(to.name ?? path))
   })

@@ -43,7 +43,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── ROUTER (src/router/index.ts)  — 24 active routes
+├── ROUTER (src/router/index.ts)  — 25 active routes
 │   │
 │   ├── PUBLIC (no auth)
 │   │   ├── /                      home → dashboard/DashboardView — the Awense workbench. PUBLIC, no
@@ -72,6 +72,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     (/guestbook/admin, SYSTEM_R5, is under Admin.)
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
+│     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
+│     policy without chrome, for guests.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
