@@ -17,6 +17,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     timeout: 120_000,
     reuseExistingServer: false,
-    env: { VITE_SERVER_BASE_URL: 'http://api.test.invalid' },
+    // the wedding site is tested by its hostname, so a local VITE_SITE must not turn every page into it
+    env: { VITE_SERVER_BASE_URL: 'http://api.test.invalid', VITE_SITE: '' },
   },
 })

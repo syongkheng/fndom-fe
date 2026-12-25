@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useNav } from '@/hooks/useNav'
 import { usePermission } from '@/composables/usePermission'
 import { useI18n } from 'vue-i18n'
+import { IS_WEDDING } from '@/constants/Site'
 
 const { redirectTo } = useNav()
 const { hasModuleAccess } = usePermission()
@@ -17,17 +18,19 @@ const year = new Date().getFullYear()
     <div class="footer-inner">
       <!-- Brand -->
       <div class="footer-brand">
-        <div class="brand-name">AWENSE <span class="beta-badge">{{ t('footer.betaBadge') }}</span></div>
-        <div class="brand-tagline">{{ t('footer.tagline') }}</div>
+        <div class="brand-name">
+          {{ IS_WEDDING ? t('wedding.name') : 'AWENSE' }}
+          <span class="beta-badge">{{ t('footer.betaBadge') }}</span>
+        </div>
+        <div v-if="!IS_WEDDING" class="brand-tagline">{{ t('footer.tagline') }}</div>
       </div>
 
       <!-- Sitemap -->
       <div class="footer-sitemap">
-        <div class="footer-col">
+        <div v-if="!IS_WEDDING" class="footer-col">
           <div class="col-heading">{{ t('footer.sections.modules') }}</div>
           <ul class="col-links">
             <li><button type="button" class="footer-link" @click="redirectTo('/house')">{{ t('nav.house') }}</button></li>
-            <li><button type="button" class="footer-link" @click="redirectTo('/guestbook')">{{ t('nav.guestbook') }}</button></li>
             <li><button type="button" class="footer-link" @click="redirectTo('/apple-pay')">{{ t('nav.applePay') }}</button></li>
             <li v-if="isInternal"><button type="button" class="footer-link" @click="redirectTo('/admin')">{{ t('nav.admin') }}</button></li>
           </ul>
@@ -36,7 +39,7 @@ const year = new Date().getFullYear()
         <div class="footer-col">
           <div class="col-heading">{{ t('footer.sections.general') }}</div>
           <ul class="col-links">
-            <li><button type="button" class="footer-link" @click="redirectTo('/')">{{ t('footer.links.home') }}</button></li>
+            <li v-if="!IS_WEDDING"><button type="button" class="footer-link" @click="redirectTo('/')">{{ t('footer.links.home') }}</button></li>
             <li><button type="button" class="footer-link" @click="redirectTo('/profile')">{{ t('footer.links.profile') }}</button></li>
             <li><button type="button" class="footer-link" @click="redirectTo('/privacy')">{{ t('footer.links.privacy') }}</button></li>
           </ul>

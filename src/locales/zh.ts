@@ -10,6 +10,9 @@ export default {
       cta: '开始 →',
     },
   },
+  wedding: {
+    name: 'Awense Wedding',
+  },
   nav: {
     login: '登录',
     profile: '个人资料',
@@ -18,7 +21,6 @@ export default {
     applePay: 'Apple Pay',
     ssKey: 'Siri 捷径',
     house: '房屋',
-    guestbook: '留言册',
     workbench: '工作台',
     camera: '相机',
     admin: '管理',
@@ -950,6 +952,7 @@ export default {
       ],
     },
     admin: {
+      signIn: '登录后即可为你的大日子创建留言册，或打开已有的留言册。',
       intro: '为你的喜庆时刻准备的互动留言册。',
       introMore: '宾客扫码、捏一个小人，再给你留句话。',
       yours: '我的留言册',
@@ -1097,7 +1100,6 @@ export default {
       tiles: {
         house: { title: '户型规划', desc: '3D 摆放家具' },
         pay: { title: '消费', desc: '你的刷卡记录' },
-        guestbook: { title: '留言册', desc: '婚礼当天的互动大屏' },
       },
       surprise: { title: '随机逛逛', desc: '来点惊喜' },
       panels: '今日一览',
@@ -1328,7 +1330,7 @@ export default {
   },
   privacy: {
     title: '隐私政策',
-    lastUpdated: '最后更新：2026 年 12 月 24 日',
+    lastUpdated: '最后更新：2026 年 12 月 25 日',
     summary: {
       title: '简要说明',
       i1: '我们会记录你的 IP 地址（以及基本的浏览器信息），用于统计分析、安全防护和问题排查。',
@@ -1336,7 +1338,7 @@ export default {
       i3: '我们不出售你的数据，不投放广告，也不使用第三方追踪脚本。',
     },
     intro:
-      'Awense（awense.com）是一个用于规划住房和预算的个人小项目。本页说明网站会收集哪些个人数据、原因，以及我们如何使用这些数据。',
+      'Awense（awense.com）是一个用于规划住房和预算的个人小项目。Awense Wedding（wedding.awense.com）是它的婚礼电子留言册。本页适用于这两个网址，说明它们会收集哪些个人数据、原因，以及我们如何使用这些数据。',
     contactForm: {
       reveal: '上面没有解答你的问题？打开联系表单',
       gateBody: '大部分问题在上面的各个章节中都有解答，请先查看。每条留言都由我们亲自阅读，回复可能需要几天时间。',
@@ -1384,8 +1386,8 @@ export default {
       },
       cookies: {
         title: 'Cookie 与本地存储',
-        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。我们不使用广告或追踪类 Cookie。',
-        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）、工作台布局和住房规划布局。你可以随时在浏览器设置中清除这些数据。',
+        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com 和 wedding.awense.com 共用，所以登录一次，两个网址都可使用。我们不使用广告或追踪类 Cookie。',
+        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）、工作台布局和住房规划布局。每个网址的浏览器存储是分开的，因此保存在 awense.com 的内容不会带到 wedding.awense.com，反之亦然。你可以随时在浏览器设置中清除这些数据。',
       },
       content: {
         title: '你保存的内容',

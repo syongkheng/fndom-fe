@@ -30,16 +30,26 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   let wanted = 0
   /** Of the people lists asked for, only the newest answer is kept. */
   let peopleAsked = 0
+  /** The same for the list of guestbooks, which signing out also throws away. */
+  let listAsked = 0
 
   async function post(path: string, body: object = {}) {
     const res = await HttpClient.post(path, body)
     return res.data.data
   }
 
+  function clearList() {
+    listAsked++
+    guestbooks.value = []
+    maxGuestbooks.value = 0
+  }
+
   async function loadList() {
     // another account may have signed in since the last visit
-    guestbooks.value = []
+    clearList()
+    const asked = listAsked
     const res = await HttpClient.get(ADMIN.EVENTS)
+    if (asked !== listAsked) return
     guestbooks.value = res.data.data.guestbooks
     maxGuestbooks.value = res.data.data.maxGuestbooks
   }
@@ -138,6 +148,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     guests,
     messages,
     expired,
+    clearList,
     loadList,
     create,
     load,

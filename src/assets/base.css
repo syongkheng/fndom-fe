@@ -68,6 +68,11 @@
   }
 }
 
+/* wedding.awense.com has no tab bar (class set in main.ts) */
+html.site-wedding {
+  --tabbar-h: 0px;
+}
+
 /* Dark mode — driven by class, not media query, so the toggle works */
 html.dark {
   --color-background:      var(--vt-c-dark-bg);

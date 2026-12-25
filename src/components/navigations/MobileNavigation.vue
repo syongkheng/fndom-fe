@@ -12,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 import { useThemeStore } from '@/stores/theme'
 import { useLocale } from '@/composables/useLocale'
 import { isActivePath } from '@/utilities/RouteUtils'
+import { IS_WEDDING } from '@/constants/Site'
 
 const authStore = useAuthenticationStore()
 const layoutStore = useLayoutStateStore()
@@ -58,10 +59,9 @@ const handleLogout = () => {
 }
 
 // Mirrors TopNavigation's primary links, numbered like a drawing index.
-const items = computed(() => [
+const items = computed(() => IS_WEDDING ? [] : [
   { key: 'home', label: t('nav.workbench'), path: '/', show: true },
   { key: 'house', label: t('nav.house'), path: '/house', show: true },
-  { key: 'guestbook', label: t('nav.guestbook'), path: '/guestbook', show: true },
   { key: 'applePay', label: t('nav.applePay'), path: '/apple-pay', show: isAuthenticated.value },
   { key: 'camera', label: t('nav.camera'), path: '/camera', show: isAuthenticated.value },
   { key: 'analytics', label: t('nav.analytics'), path: '/analytics', show: isAuthenticated.value && analyticsSystems.value.length > 0 },
@@ -97,6 +97,16 @@ const items = computed(() => [
       >
         <span class="menu-index" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
         <span class="menu-label">{{ item.label }}</span>
+      </RouterLink>
+
+      <RouterLink
+        v-if="IS_WEDDING"
+        to="/privacy"
+        class="menu-item"
+        :aria-current="isActive('/privacy') ? 'page' : undefined"
+        @click="closeMenu"
+      >
+        <span class="menu-label">{{ t('footer.links.privacy') }}</span>
       </RouterLink>
 
       <template v-if="isAuthenticated">
