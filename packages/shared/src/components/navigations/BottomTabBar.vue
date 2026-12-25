@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import AppIcon from '@shared/components/common/AppIcon.vue'
+import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useNav } from '@shared/hooks/useNav'
+import { isActivePath } from '@shared/utilities/RouteUtils'
+import { useSite } from '@shared/site'
+
+const { t } = useI18n()
+const route = useRoute()
+const { redirectTo } = useNav()
+
+// Phone-only tab bar (super-app style): a site's everyday modules one thumb away.
+const { tabs } = useSite()
+
+const isActive = (path: string) => isActivePath(route.path, path)
+</script>
+
+<template>
+  <nav class="tabbar" :aria-label="t('nav.menu')">
+    <button
+      v-for="tab in tabs"
+      :key="tab.key"
+      type="button"
+      class="tab"
+      :class="{ active: isActive(tab.path) }"
+      @click="redirectTo(tab.path)"
+    >
+      <span class="tab-icon" aria-hidden="true"><AppIcon :name="tab.icon" size="24px" /></span>
+      <span class="tab-label">{{ t(tab.labelKey) }}</span>
+    </button>
+  </nav>
+</template>
+
+<style scoped>
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1490; /* under the header, above Leaflet (1000), below Element Plus overlays (2000+) */
+    display: flex;
+    justify-content: space-around;
+    height: var(--tabbar-h);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--color-background-soft) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--color-divider);
+    box-shadow: 0 -6px 20px rgba(120, 62, 30, 0.08);
+  }
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.tab-icon {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  opacity: 0.8;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+}
+
+.tab.active {
+  color: var(--color-primary);
+}
+
+.tab.active .tab-icon {
+  opacity: 1;
+  transform: translateY(-3px) scale(1.18);
+}
+
+.tab:active .tab-icon {
+  transform: scale(0.9);
+}
+</style>

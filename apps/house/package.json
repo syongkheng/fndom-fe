@@ -1,0 +1,23 @@
+{
+  "name": "@fndom/house",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "run-p type-check \"build-only {@}\" --",
+    "build-only": "vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --build"
+  },
+  "dependencies": {
+    "@fndom/shared": "*",
+    "axios": "^1.8.1",
+    "element-plus": "^2.9.4",
+    "pinia": "^3.0.1",
+    "three": "^0.187.0",
+    "vue": "^3.5.22",
+    "vue-i18n": "^9.14.5",
+    "vue-router": "^4.5.0"
+  }
+}

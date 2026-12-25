@@ -5,7 +5,19 @@
       "path": "./tsconfig.node.json"
     },
     {
-      "path": "./tsconfig.app.json"
+      "path": "./apps/main"
+    },
+    {
+      "path": "./apps/house"
+    },
+    {
+      "path": "./apps/wedding"
+    },
+    {
+      "path": "./apps/budget"
+    },
+    {
+      "path": "./packages/shared"
     }
   ]
 }

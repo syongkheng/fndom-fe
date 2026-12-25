@@ -1,0 +1,131 @@
+/* color palette — warm "super-app" style.
+   Light = cream paper + vermilion red + lantern gold. Dark = warm charcoal + coral glow.
+   Semantic --color-* names are unchanged so existing scoped CSS inherits the new look. */
+:root {
+  /* Light palette */
+  --vt-c-bg:             #FFF7EC;
+  --vt-c-surface:        #FFFFFF;
+  --vt-c-input-bg:       #FBEFE0;
+  --vt-c-divider:        #F3E4D2;
+  --vt-c-border:         #EBD8C2;
+  --vt-c-text:           #2B1B14;
+  --vt-c-text-secondary: #6E5648;
+  --vt-c-text-tertiary:  #A28B7B;
+  --vt-c-primary:        #E8452C;
+  --vt-c-accent:         #F2A81D;
+
+  /* Dark palette */
+  --vt-c-dark-bg:             #17120F;
+  --vt-c-dark-surface:        #231C18;
+  --vt-c-dark-input-bg:       #2C231E;
+  --vt-c-dark-divider:        #382D26;
+  --vt-c-dark-border:         #4A3C33;
+  --vt-c-dark-text:           #FBEFE3;
+  --vt-c-dark-text-secondary: #C9B3A2;
+  --vt-c-dark-text-tertiary:  #8F7A6A;
+  --vt-c-dark-primary:        #FF6B4A;
+  --vt-c-dark-accent:         #FFC857;
+}
+
+/* Light mode (default) */
+:root {
+  --color-background:      var(--vt-c-bg);
+  --color-background-soft: var(--vt-c-surface);
+  --color-background-mute: var(--vt-c-input-bg);
+  --color-divider:         var(--vt-c-divider);
+  --color-border:          var(--vt-c-border);
+  --color-border-hover:    var(--vt-c-primary);
+  --color-heading:         var(--vt-c-text);
+  --color-text:            var(--vt-c-text);
+  --color-text-secondary:  var(--vt-c-text-secondary);
+  --color-text-tertiary:   var(--vt-c-text-tertiary);
+  --color-primary:         var(--vt-c-primary);
+  --color-on-primary:      #fff;
+  --color-accent:          var(--vt-c-accent);
+  --color-danger:          #B3173F;
+  --color-success:         #1E9A5B;
+
+  /* tinted fills for chips / hero banners */
+  --color-primary-soft:    rgba(232, 69, 44, 0.10);
+  --color-accent-soft:     rgba(242, 168, 29, 0.18);
+
+  --shadow-card: 0 1px 2px rgba(120, 62, 30, 0.06), 0 6px 18px rgba(120, 62, 30, 0.07);
+  --shadow-pop:  0 2px 4px rgba(120, 62, 30, 0.08), 0 14px 32px rgba(120, 62, 30, 0.14);
+
+  --font-sans: 'Nunito', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  /* kept as a token name for older components; now a friendly rounded face, not monospace */
+  --font-mono: 'Nunito', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif;
+  --radius: 16px;
+  --radius-sm: 10px;
+
+  --section-gap: 160px;
+  --tabbar-h: 0px;
+}
+
+@media (max-width: 800px) {
+  :root {
+    --tabbar-h: calc(60px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The sites without a tab bar (class set in their index.html) */
+html.site-wedding,
+html.site-house,
+html.site-budget {
+  --tabbar-h: 0px;
+}
+
+/* Dark mode — driven by class, not media query, so the toggle works */
+html.dark {
+  --color-background:      var(--vt-c-dark-bg);
+  --color-background-soft: var(--vt-c-dark-surface);
+  --color-background-mute: var(--vt-c-dark-input-bg);
+  --color-divider:         var(--vt-c-dark-divider);
+  --color-border:          var(--vt-c-dark-border);
+  --color-border-hover:    var(--vt-c-dark-primary);
+  --color-heading:         var(--vt-c-dark-text);
+  --color-text:            var(--vt-c-dark-text);
+  --color-text-secondary:  var(--vt-c-dark-text-secondary);
+  --color-text-tertiary:   var(--vt-c-dark-text-tertiary);
+  --color-primary:         var(--vt-c-dark-primary);
+  --color-on-primary:      var(--vt-c-text); /* white on coral is only 2.8:1 */
+  --color-accent:          var(--vt-c-dark-accent);
+  --color-danger:          #FF6B8B;
+  --color-success:         #5FD39A;
+
+  --color-primary-soft:    rgba(255, 107, 74, 0.16);
+  --color-accent-soft:     rgba(255, 200, 87, 0.16);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
+  --shadow-pop:  0 2px 4px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  font-weight: normal;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  /* soft lantern glow in the corners instead of a drafting grid */
+  background-image:
+    radial-gradient(900px 520px at 100% -8%, var(--color-primary-soft), transparent 62%),
+    radial-gradient(760px 460px at -6% 0%, var(--color-accent-soft), transparent 60%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+  line-height: 1.6;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

@@ -1,23 +1,32 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Browser tests run against a local dev server on their own port, with a placeholder API address.
-const PORT = 4174
+// Browser tests run against a local dev server per site, each on its own port, with a placeholder API
+// address. The specs of a site are in e2e/<site>.
+const sites = [
+  { name: 'main', port: 4174 },
+  { name: 'wedding', port: 4175 },
+  { name: 'budget', port: 4176 },
+  { name: 'house', port: 4177 },
+]
 
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   reporter: 'list',
   use: {
-    baseURL: `http://localhost:${PORT}`,
     serviceWorkers: 'block',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
+  projects: sites.map(({ name, port }) => ({
+    name,
+    testDir: `e2e/${name}`,
+    use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${port}` },
+  })),
+  webServer: sites.map(({ name, port }) => ({
+    command: `npx vite --port ${port} --strictPort`,
+    cwd: `apps/${name}`,
+    url: `http://localhost:${port}`,
     timeout: 120_000,
     reuseExistingServer: false,
-    // the wedding site is tested by its hostname, so a local VITE_SITE must not turn every page into it
-    env: { VITE_SERVER_BASE_URL: 'http://api.test.invalid', VITE_SITE: '' },
-  },
+    env: { VITE_SERVER_BASE_URL: 'http://api.test.invalid' },
+  })),
 })

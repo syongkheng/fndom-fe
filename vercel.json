@@ -1,5 +1,80 @@
 {
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "trailingSlash": false,
   "redirects": [
+    {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
     {
       "source": "/g/:token",
       "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
@@ -55,5 +130,22 @@
       "permanent": false
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "house.awense.com" } }],
+      "destination": "/sites/house.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "wedding.awense.com" } }],
+      "destination": "/sites/wedding.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "budget.awense.com" } }],
+      "destination": "/sites/budget.html"
+    },
+    { "source": "/(.*)", "destination": "/sites/main.html" }
+  ]
 }
