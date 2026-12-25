@@ -9,7 +9,7 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useThemeStore } from '@shared/stores/theme'
 import { useLocale } from '@shared/composables/useLocale'
-import { isActivePath } from '@shared/utilities/RouteUtils'
+import { isActivePath, isExternalPath } from '@shared/utilities/RouteUtils'
 import { useSite } from '@shared/site'
 
 const authStore = useAuthenticationStore()
@@ -49,6 +49,10 @@ const handleClosed = () => {
 
 const isActive = (path: string) => isActivePath(route.path, path)
 
+// another site's address is a plain link, a page of this app a RouterLink
+const linkTag = (path: string) => (isExternalPath(path) ? 'a' : RouterLink)
+const linkTarget = (path: string) => (isExternalPath(path) ? { href: path } : { to: path })
+
 const handleLogout = () => {
   authStore.handleLogout()
   navigate.redirectToLanding()
@@ -77,17 +81,18 @@ const items = computed(() => siteLinks.value.header)
         <span class="menu-label">{{ t('nav.login') }}</span>
       </button>
 
-      <RouterLink
+      <component
+        :is="linkTag(item.path)"
         v-for="(item, i) in items"
         :key="item.key"
-        :to="item.path"
+        v-bind="linkTarget(item.path)"
         class="menu-item"
         :aria-current="isActive(item.path) ? 'page' : undefined"
         @click="closeMenu"
       >
         <span class="menu-index" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
         <span class="menu-label">{{ t(item.labelKey) }}</span>
-      </RouterLink>
+      </component>
 
       <RouterLink
         v-for="item in site.menu"

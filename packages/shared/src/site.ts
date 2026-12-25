@@ -3,6 +3,7 @@ import { inject, type ComputedRef, type InjectionKey } from 'vue'
 export interface SiteLink {
   key: string
   labelKey: string
+  /** A page of this app, or the full address of another site. */
   path: string
 }
 
