@@ -44,13 +44,17 @@ import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
 import {
   CARPET,
   centrepiece,
+  crosses,
   crowdScale,
   doorSpot,
   doorway,
   floorSpots,
+  frontRow,
   inside,
   lanterns,
   layoutWorld,
+  namesRibbon,
+  noteSize,
   SIDE,
   solids,
   tableRadius,
@@ -290,6 +294,18 @@ describe('bubbles', () => {
     ])
   })
 
+  it('stacks the names of two people speaking side by side, whatever is lost to rounding', () => {
+    const tag = (text: string, y: number) => ({ text, x: 50, y, width: 40, keep: true })
+    for (const [y, below] of [
+      [100.3, 100.3],
+      [287.41, 288.9],
+      [51.7, 60.2],
+    ]) {
+      const [first, second] = placeNames([tag('a', y!), tag('b', below!)], 18.7)
+      expect(second.y - first.y).toBeCloseTo(18.7)
+    }
+  })
+
   it('moves a bubble aside rather than covering another', () => {
     const size = { width: 100, height: 50 }
     const bounds = { width: 800, height: 600 }
@@ -322,12 +338,22 @@ describe('standing places', () => {
     }
   })
 
-  it('leaves head room below the stage for the largest sprites', () => {
-    const layout = layoutWorld(12, 3840, 2160)
-    expect(layout.scale).toBeGreaterThan(3)
-    for (const { y } of floorSpots(layout)) {
-      expect(y * layout.floor.height - PERSON.tall * layout.scale).toBeGreaterThan(0)
-    }
+  it.each([
+    [1512, 982],
+    [3840, 2160],
+    [1080, 1920],
+    [2560, 720],
+    [844, 390],
+    [320, 568],
+  ])('leaves room for a note between the front row and the names (%i×%i)', (width, height) => {
+    const layout = layoutWorld(12, width, height)
+    const front = frontRow(layout)
+    expect(Math.min(...floorSpots(layout).map(({ y }) => y))).toBeGreaterThanOrEqual(front)
+    const head = layout.floor.y + front * layout.floor.height - PERSON.tall * layout.scale
+    const { y, size } = namesRibbon(layout)
+    // a line of words with its padding, and the tail
+    const note = noteSize(layout) * 2 + 8
+    expect(head - (y + size * 0.75)).toBeGreaterThanOrEqual(note)
   })
 
   it('spreads the first guests across the whole floor', () => {
@@ -414,6 +440,20 @@ describe('keeping the room visible', () => {
     // nowhere is better, so it does not hop about
     const everywhere = { x: 0, y: 0, ...bounds, weight: 60, firm: true }
     expect(placeBubble(anchor, size, bounds, [], [everywhere], held)).toEqual(first)
+  })
+
+  it('never runs a tail across something firm where there is another place', () => {
+    // the couple's names, with the speaker standing just below them
+    const names = { x: 250, y: 200, width: 300, height: 40, weight: 60, firm: true }
+    for (let x = 200; x <= 600; x += 10) {
+      const speaker = { x, y: 270 }
+      const above = placeBubble(speaker, size, bounds, [], [names], { x: -50, y: -150 })
+      const from = {
+        x: Math.max(above.x, Math.min(above.x + above.width, x)),
+        y: Math.max(above.y, Math.min(above.y + above.height, speaker.y)),
+      }
+      expect(crosses(from, speaker, names), `${x}`).toBe(false)
+    }
   })
 
   it('leaves a bubble where it is over a sliver: hopping would be worse', () => {

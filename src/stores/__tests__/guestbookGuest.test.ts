@@ -144,6 +144,40 @@ describe('guestbook guest store', () => {
     vi.useRealTimers()
   })
 
+  it('sends a wish to the screen, and a secret note to nobody but the couple', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    const reply = (id: number) => ok({ message: { id }, messagesRemaining: 3 - id })
+
+    post.mockReturnValueOnce(reply(1))
+    expect(await store.sendMessage('Between us', true)).toBe(true)
+    expect(post.mock.calls[0][1]).toEqual({ publicText: '', privateText: 'Between us' })
+    // there is nothing of theirs on the screen to wait for
+    expect(store.greetWait).toBe(0)
+
+    post.mockReturnValueOnce(reply(2))
+    expect(await store.sendMessage('Be happy', false)).toBe(true)
+    expect(post.mock.calls[1][1]).toEqual({ publicText: 'Be happy', privateText: '' })
+    expect(store.greetWait).toBeGreaterThan(0)
+    expect([store.me?.messages.length, store.me?.messagesRemaining]).toEqual([2, 1])
+    store.disconnect()
+  })
+
+  it('does not say a message was sent if its guest had been removed', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValueOnce(ok(me())).mockReturnValueOnce(ok(info))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    post.mockRejectedValueOnce(failure(401))
+    expect(await store.sendMessage('Hello?', false)).toBe(false)
+    expect(store.phase).toBe('join')
+    // anything else that goes wrong is for the form to tell
+    post.mockRejectedValueOnce(failure(500))
+    await expect(store.sendMessage('Hello?', false)).rejects.toThrow()
+  })
+
   it('says what is playing on the screen, for as long as it plays', async () => {
     vi.useFakeTimers()
     store_({ 5: session('tok') })

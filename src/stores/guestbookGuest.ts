@@ -248,20 +248,23 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     }
   }
 
-  async function sendMessage(publicText: string, privateText: string) {
+  /** Whether it was sent; it is not if they had been removed, and have to start over. */
+  async function sendMessage(text: string, isSecret: boolean): Promise<boolean> {
     try {
       const res = await HttpClient.post(
         ApiRoute.GUESTBOOK.MESSAGES,
-        { publicText, privateText },
+        { publicText: isSecret ? '' : text, privateText: isSecret ? text : '' },
         headers(),
       )
       const data = res.data.data as { message: GuestbookOwnMessage; messagesRemaining: number }
       me.value?.messages.push(data.message)
       if (me.value) me.value.messagesRemaining = data.messagesRemaining
       // it goes straight up on the wall, which ignores a greeting while it shows
-      if (publicText) holdGreeting(BUBBLE_MS)
+      if (!isSecret) holdGreeting(BUBBLE_MS)
+      return true
     } catch (error) {
       if (!(await handleRemoved(error))) throw error
+      return false
     }
   }
 

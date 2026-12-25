@@ -19,8 +19,8 @@ export interface Pose {
   step: 0 | 1 | 2
   /** Heads together with eyes shut, for the kiss. */
   lean: boolean
-  /** 'reach' takes the other's hand, 'raise' lifts the outer arm. */
-  arm: 'rest' | 'reach' | 'raise'
+  /** 'reach' takes the other's hand, 'cut' holds the outer one out as well, 'raise' lifts that one. */
+  arm: 'rest' | 'reach' | 'cut' | 'raise'
   /** Whether the bride is holding her flowers. */
   bouquet: boolean
   /** Eyes shut for an instant. */
@@ -31,6 +31,8 @@ export const STAND: Pose = { step: 0, lean: false, arm: 'rest', bouquet: true }
 
 /** The top of a raised hand, in art pixels out and up from between a partner's feet. */
 export const HAND = { x: 15, y: -33 }
+/** And the groom's hand held out to cut. */
+export const KNIFE_HAND = { x: 14, y: -16 }
 
 type Colours = Record<string, string>
 type Add = (y: number, rows: readonly string[], colours: Colours) => void
@@ -406,8 +408,10 @@ function groomPixels(pose: Pose): Pixels[] {
   body(25, JACKET, SUIT)
   const shaded = { ...SUIT, l: SUIT.d, t: SUIT.d, w: SUIT.W, s: GROOM.d }
   // the inner arm is on the left of the picture, on her side
-  body(26, pose.arm === 'reach' ? SLEEVE_OUT : SLEEVE_DOWN, SUIT)
+  const joined = pose.arm === 'reach' || pose.arm === 'cut'
+  body(26, joined ? SLEEVE_OUT : SLEEVE_DOWN, SUIT)
   if (pose.arm === 'raise') body(15, SLEEVE_UP, { ...SUIT, d: SUIT.t })
+  else if (pose.arm === 'cut') body(26, mirror(SLEEVE_OUT), SUIT)
   else body(26, mirror(SLEEVE_DOWN), shaded)
   body(28, BUTTONHOLE, BLOOMS)
 

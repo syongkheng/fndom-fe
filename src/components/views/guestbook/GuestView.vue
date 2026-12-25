@@ -27,6 +27,11 @@ const cast = ref(characters())
 /** Who a guest is about to be, and what they are called. */
 const chosen = ref<GuestbookAvatar | null>(null)
 const nickname = ref('')
+/** What they have begun to write to the couple; it waits here if they look elsewhere. */
+const own = ref('')
+const secret = ref('')
+/** Whether what they have just sent was a secret note. */
+const kept = ref(false)
 
 /**
  * The screen to show. The steps are in the address (#name), so that the phone's own Back button goes
@@ -62,6 +67,11 @@ function dressed(avatar: GuestbookAvatar) {
   go('name', 'replace')
 }
 
+function wished(wasSecret: boolean) {
+  kept.value = wasSecret
+  leave()
+}
+
 // just joined: a wish comes next, unless another tab of this phone has sent one already
 watch(
   () => store.phase,
@@ -77,6 +87,8 @@ let settleTimer: ReturnType<typeof setTimeout> | undefined
 watch(
   step,
   (_, before) => {
+    // said once
+    if (before === 'play') kept.value = false
     if (before === 'loading') return
     window.scrollTo(0, 0)
     // at once, while the tap still counts: only then does a phone open its keyboard for the name
@@ -153,8 +165,18 @@ onUnmounted(() => {
       :avatar="chosen"
       @back="leave"
     />
-    <WishForm v-else-if="step === 'wish'" @done="leave" />
-    <PhoneController v-else-if="step === 'play'" @wish="go('wish')" @look="go('look')" />
+    <WishForm
+      v-else-if="step === 'wish'"
+      v-model:own="own"
+      v-model:secret="secret"
+      @done="wished"
+    />
+    <PhoneController
+      v-else-if="step === 'play'"
+      :kept="kept"
+      @wish="go('wish')"
+      @look="go('look')"
+    />
 
     <section v-else class="step guest-state">
       <GuestScene />
@@ -216,11 +238,15 @@ onUnmounted(() => {
 /* always in the page, so that what appears in it is read out */
 .guest-moment {
   position: absolute;
-  inset: -8px 0;
+  inset: -8px 0 auto;
+  z-index: 2;
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  font-size: 1rem;
+  /* over the whole title; large text goes on down over the picture, rather than being cut off */
+  min-height: calc(100% + 16px);
+  padding: 4px 12px;
+  /* not so large on a narrow phone that a long word runs over the edge */
+  font-size: min(1rem, 9vw);
   font-weight: 700;
   line-height: 1.25;
 }

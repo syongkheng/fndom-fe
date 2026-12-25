@@ -12,7 +12,7 @@ import type {
 import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
 import { Director } from './moments'
-import { doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './world'
+import { crosses, doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './world'
 
 /** How long a name is sure to show after its guest moved, waved or spoke. */
 const NAME_MS = 6000
@@ -60,11 +60,13 @@ export class WallModel {
   private spots: Point[] = []
   private top = 0
   private walls: Area[] = []
+  private aisle: Area | null = null
 
-  setFloor(spots: Point[], top: number, walls: Area[] = []): void {
+  setFloor(spots: Point[], top: number, walls: Area[] = [], aisle: Area | null = null): void {
     this.spots = spots
     this.top = top
     this.walls = walls
+    this.aisle = aisle
     for (const actor of this.actors.values()) {
       if (!actor.strolling) actor.position = this.target(actor)
     }
@@ -120,6 +122,11 @@ export class WallModel {
     this.director.playAll(this.actors.keys())
   }
 
+  /** The couple are walking in, and the carpet is theirs. */
+  private get marching(): boolean {
+    return this.director.moment === 'march'
+  }
+
   private setState({ title, tableCount, isOpen, isPaused }: GuestbookState): void {
     this.state = { title, tableCount, isOpen, isPaused }
   }
@@ -146,21 +153,22 @@ export class WallModel {
     const taken = new Set([...this.actors.values()].map((a) => a.slot))
     let slot = 0
     while (taken.has(slot)) slot++
-    // whoever was here when the wall opened is already in place; later arrivals walk in
+    // whoever was here when the wall opened is already in place; later arrivals walk in, unless that
+    // would be in front of the couple
     const added: WallActor = {
       guest,
       slot,
       walkedTo: null,
       position: doorSpot(guest.id),
       moving: false,
-      strolling: this.loaded,
+      strolling: this.loaded && !this.marching,
       strolled: 0,
       hiRemaining: 0,
       nameRemaining: this.loaded ? ARRIVE_MS : 0,
       pointRemaining: this.loaded ? ARRIVE_MS : 0,
     }
-    if (added.strolling) this.arrivals.push(added)
-    else added.position = this.target(added)
+    if (this.loaded) this.arrivals.push(added)
+    if (!added.strolling) added.position = this.target(added)
     this.actors.set(guest.id, added)
   }
 
@@ -178,8 +186,11 @@ export class WallModel {
       // a press takes over from the stroll, from wherever it has got to
       const from = actor.strolling ? actor.position : this.target(actor)
       const next = walkFloor(from, action, this.top)
-      // a press into a pond or a hedge goes nowhere
-      actor.walkedTo = this.walls.some((wall) => inside(next, wall)) ? from : next
+      // a press into a pond or a hedge goes nowhere, and nor does one across the couple's path
+      const barred =
+        this.walls.some((wall) => inside(next, wall)) ||
+        (this.marching && !!this.aisle && crosses(from, next, this.aisle))
+      actor.walkedTo = barred ? from : next
       actor.strolling = false
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
@@ -190,6 +201,18 @@ export class WallModel {
       }
       if (newest) this.bubbles.greet(newest)
     }
+  }
+
+  /** Here come the couple: whoever is on the carpet steps off it, and nobody else sets out over it. */
+  private makeWay(actor: WallActor): void {
+    actor.strolling = false
+    const { x, y } = this.target(actor)
+    if (!this.aisle || !inside({ x, y }, this.aisle)) return
+    const { x: left, width } = this.aisle
+    const beside = { x: x < left + width / 2 ? left : left + width, y }
+    // there is a pond either side of the arch: up onto its bank
+    const pond = this.walls.find((wall) => inside(beside, wall))
+    actor.walkedTo = pond ? { x: beside.x, y: pond.y } : beside
   }
 
   /** The arch's sign: each arrival in turn, leaving out whoever has been removed since. */
@@ -207,6 +230,7 @@ export class WallModel {
     this.director.tick(elapsedMs, this.actors.keys())
     const glide = Math.min(1, elapsedMs / 180)
     for (const actor of this.actors.values()) {
+      if (this.marching) this.makeWay(actor)
       const goal = this.target(actor)
       const to = actor.strolling ? wayTo(actor.position, goal, this.walls) : goal
       const dx = to.x - actor.position.x

@@ -15,7 +15,7 @@ import {
 import { drawAvatar, PERSON, type Stance } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
-import { COUPLE_HEIGHT, drawPartner, type Pose } from './couple'
+import { COUPLE_HEIGHT, COUPLE_WIDTH, drawPartner, type Pose } from './couple'
 import { archBox, archLights, paintEntrance } from './entrance'
 import {
   cheerOf,
@@ -26,27 +26,27 @@ import {
   drawProps,
   drawSpark,
   headlineY,
-  makeWay,
   pen,
-  sidle,
   type Cheer,
   type Say,
   type Show,
 } from './festivities'
 import { paintGarden, pavilionBox, pixel, toArt } from './garden'
 import { ICON_SIZE, iconPixels } from './icons'
-import { FONT, ribbon, roundBox, sign, STATIONERY } from './lettering'
-import { cakeAt, coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
+import { FONT, ribbon, ribbonBox, roundBox, sign, STATIONERY } from './lettering'
+import { cakeAt, cakeStop, coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
 import { paintNight, type Lamp } from './night'
 import { brush, stamp } from './paint'
 import { pavilionLights } from './pavilion'
 import { drawPonds, ponds } from './pond'
 import { tableArt, vaseArt } from './tables'
 import {
+  CARPET,
   centrepiece,
   crowdScale,
   lanterns,
   namesRibbon,
+  noteSize,
   tableRadius,
   type Area,
   type Cell,
@@ -174,6 +174,7 @@ function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
   const lamp = (x: number, y: number, radius: number, strength = 1) => ({ x, y, radius, strength })
   const arch = toArt(archBox(layout), u)
   const floor = toArt(layout.floor, u)
+  const aisle = floor.height * 0.9
   // broad and soft over both lawns, so that everyone on them can still be made out
   const lawns = [0.14, 0.34, 0.66, 0.86].flatMap((across) =>
     [0.14, 0.4, 0.66].map((down) => ({
@@ -194,8 +195,14 @@ function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
     ...layout.cells.map(({ cx, cy, width: cell }) =>
       lamp(cx / u, cy / u - 4, Math.min(34, Math.max(14, (cell * 0.26) / u))),
     ),
-    // the couple's own light, clear and bright, then the reception and the signs
+    // the couple's own light, clear and bright, and all the way up the carpet to it; then the
+    // reception and the signs
     { ...lamp(stage.home.x, stage.home.y - 26, 76, 1.33), warmth: 0.25 },
+    {
+      ...lamp(stage.home.x, floor.y + floor.height / 2, aisle, 1.33),
+      spread: (CARPET + 14) / aisle,
+      warmth: 0.2,
+    },
     lamp(stage.cake.x, stage.cake.y - 24, 26),
     lamp(stage.tower.x, stage.tower.y - 24, 26),
     // and a long one on the ribbon with their names
@@ -252,12 +259,11 @@ function drawCouple(
 /** Where each bubble sits from its speaker, for as long as it is up. */
 const held = new WeakMap<Bubble, { x: number; y: number }>()
 
-/** How far each guest has stepped out of the couple's way, in art pixels, and when that was. */
-const aside = new WeakMap<WallActor, { by: number; at: number }>()
-
+/** Where a guest's head is, from the top of their hair down to their chin. */
 interface Anchor {
   x: number
   head: number
+  chin: number
 }
 
 export function drawFrame(
@@ -276,6 +282,15 @@ export function drawFrame(
   const stageMarks = marksOf(layout)
   const anyone = director.catcher !== null
   const couple = coupleAt(director.moment, director.elapsed, stageMarks, still, anyone)
+  const ribbonAt = namesRibbon(layout)
+  const title = [
+    model.state.title,
+    size.width / 2,
+    ribbonAt.y,
+    ribbonAt.size,
+    stage.width * 0.8,
+  ] as const
+  const ribbonFace = ribbonBox(ctx, ...title)
   const show: Show = {
     ctx,
     u,
@@ -284,6 +299,7 @@ export function drawFrame(
     marks: stageMarks,
     couple,
     ground: layout.floor.y / u,
+    namesFoot: ribbonFace.y + ribbonFace.height,
     still,
     timeMs,
   }
@@ -303,10 +319,6 @@ export function drawFrame(
     arch.width * 0.56,
   )
 
-  // the couple's names, on a ribbon at the foot of their steps
-  const { size: titleSize, y: titleY } = namesRibbon(layout)
-  ribbon(ctx, model.state.title, size.width / 2, titleY, titleSize, stage.width * 0.8)
-
   const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
     y: cell.cy,
     draw: () => drawTable(ctx, cell, table, u),
@@ -321,43 +333,43 @@ export function drawFrame(
       items.push({ y, draw })
     }
   }
+  // the couple's names, on a ribbon at the foot of their steps: in front of the cake beside them, and
+  // behind the two of them as they come up the carpet
+  const front = (stageMarks.cake.y + 1) * u
+  items.push({ y: cakeAt(director, stageMarks, still).y * u, draw: () => drawCake(show) })
+  items.push({ y: front, draw: () => ribbon(ctx, ...title) })
   items.push({
-    y: Math.max(couple.bride.y, couple.groom.y) * u,
+    y: Math.max(couple.bride.y * u, director.moment === 'march' ? front + 1 : 0),
     draw: () => {
       drawCouple(ctx, couple, u, timeMs, still || director.moment === 'photo')
       drawProps(show)
     },
   })
-  items.push({ y: cakeAt(director, stageMarks, still).y * u, draw: () => drawCake(show) })
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
   const names: (NameTag & { speaker: boolean })[] = []
   const bodies: Box[] = []
   const nameSize = Math.max(10, Math.min(40, size.height * 0.019, size.width * 0.017))
-  // what speech bubbles keep clear of where there is room: the title, couple, tables, flowers and guests
+  // what speech bubbles keep clear of where there is room: tables, flowers and guests
   const obstacles: Obstacle[] = cells.map((cell) => {
     const { rx, ry } = tableRadius(cell)
     const top = Math.min(cell.cy - ry, centrepiece(cell).y)
     return { x: cell.cx - rx, y: top, width: rx * 2, height: cell.cy + ry - top, weight: 3 }
   })
-  obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
-  // while a moment plays, the couple are what the room is watching: notes keep off wherever it will
-  // take them, and off the champagne as it is poured
-  if (director.moment) {
-    const { x, y, width, height } = coupleArea(director.moment, stageMarks, still)
-    const area = { x: x * u, y: y * u, width: width * u, height: height * u }
-    obstacles.push({ ...area, weight: 60, firm: true })
-    if (director.moment === 'toast') {
-      const { tower } = stageMarks
-      const pour = { x: (tower.x - 18) * u, y: (tower.y - 50) * u, width: 36 * u, height: 50 * u }
-      obstacles.push({ ...pour, weight: 60, firm: true })
-    }
-  } else {
-    for (const { x, y } of [couple.bride, couple.groom]) {
-      const [half, tall] = [15 * u, COUPLE_HEIGHT * u]
-      obstacles.push({ x: x * u - half, y: y * u - tall, width: half * 2, height: tall, weight: 8 })
-    }
+  // the couple are what the room is watching: notes, and the tails of notes, keep off wherever the
+  // moment will take them, off the cake or the champagne they are at, and off their names
+  const area = coupleArea(director.moment, stageMarks, still)
+  const sights = [area]
+  const { moment } = director
+  if (moment === 'toast' || moment === 'cake') {
+    const { x, y } = moment === 'toast' ? stageMarks.tower : cakeStop(stageMarks)
+    sights.push({ x: x - 18, y: y - 50, width: 36, height: 50 })
   }
+  for (const { x, y, width, height } of sights) {
+    const box = { x: x * u, y: y * u, width: width * u, height: height * u }
+    obstacles.push({ ...box, weight: 60, firm: true })
+  }
+  obstacles.push({ ...ribbonFace, weight: 60, firm: true })
   const sparklers: { id: number; x: number; foot: number }[] = []
   const [half, tall] = [PERSON.half * scale, PERSON.tall * scale]
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
@@ -365,19 +377,11 @@ export function drawFrame(
   const measure = (s: string) => ctx.measureText(s).width
   for (const actor of model.actors.values()) {
     const { id } = actor.guest
-    const spot = feet(actor, layout)
-    // nobody walks in, and so nobody has to step aside, for a screen asking for less motion
-    const wanted = still ? 0 : makeWay(director, stageMarks, spot.x / u) - spot.x / u
-    const last = aside.get(actor)
-    const by = last ? sidle(last.by, wanted, timeMs - last.at) : 0
-    aside.set(actor, { by, at: timeMs })
-    const x = spot.x + by * u
-    const { y } = spot
-    // their legs move while they are on their way aside, or back
-    const stepping = !!last && Math.abs(by - last.by) > 0.05
+    const { x, y } = feet(actor, layout)
     const cheer = cheerOf(director, id, still)
     // from where they stand, not the top of a hop, so their note does not hop with them
-    anchors.set(id, { x, head: y - tall })
+    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale }
+    anchors.set(id, anchor)
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - cheer.lift * scale })
     obstacles.push({
       x: x - half,
@@ -390,10 +394,9 @@ export function drawFrame(
       y,
       draw: () => {
         // idle: a slow bob out of step with the neighbours
-        const walking = actor.moving || stepping
-        const bob = !walking && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
+        const bob = !actor.moving && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
         const foot = y - bob - cheer.lift * scale
-        const pose = stance(actor, cheer, walking, still ? 0 : timeMs)
+        const pose = stance(actor, cheer, still ? 0 : timeMs)
         groundShadow(ctx, x, y, scale)
         drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
         if (!cheer.raise && !cheer.heart) return
@@ -409,7 +412,9 @@ export function drawFrame(
     const speaker = speaking.has(id)
     names.push({ text, x: nameX, y: y + 1, width, keep, speaker })
     if (speaker) {
+      // whoever is speaking is there to be seen
       obstacles.push({ x: nameX - width / 2, y, width, height: nameSize * 1.4, weight: 8 })
+      obstacles.push({ ...faceOf(anchor, scale), weight: 20 })
     }
     bodies.push({ x: x - half * 0.75, y: y - tall, width: half * 1.5, height: tall })
   }
@@ -443,15 +448,20 @@ export function drawFrame(
   // would show among its words
   const quiet = model.state.isPaused || director.holdsNotes
   const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
+  const beside = (name: NameTag, box: Box) =>
+    Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
+    name.y >= box.y + box.height ||
+    name.y + nameSize <= box.y
+  // and no name lies across the couple as they go by
+  const { bride, groom } = couple
+  const pair = {
+    x: (bride.x - COUPLE_WIDTH / 2) * u,
+    y: (bride.y - COUPLE_HEIGHT) * u,
+    width: (groom.x - bride.x + COUPLE_WIDTH) * u,
+    height: COUPLE_HEIGHT * u,
+  }
   const clear = names.filter(
-    (name) =>
-      name.speaker ||
-      cards.every(
-        ({ box }) =>
-          Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
-          name.y >= box.y + box.height ||
-          name.y + nameSize <= box.y,
-      ),
+    (name) => beside(name, pair) && (name.speaker || cards.every(({ box }) => beside(name, box))),
   )
 
   ctx.font = `700 ${nameSize}px ${FONT}`
@@ -467,7 +477,7 @@ export function drawFrame(
     ctx.fillText(name.text, name.x, name.y)
   }
 
-  drawHellos(ctx, model, anchors, labels.hi, nameSize)
+  drawHellos(ctx, model, anchors, speaking, labels.hi, nameSize)
   drawArrows(ctx, model, anchors, speaking, scale, still ? 0 : timeMs)
   drawCards(ctx, cards)
   const catcher = director.catcher === null ? undefined : model.actors.get(director.catcher)
@@ -479,12 +489,12 @@ export function drawFrame(
 }
 
 /** How a guest stands this frame: walking, cheering, waving hello, or blinking now and then. */
-function stance(actor: WallActor, cheer: Cheer, walking: boolean, timeMs: number): Stance {
+function stance(actor: WallActor, cheer: Cheer, timeMs: number): Stance {
   const { id } = actor.guest
   const holds = cheer.raise === 'glass' || cheer.raise === 'sparkler'
   const wave = Math.floor(timeMs / 220) % 2 ? 'wave2' : 'wave1'
   return {
-    step: walking ? ([1, 0, 2, 0] as const)[Math.floor(timeMs / 130) % 4] : 0,
+    step: actor.moving ? ([1, 0, 2, 0] as const)[Math.floor(timeMs / 130) % 4] : 0,
     arms: cheer.arms ? 'cheer' : holds ? 'wave1' : actor.hiRemaining ? wave : undefined,
     blink: timeMs > 0 && (timeMs + id * 977) % (3700 + (id % 7) * 300) < 130,
   }
@@ -498,6 +508,7 @@ function drawHellos(
   ctx: CanvasRenderingContext2D,
   model: WallModel,
   anchors: Map<number, Anchor>,
+  speaking: Set<number>,
   text: string,
   nameSize: number,
 ): void {
@@ -509,7 +520,8 @@ function drawHellos(
   ctx.textBaseline = 'middle'
   for (const [id, actor] of model.actors) {
     const anchor = anchors.get(id)
-    if (!actor.hiRemaining || !anchor) continue
+    // their note is up there already; they still wave
+    if (!actor.hiRemaining || !anchor || speaking.has(id)) continue
     const y = anchor.head - height - 2
     ctx.fillStyle = C.light
     roundBox(ctx, { x: anchor.x - width / 2, y, width, height }, height / 2)
@@ -555,7 +567,7 @@ function drawArrows(
 function traceBubble(
   ctx: CanvasRenderingContext2D,
   box: Box,
-  { x, head }: Anchor,
+  { x, head, chin }: Anchor,
   radius: number,
 ): void {
   const right = box.x + box.width
@@ -569,8 +581,9 @@ function traceBubble(
   ctx.beginPath()
   ctx.moveTo(box.x + radius, box.y)
   if (edge === 'top') {
+    // from below, up to their chin and not across their face
     ctx.lineTo(alongX - 5, box.y)
-    ctx.lineTo(x, head)
+    ctx.lineTo(x, Math.min(chin, box.y))
     ctx.lineTo(alongX + 5, box.y)
   }
   ctx.arcTo(right, box.y, right, bottom, radius)
@@ -595,6 +608,13 @@ function traceBubble(
   ctx.closePath()
 }
 
+const faceOf = ({ x, head, chin }: Anchor, scale: number): Box => ({
+  x: x - PERSON.half * scale,
+  y: head,
+  width: PERSON.half * 2 * scale,
+  height: chin - head,
+})
+
 interface Card {
   bubble: Bubble
   anchor: Anchor
@@ -615,8 +635,7 @@ function placeCards(
   obstacles: Obstacle[],
   scale: number,
 ): Card[] {
-  // compact, so a note hides as little of the room as it can and still reads across it
-  const font = Math.round(Math.max(14, Math.min(48, size.height * 0.021, size.width * 0.019)))
+  const font = noteSize(size)
   const line = font * 1.2
   const pad = Math.round(font * PAD)
   const tail = 8
@@ -641,9 +660,7 @@ function placeCards(
     const height = pad * 2 + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
     // covering your own speaker is the worst place of all
-    const half = PERSON.half * scale
-    const face = { x: anchor.x - half, y: anchor.head, width: half * 2, height: 17 * scale }
-    const avoid = [...obstacles, { ...face, weight: 150 }]
+    const avoid = [...obstacles, { ...faceOf(anchor, scale), weight: 150 }]
     const box = placeBubble(from, { width, height }, size, taken, avoid, held.get(bubble))
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)

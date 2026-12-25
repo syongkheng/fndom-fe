@@ -1,56 +1,71 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useToast } from '@/composables/useToast'
 import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH, WISHES } from '@/constants/Guestbook'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
 
-/** A wish is already chosen, so that one tap sends it; writing one is for those who want to. */
-const emit = defineEmits<{ done: [] }>()
+/**
+ * One card is chosen, and that is what is sent. It is a wish to begin with, so that one tap sends it;
+ * writing something is for those who want to.
+ */
+const emit = defineEmits<{ done: [wasSecret: boolean] }>()
+/** What they have written so far, which outlives this screen. */
+const own = defineModel<string>('own', { required: true })
+const secret = defineModel<string>('secret', { required: true })
 const { t } = useI18n()
-const toast = useToast()
 const store = useGuestbookGuestStore()
 
 const ready = computed(() =>
   WISHES.map((icon) => ({ icon, text: t(`guestbook.wish.ready.${icon}`) })),
 )
-/** One they have not sent yet. */
-const fresh = ready.value.find(({ text }) => !store.me?.messages.some((m) => m.publicText === text))
-const choice = ref<(typeof WISHES)[number] | 'own'>(fresh?.icon ?? 'own')
-const own = ref('')
-const secret = ref('')
-const hasSecret = ref(false)
+const cards = computed(() => [
+  ...ready.value,
+  { icon: 'own' as const, text: t('guestbook.wish.own') },
+  { icon: 'secret' as const, text: t('guestbook.wish.secret') },
+])
+type Choice = (typeof WISHES)[number] | 'own' | 'secret'
+
+/** Whatever they had begun to write, or else a wish they have not sent yet. */
+function firstChoice(): Choice {
+  if (!isBlank(own.value)) return 'own'
+  if (!isBlank(secret.value)) return 'secret'
+  const sent = store.me?.messages.map((m) => m.publicText)
+  return ready.value.find(({ text }) => !sent?.includes(text))?.icon ?? 'own'
+}
+const choice = ref<Choice>(firstChoice())
+const isSecret = computed(() => choice.value === 'secret')
+const isWriting = computed(() => isSecret.value || choice.value === 'own')
+const draft = computed({
+  get: () => (isSecret.value ? secret : own).value,
+  set: (text) => ((isSecret.value ? secret : own).value = text),
+})
+const words = computed(() =>
+  (ready.value.find(({ icon }) => icon === choice.value)?.text ?? draft.value).trim(),
+)
+
 const problem = ref<'empty' | 'long' | 'failed' | ''>('')
 const sending = ref(false)
 watch([choice, own, secret], () => (problem.value = ''))
 
-type Field = { focus: () => void } | null
-const ownField = ref<Field>(null)
-const secretField = ref<Field>(null)
-/** A tap on "write my own" goes straight on to writing it; the arrow keys may only be passing by. */
+const field = ref<{ focus: () => void } | null>(null)
+/** A tap goes straight on to writing; the arrow keys may only be passing by. */
 const tapping = ref(false)
-watch(choice, (now) => now === 'own' && tapping.value && ownField.value?.focus(), { flush: 'post' })
+watch(choice, () => tapping.value && field.value?.focus(), { flush: 'post' })
 /** What opens is under the bar at the bottom: up to where it can be seen while writing. */
 const bringUp = ({ target }: FocusEvent) =>
   (target as HTMLElement).scrollIntoView({ block: 'center' })
-async function writeSecret() {
-  hasSecret.value = true
-  await nextTick()
-  secretField.value?.focus()
-}
 
-const wish = computed(() =>
-  choice.value === 'own' ? own.value.trim() : t(`guestbook.wish.ready.${choice.value}`),
-)
-const onlySecret = computed(() => isBlank(wish.value) && !isBlank(secret.value))
-/** Letters left, once there are not many. */
-const left = (text: string, max: number) => {
-  const n = max - textLength(text.trim())
-  return n < max / 5 ? t('guestbook.wish.left', { n }) : ''
-}
+const most = computed(() => (isSecret.value ? PRIVATE_TEXT_MAX_LENGTH : PUBLIC_TEXT_MAX_LENGTH))
+const left = computed(() => most.value - textLength(words.value))
+/** Said once there are not many letters left, and once there are too many. */
+const count = computed(() => {
+  const n = Math.abs(left.value)
+  if (left.value < 0) return t('guestbook.wish.over', { n }, n)
+  return n < most.value / 5 ? t('guestbook.wish.left', { n }) : ''
+})
 const shut = computed(() => {
   if (!store.me?.event.isOpen) return t('guestbook.wish.closed')
   return store.me.messagesRemaining > 0 ? '' : t('guestbook.wish.none')
@@ -58,18 +73,19 @@ const shut = computed(() => {
 
 async function send() {
   if (sending.value) return
-  const note = secret.value.trim()
-  const quietly = onlySecret.value
-  if (isBlank(wish.value) && !quietly) return (problem.value = 'empty')
-  const tooLong =
-    textLength(wish.value) > PUBLIC_TEXT_MAX_LENGTH || textLength(note) > PRIVATE_TEXT_MAX_LENGTH
-  if (tooLong) return (problem.value = 'long')
+  if (isBlank(words.value) || left.value < 0) {
+    problem.value = left.value < 0 ? 'long' : 'empty'
+    return field.value?.focus()
+  }
+  const written = isWriting.value && (isSecret.value ? secret : own)
+  const wasSecret = isSecret.value
   sending.value = true
   try {
-    await store.sendMessage(quietly ? '' : wish.value, note)
-    // a wish is told by the character on the next screen
-    if (quietly) toast.success(t('guestbook.wish.secretSent'))
-    emit('done')
+    // not sent if it turns out that they have been removed, and are starting over
+    if (!(await store.sendMessage(words.value, wasSecret))) return
+    if (written) written.value = ''
+    // on the next screen the character says what became of it
+    emit('done', wasSecret)
   } catch {
     problem.value = 'failed'
   } finally {
@@ -83,14 +99,14 @@ async function send() {
     <GuestScene
       :avatar="store.me.guest.avatar"
       :name="store.me.guest.nickname"
-      :room="ready.map(({ text }) => text)"
+      :room="[...ready.map(({ text }) => text), t('guestbook.wish.hush')]"
     >
-      <p class="wish-preview">{{ wish || '…' }}</p>
+      <p class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
     </GuestScene>
 
     <template v-if="shut">
       <p class="step-note" role="status" tabindex="-1" data-focus>{{ shut }}</p>
-      <button type="button" class="bp-btn bp-btn--primary" @click="emit('done')">
+      <button type="button" class="bp-btn bp-btn--primary" @click="emit('done', false)">
         {{ t('guestbook.wish.back') }}
       </button>
     </template>
@@ -101,7 +117,7 @@ async function send() {
           <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.title') }}</h2>
         </legend>
         <label
-          v-for="{ icon, text } in ready"
+          v-for="{ icon, text } in cards"
           :key="icon"
           class="wish"
           :class="{ 'is-chosen': choice === icon }"
@@ -110,27 +126,14 @@ async function send() {
           <PixelIcon :name="icon" />
           <span>{{ text }}</span>
         </label>
-        <label class="wish" :class="{ 'is-chosen': choice === 'own' }">
-          <input v-model="choice" type="radio" name="wish" value="own" />
-          <PixelIcon name="own" />
-          <span>{{ t('guestbook.wish.own') }}</span>
-        </label>
-        <button type="button" class="wish" :aria-expanded="hasSecret" @click="writeSecret">
-          <PixelIcon name="secret" />
-          <span>{{ t('guestbook.wish.secret') }}</span>
-        </button>
       </fieldset>
 
-      <label v-if="choice === 'own'" class="wish-field">
-        <span>{{ t('guestbook.wish.ownLabel') }}</span>
-        <el-input ref="ownField" v-model="own" type="textarea" :rows="3" @focus="bringUp" />
-        <small>{{ left(own, PUBLIC_TEXT_MAX_LENGTH) }}</small>
-      </label>
-      <label v-if="hasSecret" class="wish-field">
-        <span>{{ t('guestbook.wish.secret') }}</span>
-        <small>{{ t('guestbook.wish.secretHint') }}</small>
-        <el-input ref="secretField" v-model="secret" type="textarea" :rows="3" @focus="bringUp" />
-        <small>{{ left(secret, PRIVATE_TEXT_MAX_LENGTH) }}</small>
+      <label v-if="isWriting" class="wish-field">
+        <span class="wish-label">
+          {{ t(isSecret ? 'guestbook.wish.secretLabel' : 'guestbook.wish.ownLabel') }}
+          <small :class="{ 'is-over': left < 0 }">{{ count }}</small>
+        </span>
+        <el-input ref="field" v-model="draft" type="textarea" :rows="3" @focus="bringUp" />
       </label>
 
       <div class="step-bar">
@@ -138,11 +141,11 @@ async function send() {
           {{ problem && t(`guestbook.wish.${problem}`) }}
         </p>
         <div class="wish-end">
-          <button type="button" class="bp-btn" @click="emit('done')">
+          <button type="button" class="bp-btn" @click="emit('done', false)">
             {{ t('guestbook.wish.later') }}
           </button>
-          <button type="submit" class="bp-btn bp-btn--primary" :disabled="sending">
-            {{ t(onlySecret ? 'guestbook.wish.sendSecret' : 'guestbook.wish.send') }}
+          <button type="submit" class="bp-btn bp-btn--primary">
+            {{ t(`guestbook.wish.${sending ? 'sending' : isSecret ? 'sendSecret' : 'send'}`) }}
           </button>
         </div>
       </div>
@@ -199,7 +202,6 @@ async function send() {
   background: var(--color-primary-soft);
 }
 
-.wish:focus-visible,
 .wish:has(:focus-visible) {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
@@ -217,10 +219,24 @@ async function send() {
   font-weight: 700;
 }
 
-.wish-field small {
+/* with how many letters are left beside it, where neither the keyboard nor the bar can hide that */
+.wish-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.wish-label small {
   font-size: 1rem;
   font-weight: 400;
   color: var(--color-text-secondary);
+}
+
+.wish-label .is-over {
+  font-weight: 700;
+  color: var(--color-danger);
 }
 
 .wish-end {

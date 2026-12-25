@@ -13,8 +13,8 @@ const emit = defineEmits<{ back: [] }>()
 const { t } = useI18n()
 const store = useGuestbookGuestStore()
 
-/** What the character asks: the name, or what is wrong with it. */
-const ASKS = ['question', 'need', 'long', 'full', 'failed'] as const
+/** What the character says: asks for the name, tells what is wrong with it, or is on their way. */
+const ASKS = ['question', 'need', 'long', 'joining', 'full', 'failed'] as const
 const asks = ref<(typeof ASKS)[number]>('question')
 const sending = ref(false)
 const field = ref<{ focus: () => void } | null>(null)
@@ -29,6 +29,7 @@ async function submit() {
     return field.value?.focus()
   }
   sending.value = true
+  asks.value = 'joining'
   try {
     await store.join(name, props.avatar)
   } catch (error) {
@@ -62,6 +63,7 @@ async function submit() {
       data-focus
       autocomplete="given-name"
       enterkeyhint="go"
+      :placeholder="t('guestbook.join.placeholder')"
       :aria-invalid="asks === 'need' || asks === 'long'"
     />
     <button type="submit" class="bp-btn bp-btn--primary" :disabled="sending">
@@ -94,6 +96,18 @@ async function submit() {
   height: 60px;
   font: 700 1.5rem var(--font-sans);
   font-size: 1.5rem !important;
+}
+
+/* the hint is quieter than a name */
+.name-field :deep(.el-input__inner)::placeholder {
+  color: var(--color-text-secondary);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.name-field :deep(.el-input__wrapper:focus-within) {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .name-privacy {

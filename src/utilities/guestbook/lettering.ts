@@ -19,22 +19,36 @@ export function roundBox(ctx: CanvasRenderingContext2D, box: Box, radius: number
   ctx.fill()
 }
 
-/** Words on a cream ribbon with forked tails, centred on (`x`, `y`). */
-export function ribbon(
+/** Sets the type for a ribbon's words, and gives the width of its face. */
+function fitRibbon(
   ctx: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
   size: number,
   maxWidth: number,
-): void {
+): number {
   ctx.font = `700 ${size}px ${TITLE_FONT}`
   // long words are set smaller before they are ever squeezed
   const fit = Math.max(0.6, Math.min(1, maxWidth / ctx.measureText(text).width))
   ctx.font = `700 ${Math.round(size * fit)}px ${TITLE_FONT}`
+  return Math.min(maxWidth, ctx.measureText(text).width) + size * 1.6
+}
+
+type Ribbon = [text: string, x: number, y: number, size: number, maxWidth: number]
+
+/** The room a ribbon's face takes. */
+export function ribbonBox(ctx: CanvasRenderingContext2D, ...[text, x, y, size, max]: Ribbon): Box {
+  const width = fitRibbon(ctx, text, size, max)
+  return { x: x - width / 2, y: y - size * 0.75, width, height: size * 1.5 }
+}
+
+/** Words on a cream ribbon with forked tails, centred on (`x`, `y`). */
+export function ribbon(
+  ctx: CanvasRenderingContext2D,
+  ...[text, x, y, size, maxWidth]: Ribbon
+): void {
+  const width = fitRibbon(ctx, text, size, maxWidth)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const width = Math.min(maxWidth, ctx.measureText(text).width) + size * 1.6
   const height = size * 1.5
   const top = y - height / 2
   const drop = size * 0.34

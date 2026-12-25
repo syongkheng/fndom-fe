@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { HI_MS } from '@/constants/Guestbook'
+import { BUBBLE_MS, HI_MS } from '@/constants/Guestbook'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
@@ -11,8 +11,10 @@ const REPEAT_MS = 250
 const DIRECTIONS = ['up', 'left', 'right', 'down'] as const
 type Direction = (typeof DIRECTIONS)[number]
 /** All the character may have to say here. */
-const LINES = ['hello', 'closed', 'hiSent', 'shown', 'paused', 'reconnecting'] as const
+const LINES = ['hello', 'closed', 'hiSent', 'kept', 'shown', 'paused', 'reconnecting'] as const
 
+/** `kept`: they have just sent a secret note, of which nothing shows on the big screen. */
+const props = defineProps<{ kept: boolean }>()
 const emit = defineEmits<{ wish: []; look: [] }>()
 const { t } = useI18n()
 const store = useGuestbookGuestStore()
@@ -25,12 +27,15 @@ const left = computed(() => store.me?.messagesRemaining ?? 0)
 const waving = ref(false)
 const walking = ref(false)
 let waveTimer: ReturnType<typeof setTimeout> | undefined
+const justKept = ref(props.kept)
+const keptTimer = setTimeout(() => (justKept.value = false), BUBBLE_MS)
 let timer: ReturnType<typeof setInterval> | undefined
 
 const line = computed<(typeof LINES)[number]>(() => {
   if (store.me?.event.isPaused) return 'paused'
   if (store.connection !== 'open') return 'reconnecting'
   if (waving.value) return 'hiSent'
+  if (justKept.value) return 'kept'
   if (store.greetWait) return 'shown'
   return isOpen.value ? 'hello' : 'closed'
 })
@@ -64,6 +69,7 @@ function press(direction: Direction, event: MouseEvent) {
 onUnmounted(() => {
   stop()
   clearTimeout(waveTimer)
+  clearTimeout(keptTimer)
 })
 </script>
 

@@ -11,7 +11,7 @@ export interface Lamp {
   radius: number
   /** 0 to 1. */
   strength: number
-  /** How many times wider than it is tall. */
+  /** How many times wider than it is tall: a long light, as bright along most of its length. */
   spread?: number
   /** How much colour the light casts, if not as much as its strength. */
   warmth?: number
@@ -45,7 +45,7 @@ export function paintNight(
   const pool = ({ x, y, radius, spread = 1 }: Lamp, colour: (share: number) => string) => {
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
     glow.addColorStop(0, colour(1))
-    glow.addColorStop(0.55, colour(spread > 1 ? 1 : 0.6))
+    glow.addColorStop(0.55, colour(spread === 1 ? 0.6 : 1))
     glow.addColorStop(1, colour(0))
     ctx.save()
     ctx.translate(x, y)

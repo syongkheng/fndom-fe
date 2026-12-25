@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { MOMENT_MS } from '@/constants/Guestbook'
 import { bubbleProgress } from '../bubbles'
 import { character } from '../cast'
-import { PERSON } from '../sprite'
+import { MARCH_FROM } from '../moments'
 import { WallModel } from '../wallModel'
-import { floorSpots, inside, layoutWorld, walls } from '../world'
+import { aisle, floorSpots, frontRow, inside, layoutWorld, walls } from '../world'
 
 const guest = (id: number) => ({
   id,
@@ -30,6 +31,84 @@ function loaded() {
   model.apply({ type: 'snapshot', ...state, guests: [guest(1), guest(2)], messages: [] })
   return model
 }
+
+describe('while the couple walk in', () => {
+  /** A wall this size with 60 guests, a few of them standing on the carpet. */
+  function party(width: number, height: number) {
+    const layout = layoutWorld(12, width, height)
+    const model = new WallModel()
+    model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
+    const guests = Array.from({ length: 60 }, (_, i) => guest(i + 1))
+    model.apply({ type: 'snapshot', ...state, guests, messages: [] })
+    for (let id = 1; id <= 12; id++) {
+      model.actors.get(id)!.walkedTo = { x: 0.47 + id * 0.005, y: id * 0.08 }
+    }
+    model.tick(2000)
+    const carpet = aisle(layout)
+    // standing right at its edge is beside it
+    const inner = { ...carpet, x: carpet.x + 0.002, width: carpet.width - 0.004 }
+    const onIt = () => [...model.actors.values()].filter((actor) => inside(actor.position, inner))
+    return { model, onIt }
+  }
+  const play = (model: WallModel, ms: number) => {
+    for (let t = 0; t < ms; t += 50) model.tick(50)
+  }
+
+  it.each([
+    [1512, 982],
+    [1080, 1920],
+    [2560, 720],
+    [1920, 384],
+    [320, 568],
+  ])('leaves the carpet to them, whatever anyone presses (%i×%i)', (width, height) => {
+    const { model, onIt } = party(width, height)
+    expect(onIt().length).toBeGreaterThan(0)
+    // these are still walking in when the march begins
+    for (let id = 101; id <= 110; id++) model.apply({ type: 'guest_joined', guest: guest(id) })
+    model.apply({ type: 'cue', cue: 'march' })
+    play(model, MARCH_FROM)
+    const steps = ['left', 'right', 'up', 'down'] as const
+    let random = 7
+    for (let t = MARCH_FROM; t < MOMENT_MS.march - 50; t += 50) {
+      for (const { guest: who } of model.actors.values()) {
+        random = (random * 48271) % 2147483647
+        // most of them hold an arrow towards the other side
+        const across = steps[who.id % 2]
+        const action = random % 3 ? across : steps[random % 4]
+        model.apply({ type: 'action', guestId: who.id, action })
+      }
+      if (t % 1000 === 0) model.apply({ type: 'guest_joined', guest: guest(1000 + t) })
+      model.tick(50)
+      expect(
+        onIt().map(({ guest: who }) => who.id),
+        `at ${t}`,
+      ).toEqual([])
+    }
+  })
+
+  it('has whoever joins then in their place at once, and greets them all the same', () => {
+    const { model } = party(1512, 982)
+    model.apply({ type: 'cue', cue: 'march' })
+    play(model, 5000)
+    model.apply({ type: 'guest_joined', guest: guest(99) })
+    const actor = model.actors.get(99)!
+    expect([actor.strolling, actor.position]).toEqual([false, model.target(actor)])
+    model.tick(50)
+    expect(model.welcomed?.guest.id).toBe(99)
+  })
+
+  it('gives the carpet back afterwards', () => {
+    const { model, onIt } = party(1512, 982)
+    model.apply({ type: 'cue', cue: 'march' })
+    play(model, MOMENT_MS.march)
+    expect([model.director.moment, onIt()]).toEqual([null, []])
+    // whoever was moved off it is beside it, and can walk straight back
+    const way = model.actors.get(1)!.position.x < 0.5 ? 'right' : 'left'
+    for (let i = 0; i < 3; i++) model.apply({ type: 'action', guestId: 1, action: way })
+    play(model, 1000)
+    expect(onIt().map(({ guest: who }) => who.id)).toEqual([1])
+  })
+})
 
 describe('WallModel', () => {
   it('plays what the couple send, even while messages are paused', () => {
@@ -161,8 +240,7 @@ describe('WallModel', () => {
     ]) {
       const layout = layoutWorld(12, width!, height!)
       const model = new WallModel()
-      const top = (PERSON.tall * layout.scale) / layout.floor.height
-      model.setFloor(floorSpots(layout), top, walls(layout))
+      model.setFloor(floorSpots(layout), frontRow(layout), walls(layout))
       model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
       for (let id = 1; id <= 200; id++) model.apply({ type: 'guest_joined', guest: guest(id) })
       // the longest walk takes 20 seconds
@@ -196,7 +274,6 @@ describe('WallModel', () => {
   it('keeps guests off the ponds and borders, by phone or on their way in', () => {
     const layout = layoutWorld(12, 1512, 982)
     const barriers = walls(layout)
-    const top = (PERSON.tall * layout.scale) / layout.floor.height
     const spots = floorSpots(layout)
     const lowLeft = spots.reduce((a, b) => (b.y - b.x > a.y - a.x ? b : a))
     const lowRight = spots.reduce((a, b) => (b.y + b.x > a.y + a.x ? b : a))
@@ -204,7 +281,7 @@ describe('WallModel', () => {
 
     for (const spot of [lowLeft, lowRight]) {
       const model = new WallModel()
-      model.setFloor([spot], top, barriers)
+      model.setFloor([spot], frontRow(layout), barriers)
       model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
       model.apply({ type: 'guest_joined', guest: guest(1) })
       const actor = model.actors.get(1)!

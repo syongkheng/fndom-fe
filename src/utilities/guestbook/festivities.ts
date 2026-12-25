@@ -5,10 +5,11 @@
  */
 import { MOMENT_MS } from '@/constants/Guestbook'
 import { cakeArt, TOWER_RIM } from './banquet'
-import { HAND as COUPLE_HAND } from './couple'
+import { HAND as COUPLE_HAND, KNIFE_HAND } from './couple'
 import { ribbon, sign, STATIONERY, TITLE_FONT } from './lettering'
 import {
   cakeAt,
+  cutting,
   FLIGHT_MS,
   ramp,
   THROW_MS,
@@ -40,6 +41,8 @@ export interface Show {
   couple: Couple
   /** Where the sky ends, in art pixels. */
   ground: number
+  /** The foot of the couple's names, in screen pixels: what is held up for all to see goes below it. */
+  namesFoot: number
   /** For people who asked for less motion. */
   still: boolean
   timeMs: number
@@ -105,16 +108,19 @@ function posy(p: Pen, x: number, y: number): void {
   p(P.gold[1], x + 1, y + 3, 1, 3)
 }
 
-/** The cake knife, held between them: his hand on its handle's end, hers guiding the blade. */
-function knife(p: Pen, from: number, to: number, y: number): void {
-  p(EDGE, from - 1, y - 2, to - from + 2, 4)
-  p('#f4f8fb', from + 5, y - 1, to - from - 5)
-  p('#a9b7c3', from + 5, y, to - from - 5)
-  p(P.gold[1], from, y - 1, 5, 2)
-  p(P.gold[0], from, y - 1, 5)
+/** The cake knife, its handle in the hand at (`x`, `y`) and its tip `lift` higher. */
+function knife(p: Pen, { x, y }: Point, lift: number): void {
+  const [handle, length] = [5, 19]
+  const up = (i: number) => Math.round((lift * i) / length)
+  for (let i = -1; i <= length; i++) p(EDGE, x + i, y - up(i) - 1, 1, 4)
+  for (let i = 0; i < length; i++) {
+    const [lit, shade] = i < handle ? P.gold : ['#f4f8fb', '#a9b7c3']
+    p(lit, x + i, y - up(i))
+    p(shade, x + i, y - up(i) + 1)
+  }
   // a ribbon tied round the handle
-  p(P.rose[1], from + 1, y - 3, 2, 2)
-  p(P.rose[1], from + 3, y + 1, 1, 3)
+  p(P.rose[1], x + 2, y - 2, 2, 2)
+  p(P.rose[1], x + 3, y + 2, 1, 3)
 }
 
 const BAND = [
@@ -272,7 +278,7 @@ export function drawProps({ ctx, u, director, couple }: Show): void {
   }
 }
 
-/** The cake, wherever it has been wheeled to, and the couple's knife going into it. */
+/** The cake, wherever it has been wheeled to, and the knife going into it. */
 export function drawCake({ ctx, u, director, marks, couple, still }: Show): void {
   const cake = cakeArt()
   if (!cake) return
@@ -280,22 +286,12 @@ export function drawCake({ ctx, u, director, marks, couple, still }: Show): void
   const { image } = cake
   ctx.drawImage(image, (x - cake.x) * u, (y - cake.y) * u, image.width * u, image.height * u)
   const { moment, elapsed: t } = director
-  if (moment !== 'cake' || t < 2100 || t > 7600) return
-  // three cuts, each sliding down into the tiers, with a hand of each of them on the knife
+  if (moment !== 'cake' || !cutting(t)) return
+  // three cuts, each coming down through the tiers
   const cut = !still && t > 2600 && t < 7400 ? Math.abs(Math.sin(((t - 2600) / 1600) * Math.PI)) : 0
-  const p = pen(ctx, u)
-  const { bride, groom } = couple
-  const at = bride.y - 20 + Math.round(cut * 6)
-  knife(p, bride.x + 3, groom.x - 3, at)
-  for (const [hand, skin, sleeve] of [
-    [bride.x + 1, '#f9d3b4', '#f9d3b4'],
-    [groom.x - 5, '#f0be94', '#4a5a94'],
-  ] as const) {
-    const out = hand < x ? hand - 4 : hand + 4
-    p(EDGE, Math.min(hand, out) - 1, at - 3, 9, 6)
-    p(sleeve, out, at - 2, 4, 4)
-    p(skin, hand, at - 2, 4, 4)
-  }
+  const { groom } = couple
+  const hand = { x: groom.x + KNIFE_HAND.x, y: groom.y + KNIFE_HAND.y }
+  knife(pen(ctx, u), hand, Math.round((1 - cut) * 10))
 }
 
 /** Petals left on the carpet behind them, and more coming down round the couple. */
@@ -442,7 +438,8 @@ export function drawEffects(show: Show, catcher: Point | null): void {
       if (still) break
       if (t > 2600 && t < 7400 && Math.floor(t / 140) % 3 === 0) {
         const seed = Math.floor(t / 420)
-        sparkle(p, mid.x + noise(seed, 27) - 13, mid.y - 26 + noise(seed + 1, 18), 2)
+        const { x, y } = cakeAt(director, marks)
+        sparkle(p, x + noise(seed, 27) - 13, y - 36 + noise(seed + 1, 18), 2)
       }
       risingHearts(p, t - 7400, over(48), 7, 200, 14)
       break
@@ -583,31 +580,6 @@ export function drawSpark(
   ctx.drawImage(frame, left, top, SPARK * scale, SPARK * scale)
 }
 
-/** A guest's place while the couple walk in: stepped back off the carpet. */
-export function makeWay(director: Director, { home }: Marks, x: number): number {
-  if (director.moment !== 'march') return x
-  const amount =
-    ramp(director.elapsed, 0, 1200) - ramp(director.elapsed, MOMENT_MS.march - 1400, 1200)
-  const half = CARPET + PERSON.half + 2
-  const off = Math.abs(x - home.x)
-  if (off >= half) return x
-  // whoever was nearer the middle still ends nearer to it, so they do not pile up
-  const clear = home.x + (x < home.x ? -1 : 1) * (half + off * 0.4)
-  return x + (clear - x) * amount
-}
-
-/** Art pixels a millisecond: a brisk walk. */
-const SIDLE = 0.12
-
-/**
- * One frame of a guest's way aside, or back. Where `makeWay` would have them can change all at once,
- * when they cross the aisle or the moment is stopped; they walk there.
- */
-export function sidle(from: number, to: number, elapsedMs: number): number {
-  const most = Math.max(0, Math.min(100, elapsedMs)) * SIDLE
-  return from + Math.max(-most, Math.min(most, to - from))
-}
-
 /** The headlines of each moment: when each shows and what it says. */
 function headline(
   { director }: Show,
@@ -638,7 +610,7 @@ function headline(
     if (catcherName) lines.push([landed, end - 200, () => say('caught', { name: catcherName })])
   }
   if (moment === 'photo') {
-    // said as the countdown ends, and gone before the print lands on the couple
+    // said as the countdown ends, and gone before the print is held up
     lines.push([0, 1200, () => say('smile')], [FLASH_AT - 600, PRINT_AT, () => say('cheese')])
   }
   if (moment === 'finale') lines.push([2500, end - 800, () => say('finale')])
@@ -681,7 +653,7 @@ function takePrint({ ctx, size, director }: Show): void {
   print = { serial: director.serial, image }
 }
 
-function showPrint({ ctx, size, director, still }: Show, title: string): void {
+function showPrint({ ctx, size, director, namesFoot, still }: Show, title: string): void {
   if (!print || print.serial !== director.serial) return
   const t = director.elapsed
   const shown = still ? Number(t >= PRINT_AT) : ramp(t, PRINT_AT, 450)
@@ -689,13 +661,15 @@ function showPrint({ ctx, size, director, still }: Show, title: string): void {
   if (shown <= 0) return
   // the shape it was taken in, which a resized window no longer has
   const shape = print.image.height / print.image.width
-  const width = Math.min(size.width * 0.5, (size.height * 0.56) / shape)
+  // it fits below the couple's names with its border, caption and tilt, so it never cuts them in half
+  const room = size.height - namesFoot
+  const width = Math.min(size.width * 0.5, (room * 0.94) / (shape + 0.17))
   const height = width * shape
   const edge = Math.max(8, width * 0.022)
   const caption = Math.max(24, width * 0.085)
   ctx.save()
   ctx.globalAlpha = 1 - gone
-  ctx.translate(size.width / 2, size.height * 0.5)
+  ctx.translate(size.width / 2, namesFoot + room / 2)
   ctx.rotate(-0.035)
   ctx.scale(0.8 + 0.2 * shown, 0.8 + 0.2 * shown)
   const left = -width / 2 - edge

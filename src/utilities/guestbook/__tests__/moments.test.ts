@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
+import { cakeArt } from '../banquet'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, STAND, type Pose } from '../couple'
-import { drawCake, drawEffects, drawProps, makeWay, sidle, type Show } from '../festivities'
+import { drawCake, drawEffects, drawProps, type Show } from '../festivities'
 import { pixel } from '../garden'
 import {
   APART,
@@ -11,12 +12,20 @@ import {
   coupleAt,
   Director,
   FLIGHT_MS,
+  MARCH_FROM,
   marks,
   THROW_MS,
 } from '../moments'
-import { PERSON } from '../sprite'
-import { CARPET, floorSpots, lanterns, layoutWorld } from '../world'
+import { floorSpots, lanterns, layoutWorld } from '../world'
 
+/** A laptop, a 4K screen, an upright one, a wide banner and a phone. */
+const SCREENS = [
+  [1512, 982],
+  [3840, 2160],
+  [1080, 1920],
+  [2560, 720],
+  [320, 568],
+] as const
 const layout = layoutWorld(12, 1512, 982)
 const stage = marks(layout)
 const run = (director: Director, ms: number, guests = [1, 2, 3]) => {
@@ -91,17 +100,21 @@ describe('notes while the couple move', () => {
     expect(held).toEqual(['march', 'dance', 'photo'])
   })
 
-  it.each(MOMENTS)('keep off one fixed area that the couple never leave in the %s', (moment) => {
-    const area = coupleArea(moment, stage)
-    expect(coupleArea(moment, stage)).toBe(area)
-    for (let t = 0; t <= MOMENT_MS[moment]; t += 250) {
-      for (const { x, y } of Object.values(coupleAt(moment, t, stage)).slice(0, 2)) {
-        expect(x - COUPLE_WIDTH / 2).toBeGreaterThanOrEqual(area.x - 1)
-        expect(x + COUPLE_WIDTH / 2).toBeLessThanOrEqual(area.x + area.width + 1)
-        expect(y).toBeLessThanOrEqual(area.y + area.height + 1)
+  it.each([...MOMENTS, null])(
+    'keep off one fixed area that the couple never leave in the %s',
+    (moment) => {
+      const area = coupleArea(moment, stage)
+      expect(coupleArea(moment, stage)).toBe(area)
+      for (let t = 0; t <= (moment ? MOMENT_MS[moment] : 0); t += 250) {
+        const { bride, groom } = coupleAt(moment, t, stage)
+        for (const { x, y } of [bride, groom]) {
+          expect(x - COUPLE_WIDTH / 2).toBeGreaterThanOrEqual(area.x - 1)
+          expect(x + COUPLE_WIDTH / 2).toBeLessThanOrEqual(area.x + area.width + 1)
+          expect(y).toBeLessThanOrEqual(area.y + area.height + 1)
+        }
       }
-    }
-  })
+    },
+  )
 })
 
 describe('what can change under the director', () => {
@@ -126,35 +139,6 @@ describe('what can change under the director', () => {
     const after = THROW_MS + 100
     expect(coupleAt('bouquet', after, stage, false, false).bride.pose.bouquet).not.toBe(false)
     expect(coupleAt('bouquet', after, stage, false, true).bride.pose.bouquet).toBe(false)
-  })
-
-  it('walks a guest aside a step at a time, however far they are wanted', () => {
-    let by = 0
-    for (let frame = 0; frame < 100; frame++) {
-      const next = sidle(by, -200, 1000 / 30)
-      expect(Math.abs(next - by)).toBeLessThanOrEqual(4.01)
-      by = next
-    }
-    expect(by).toBe(-200)
-    // and after a tab was hidden for a while, still not all the way at once
-    expect(sidle(0, 200, 60_000)).toBeLessThanOrEqual(12)
-  })
-
-  it('clears the carpet for the march, and moves nobody at any other time', () => {
-    const director = new Director()
-    const { x: middle } = stage.home
-    const across = Array.from({ length: 161 }, (_, i) => middle - 80 + i)
-    director.play('march', [])
-    run(director, 5000)
-    for (const x of across) {
-      const from = Math.abs(makeWay(director, stage, x) - middle)
-      expect(from).toBeGreaterThanOrEqual(CARPET + PERSON.half)
-    }
-    for (const moment of [...MOMENTS.filter((name) => name !== 'march'), null]) {
-      director.play(moment ?? 'stop', [])
-      run(director, 2000)
-      expect(across.map((x) => makeWay(director, stage, x))).toEqual(across)
-    }
   })
 
   it.each([
@@ -191,14 +175,8 @@ describe('the couple', () => {
 
   // to part them, even for a moment, is a bad omen at a wedding
   it.each([...MOMENTS, null])('is never parted in the %s, on any screen', (moment) => {
-    for (const [width, height] of [
-      [1512, 982],
-      [3840, 2160],
-      [1080, 1920],
-      [2560, 720],
-      [320, 568],
-    ]) {
-      const place = marks(layoutWorld(12, width!, height!))
+    for (const [width, height] of SCREENS) {
+      const place = marks(layoutWorld(12, width, height))
       for (const still of [false, true]) {
         for (let t = 0; t <= (moment ? MOMENT_MS[moment] : 0); t += 33) {
           const { bride, groom } = coupleAt(moment, t, place, still)
@@ -215,6 +193,14 @@ describe('the couple', () => {
     const hers = Math.max(...couplePixels('bride', reach).map((p) => p.x + p.w)) - APART
     const his = Math.min(...couplePixels('groom', reach).map((p) => p.x)) + APART
     expect(hers).toBeGreaterThanOrEqual(his)
+  })
+
+  it.each(SCREENS)('waits out of sight until the carpet is clear (%i×%i)', (width, height) => {
+    const world = layoutWorld(12, width, height)
+    const { bride, groom } = coupleAt('march', MARCH_FROM, marks(world))
+    for (const { y } of [bride, groom]) {
+      expect((y - COUPLE_HEIGHT) * pixel(world)).toBeGreaterThanOrEqual(height)
+    }
   })
 
   it('walks in under the arch and straight up the carpet, hand in hand', () => {
@@ -237,12 +223,10 @@ describe('the couple', () => {
     expect(coupleAt('bouquet', THROW_MS + FLIGHT_MS, stage).bride.pose.bouquet).toBe(false)
   })
 
-  it('has the cake wheeled over to be cut, rather than going to it', () => {
+  it('has the cake wheeled up to them and back again', () => {
     const cake = (elapsed: number) => cakeAt({ moment: 'cake', elapsed }, stage)
     expect(cake(0)).toEqual(stage.cake)
-    // in front of them, between the two
-    expect(cake(5000).x).toBe(stage.home.x)
-    expect(cake(5000).y).toBeGreaterThan(coupleAt('cake', 5000, stage).bride.y)
+    expect(cake(5000).x).toBeLessThan(stage.cake.x)
     expect(cake(MOMENT_MS.cake)).toEqual(stage.cake)
     expect(cakeAt({ moment: null, elapsed: 0 }, stage)).toEqual(stage.cake)
   })
@@ -257,7 +241,7 @@ describe('the couple', () => {
   it('is drawn inside its own grid in every pose', () => {
     const poses: Pose[] = [0, 1, 2].flatMap((step) =>
       [true, false].flatMap((lean) =>
-        (['rest', 'reach', 'raise'] as const).flatMap((arm) =>
+        (['rest', 'reach', 'cut', 'raise'] as const).flatMap((arm) =>
           [true, false].map((bouquet) => ({ step: step as Pose['step'], lean, arm, bouquet })),
         ),
       ),
@@ -277,20 +261,69 @@ describe('the couple', () => {
 /** A canvas context that notes the blocks of flat colour painted on it, and takes all else. */
 function recorder() {
   const rects: number[][] = []
+  /** Those that are not shadows. */
+  const solids: number[][] = []
   const nothing = () => {}
   const ctx = {
     fillStyle: '' as unknown,
     fillRect(...rect: number[]) {
-      if (typeof this.fillStyle === 'string') rects.push(rect)
+      if (typeof this.fillStyle !== 'string') return
+      rects.push(rect)
+      if (!this.fillStyle.startsWith('rgba')) solids.push(rect)
     },
+    drawImage: nothing,
     save: nothing,
     restore: nothing,
     translate: nothing,
     scale: nothing,
     createRadialGradient: () => ({ addColorStop: nothing }),
   }
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects }
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, solids }
 }
+
+/** Something painted once on a canvas of its own, as in a browser. */
+function painted<T>(art: () => T) {
+  const { ctx, solids } = recorder()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
+  return { art: art()!, solids }
+}
+afterEach(() => vi.restoreAllMocks())
+
+describe('the cake', () => {
+  const { art, solids } = painted(cakeArt)
+  const left = Math.min(...solids.map(([x]) => x)) - art!.x
+  /** From between the groom's feet to the end of the arm at his side. */
+  const reach = (arm: Pose['arm']) =>
+    Math.max(...couplePixels('groom', { ...STAND, arm }).map(({ x, w }) => x + w)) -
+    COUPLE_WIDTH / 2
+
+  // in the march and the first dance they go about in front of it; this is while they stand
+  const standing = [...MOMENTS.filter((name) => name !== 'march' && name !== 'dance'), null]
+
+  // not even while it is being wheeled past
+  it.each(SCREENS)('is never over the groom, or between the two of them (%i×%i)', (w, h) => {
+    const place = marks(layoutWorld(12, w, h))
+    const side = reach('rest')
+    let nearest = Infinity
+    for (const still of [false, true]) {
+      for (const moment of standing) {
+        for (let t = 0; t <= (moment ? MOMENT_MS[moment] : 0); t += 50) {
+          const { x } = cakeAt({ moment, elapsed: t }, place, still)
+          const { groom } = coupleAt(moment, t, place, still)
+          nearest = Math.min(nearest, x + left - (groom.x + side))
+        }
+      }
+    }
+    expect(nearest).toBeGreaterThanOrEqual(0)
+  })
+
+  it('is within the reach of his knife', () => {
+    const { x } = cakeAt({ moment: 'cake', elapsed: 5000 }, stage)
+    const { groom, bride } = coupleAt('cake', 5000, stage)
+    expect([bride.pose.arm, groom.pose.arm]).toEqual(['reach', 'cut'])
+    expect(groom.x + reach('cut')).toBeGreaterThanOrEqual(x + left)
+  })
+})
 
 describe('what each moment paints', () => {
   const u = pixel(layout)
@@ -309,9 +342,11 @@ describe('what each moment paints', () => {
         marks: stage,
         couple: coupleAt(moment, t, stage),
         ground: layout.floor.y / u,
+        namesFoot: 270,
         still: false,
         timeMs: t,
       }
+      drawCake(show)
       drawProps(show)
       drawEffects(show, { x: 120.4, y: 160.7 })
     }

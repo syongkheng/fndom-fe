@@ -4,7 +4,7 @@
  */
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookCue, GuestbookMoment } from '@/interfaces/Guestbook.model'
-import { COUPLE_WIDTH, STAND, type Pose } from './couple'
+import { COUPLE_HEIGHT, COUPLE_WIDTH, STAND, type Pose } from './couple'
 import { pavilionBox, toArt } from './garden'
 import { banquetSpots } from './pavilion'
 import { pixel, type Area, type Point, type WorldLayout } from './world'
@@ -106,7 +106,7 @@ const KISSING = 11
 export interface Marks {
   /** Between the couple's feet, as they stand in the rotunda. */
   home: Point
-  /** Where they come in, under the arch, straight down the carpet from home. */
+  /** Where they set out from to walk in: straight down the carpet from home, and still out of sight. */
   door: Point
   cake: Point
   tower: Point
@@ -115,12 +115,11 @@ export interface Marks {
 export function marks(layout: WorldLayout): Marks {
   const u = pixel(layout)
   const house = toArt(pavilionBox(layout), u)
-  const entrance = toArt(layout.entrance, u)
   const home = {
     x: Math.round(house.x + house.width / 2),
     y: Math.round(house.y + house.height),
   }
-  const door = { x: home.x, y: entrance.y + entrance.height - 1 }
+  const door = { x: home.x, y: Math.ceil(layout.height / u) + COUPLE_HEIGHT + 1 }
   return { home, door, ...banquetSpots(house) }
 }
 
@@ -155,7 +154,7 @@ function pair(at: Point, gap: number, pose: Partial<Pose> = {}): Couple {
   }
 }
 
-/** The walk in: a moment for the doors first, and an arrival to hold at the end. */
+/** The walk in: a moment for the guests to clear the carpet first, and an arrival to hold at the end. */
 export const MARCH_FROM = 1200
 export const MARCH_MS = MOMENT_MS.march - MARCH_FROM - 2400
 
@@ -168,31 +167,35 @@ function march(t: number, m: Marks): Couple {
 
 /** How long the cake takes to be wheeled in, and out again. */
 const CAKE_ROLL = 2000
-/** How far the couple step back to make room for it. */
-const STEP_BACK = 9
+/** Whether the knife is out, `t` ms into the cutting. */
+export const cutting = (t: number) => t > 2100 && t < 7600
 
-/** 0 while the cake stands aside, 1 once it is in front of the couple. */
-const cakeIn = (t: number, still: boolean) =>
-  still ? 1 : ramp(t, 0, CAKE_ROLL) - ramp(t, MOMENT_MS.cake - CAKE_ROLL, CAKE_ROLL)
+/**
+ * Where the cake is cut: at the groom's side and clear of him. Nothing is ever wheeled in front of the
+ * couple, or stood between them.
+ */
+export const cakeStop = ({ home, cake }: Marks): Point => ({
+  x: Math.min(cake.x, home.x + APART + 28),
+  y: home.y + 2,
+})
 
 /** Where the cake stands: beside the rotunda, but for when it is wheeled to the couple to be cut. */
 export function cakeAt(
-  { moment, elapsed }: Pick<Director, 'moment' | 'elapsed'>,
+  { moment, elapsed: t }: Pick<Director, 'moment' | 'elapsed'>,
   m: Marks,
   still = false,
 ): Point {
-  const p = moment === 'cake' ? cakeIn(elapsed, still) : 0
-  return {
-    x: Math.round(mix(m.cake.x, m.home.x, p)),
-    y: Math.round(mix(m.cake.y, m.home.y + 2, p)),
-  }
+  if (moment !== 'cake') return m.cake
+  const stop = cakeStop(m)
+  const p = still ? 1 : ramp(t, 0, CAKE_ROLL) - ramp(t, MOMENT_MS.cake - CAKE_ROLL, CAKE_ROLL)
+  return { x: Math.round(mix(m.cake.x, stop.x, p)), y: Math.round(mix(m.cake.y, stop.y, p)) }
 }
 
-/** They stay together behind it, each with a hand on the knife. */
-function cutCake(t: number, m: Marks, still: boolean): Couple {
-  const p = cakeIn(t, still)
-  const pose = p > 0.5 ? { arm: 'reach' as const, bouquet: false } : {}
-  return pair({ x: m.home.x, y: m.home.y - STEP_BACK * p }, APART, pose)
+/** Hand in hand all the while, his other hand on the knife. */
+function cutCake(t: number, m: Marks): Couple {
+  const couple = pair(m.home, APART, { arm: 'reach' })
+  if (cutting(t)) couple.groom.pose = { ...couple.groom.pose, arm: 'cut' }
+  return couple
 }
 
 /** When in the first dance the bride twirls. */
@@ -254,7 +257,7 @@ export function coupleAt(
       return pair(m.home, APART, up ? { arm: 'raise', bouquet: false } : {})
     }
     case 'cake':
-      return cutCake(t, m, still)
+      return cutCake(t, m)
     case 'dance':
       return dance(t, m, still)
     case 'bouquet':
@@ -274,10 +277,10 @@ export function coupleAt(
 const areas = new WeakMap<Marks, Map<string, Area>>()
 
 /**
- * Everywhere the couple will be while a moment plays, and straight above that, in art pixels. Notes
- * keep off all of it: following the couple about, they would hop with every step.
+ * Everywhere the couple will be while a moment plays, or between moments, and straight above that, in
+ * art pixels. Notes keep off all of it: following the couple about, they would hop with every step.
  */
-export function coupleArea(moment: GuestbookMoment, m: Marks, still = false): Area {
+export function coupleArea(moment: GuestbookMoment | null, m: Marks, still = false): Area {
   let known = areas.get(m)
   if (!known) areas.set(m, (known = new Map()))
   const key = `${moment} ${still}`
@@ -286,7 +289,7 @@ export function coupleArea(moment: GuestbookMoment, m: Marks, still = false): Ar
     let left = Infinity
     let right = -Infinity
     let foot = 0
-    for (let t = 0; t <= MOMENT_MS[moment]; t += 100) {
+    for (let t = 0; t <= (moment ? MOMENT_MS[moment] : 0); t += 100) {
       const { bride, groom } = coupleAt(moment, t, m, still)
       left = Math.min(left, bride.x - COUPLE_WIDTH / 2, groom.x - COUPLE_WIDTH / 2)
       right = Math.max(right, bride.x + COUPLE_WIDTH / 2, groom.x + COUPLE_WIDTH / 2)

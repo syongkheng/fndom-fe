@@ -111,7 +111,8 @@ watch(
   border-radius: var(--radius);
   background: #fff;
   color: #33232f;
-  font-size: 1.125rem;
+  /* not so large on a narrow phone that words break in two */
+  font-size: min(1.125rem, 9vw);
   font-weight: 700;
   line-height: 1.3;
   /* the wording says where a new line starts */

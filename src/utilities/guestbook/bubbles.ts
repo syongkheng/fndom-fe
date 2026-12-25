@@ -1,6 +1,7 @@
 /** Which speech bubbles are up: at most `MAX_BUBBLES`, the rest queue; idle messages take turns. */
 import { BUBBLE_MS, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
 import type { GuestbookWallMessage } from '@/interfaces/Guestbook.model'
+import { crosses, type Point } from './world'
 
 export const MAX_BUBBLES = 3
 /** Old messages brought back while nothing new is waiting. */
@@ -138,7 +139,7 @@ const overlap = (a: Box, b: Box) =>
 
 /**
  * Something a bubble should not cover; the higher the weight, the harder it is avoided. A `firm` one
- * also moves a bubble that is already up.
+ * also moves a bubble that is already up, and is not to have a tail across it either.
  */
 export type Obstacle = Box & { weight: number; firm?: boolean }
 
@@ -156,11 +157,17 @@ const clashes = (a: Box, b: Box) =>
 const SHIFTS_X = [0, -0.4, 0.4, -0.7, 0.7]
 const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
 
+/** Where a bubble's tail sets out for its speaker, near enough to tell what it runs across. */
+const tailFrom = (box: Box, speaker: Point): Point => ({
+  x: Math.max(box.x, Math.min(box.x + box.width, speaker.x)),
+  y: Math.max(box.y, Math.min(box.y + box.height, speaker.y)),
+})
+
 /**
  * Puts a box above its speaker, inside the screen. It takes a place close by that covers nothing;
- * failing that, it weighs what a place would cover against how far it strays from the speaker. A bubble already up passes `held`, its
- * offset from the speaker, and stays there unless another bubble or something firm is in the way:
- * guests walking about must not make it hop.
+ * failing that, it weighs what a place would cover against how far it strays from the speaker. A
+ * bubble already up passes `held`, its offset from the speaker, and stays there unless another bubble
+ * or something firm is in the way: guests walking about must not make it hop.
  */
 export function placeBubble(
   anchor: { x: number; y: number },
@@ -177,13 +184,21 @@ export function placeBubble(
     width,
     height,
   })
+  const firm = avoid.filter((other) => other.firm)
+  /** A tail across something firm is as bad as the whole bubble on it. */
+  const struck = (box: Box) =>
+    firm.reduce((sum, other) => {
+      const across = crosses(tailFrom(box, anchor), anchor, other)
+      return across ? sum + width * height * other.weight : sum
+    }, 0)
   // what a bubble already up will not stay over: other bubbles, and anything firm
-  const inTheWay = [...taken, ...avoid.filter((other) => other.firm)]
-  const hidden = (box: Box) => inTheWay.reduce((sum, other) => sum + overlap(box, other), 0)
+  const inTheWay = [...taken, ...firm]
+  const hidden = (box: Box) =>
+    inTheWay.reduce((sum, other) => sum + overlap(box, other), 0) + struck(box)
   let kept: Box | undefined
   if (held) {
     const box = fit(anchor.x + held.x, anchor.y + held.y)
-    if (!inTheWay.some((other) => clashes(box, other))) return box
+    if (!inTheWay.some((other) => clashes(box, other)) && !struck(box)) return box
     kept = box
   }
   const x = anchor.x - width / 2
@@ -202,7 +217,8 @@ export function placeBubble(
   for (const { box, distance } of spots) {
     const covered =
       taken.reduce((sum, other) => sum + overlap(box, other) * BUBBLE_WEIGHT, 0) +
-      avoid.reduce((sum, other) => sum + overlap(box, other) * other.weight, 0)
+      avoid.reduce((sum, other) => sum + overlap(box, other) * other.weight, 0) +
+      struck(box)
     // a clear place is only worth it if it is close: a long tail is hard to follow
     if (covered === 0 && distance <= height * 2) return box
     // straying costs too, or a crowded room would send bubbles far off to cover a little less
@@ -252,24 +268,25 @@ export function uncrowdedNames<T extends NameTag>(
 }
 
 /**
- * Nicknames that would cross drop one line; if that is taken too, they are left out, so a name shows
- * wherever there is room for it. Kept names are placed first and never left out.
+ * A nickname that would cross others drops to just under them; if it is taken there too, or no longer
+ * near its owner, it is left out, so a name shows wherever there is room for it. Kept names are placed
+ * first and never left out.
  */
 export function placeNames<T extends NameTag>(tags: T[], lineHeight: number): T[] {
   const placed: T[] = []
+  // one line down is clear of the line above, whatever is lost to rounding
+  const inTheWay = (tag: T, y: number) =>
+    placed.filter(
+      (other) =>
+        Math.abs(other.x - tag.x) < (other.width + tag.width) / 2 &&
+        Math.abs(other.y - y) < lineHeight * 0.98,
+    )
   const order = (a: T, b: T) => Number(!!b.keep) - Number(!!a.keep) || a.y - b.y || a.x - b.x
   for (const tag of [...tags].sort(order)) {
-    const lines = [tag.y, tag.y + lineHeight]
-    for (const y of lines) {
-      const crosses = placed.some(
-        (other) =>
-          Math.abs(other.x - tag.x) < (other.width + tag.width) / 2 &&
-          Math.abs(other.y - y) < lineHeight,
-      )
-      if (crosses && !(tag.keep && y === lines[1])) continue
-      placed.push({ ...tag, y: crosses ? tag.y : y })
-      break
-    }
+    const above = inTheWay(tag, tag.y).map((other) => other.y)
+    const y = above.length ? Math.max(...above) + lineHeight : tag.y
+    const free = !inTheWay(tag, y).length && (tag.keep || y - tag.y < lineHeight * 1.5)
+    if (free || tag.keep) placed.push({ ...tag, y: free ? y : tag.y })
   }
   // kept names last, so they are drawn on top
   return placed.sort((a, b) => Number(!!a.keep) - Number(!!b.keep))

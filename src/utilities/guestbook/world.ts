@@ -5,7 +5,7 @@
  */
 
 import { COUPLE_HEIGHT } from './couple'
-import { PERSON } from './sprite'
+import { HAND, PERSON } from './sprite'
 import { VASE_HEIGHT, VASE_WIDTH } from './vase'
 
 export interface Point {
@@ -39,6 +39,9 @@ export const SIDE = 0.05
 export const CARPET = 32
 
 export interface WorldLayout {
+  /** The screen's own size. */
+  width: number
+  height: number
   stage: { x: number; y: number; width: number; height: number }
   cells: Cell[]
   /** The whole floor below the stage: where guests roam, in fractions of it. */
@@ -112,7 +115,7 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
   const fits = Math.min(u, Math.floor(Math.min(cellWidth / 70, cellHeight / 62)))
   // however many tables there are, a large screen keeps people big enough to make out
   const scale = Math.max(1, fits, Math.min(2, Math.floor(Math.min(width, height) / 450)))
-  return { stage, cells, floor, entrance, walk, scale }
+  return { width, height, stage, cells, floor, entrance, walk, scale }
 }
 
 /**
@@ -132,6 +135,34 @@ export function namesRibbon({ stage, floor }: WorldLayout) {
   // type follows the narrower side, so a tall screen is not all lettering
   const size = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
   return { size, y: Math.max(floor.y - size * 0.78, coupleFeet(stage) + size * 0.7) }
+}
+
+/** The type size of a guest's note: compact, to hide little of the room, and still read across it. */
+export const noteSize = ({ width, height }: Pick<WorldLayout, 'width' | 'height'>) =>
+  Math.round(Math.max(14, Math.min(48, height * 0.021, width * 0.019)))
+
+/**
+ * The highest guests may stand, in floor fractions: with room between them and the couple's names for a
+ * note of one line and its tail, or for the bobbing arrow that points them out.
+ */
+export function frontRow(layout: WorldLayout): number {
+  const { floor, scale } = layout
+  const names = namesRibbon(layout)
+  const clear = Math.max(floor.y, names.y + names.size * 0.75)
+  const above = Math.max(noteSize(layout) * 2.1 + 10, 16 * Math.max(2, scale))
+  return (clear + above + PERSON.tall * scale - floor.y) / floor.height
+}
+
+/** From the middle of the carpet to a guest beside it, with room for arms thrown up in a cheer. */
+const besideCarpet = (layout: WorldLayout) => CARPET * pixel(layout) + (HAND.x + 1) * layout.scale
+
+/**
+ * The carpet as guests' feet meet it, in floor fractions: the couple's alone while they walk in. It is
+ * longer than the floor, so that there is no way round its ends.
+ */
+export function aisle(layout: WorldLayout): Area {
+  const half = besideCarpet(layout) / layout.floor.width
+  return { x: 0.5 - half, y: -1, width: half * 2, height: 3 }
 }
 
 /** Where the painted border down each side ends, in from the floor's edge. */
@@ -221,7 +252,7 @@ export const inside = ({ x, y }: Point, area: Area) =>
  * Whether the straight line from `a` to `b` passes through `wall`. Exact: judged at sample points, a
  * line clipping a corner counted on one frame and not the next, and a walker went back and forth.
  */
-function crosses(a: Point, b: Point, wall: Area): boolean {
+export function crosses(a: Point, b: Point, wall: Area): boolean {
   let enter = 0
   let leave = 1
   for (const [from, to, low, high] of [
@@ -281,7 +312,7 @@ export function floorSpots(layout: WorldLayout): Point[] {
   // half a person in from the painted borders, and out from the walk
   const margin = border(layout) + PERSON.half * size
   const middle = floor.x + floor.width / 2
-  const aside = walk / 2 + PERSON.half * size
+  const aside = Math.max(walk / 2 + PERSON.half * size, besideCarpet(layout))
   const step = Math.max(6, Math.round(floor.width / 120))
   // a guest standing here would hide the flowers
   const hidesFlowers = (x: number, y: number) =>
@@ -295,10 +326,8 @@ export function floorSpots(layout: WorldLayout): Point[] {
           y < vase.bottom + PERSON.tall * size,
       )
   const free: Point[] = []
-  // head room for the largest sprite, so the couple's names are never stood in front of
-  const ribbon = namesRibbon(layout)
-  const clear = Math.max(floor.y, ribbon.y + ribbon.size * 0.75)
-  for (let y = clear + PERSON.tall * scale + 4; y <= entrance.y - 4; y += step) {
+  const front = floor.y + frontRow(layout) * floor.height
+  for (let y = front + 1; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
       if (Math.abs(x - middle) >= aside && !hidesFlowers(x, y)) free.push({ x, y })
     }

@@ -141,7 +141,7 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-wish')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     const says = page.getByRole('status')
-    await expect(says).toContainText('Your wish is on the big screen')
+    await expect(says).toContainText('Your wish will pop up on the big screen')
     expect(sent.at(-1)?.body).toEqual({ publicText: 'Congrats to you both!', privateText: '' })
 
     expect(await tooSmall(page, '.guest button')).toEqual([])
@@ -186,37 +186,91 @@ test.describe('guest phone', () => {
     await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
   })
 
-  // the last two are an iPhone and an iPhone SE with Safari's own bars showing
-  for (const [width, height] of [
-    [320, 568],
-    [375, 553],
-    [390, 664],
-  ]) {
-    test(`fits each step on one screen of ${width}×${height}`, async ({ page }) => {
-      await stubApi(page)
-      await page.setViewportSize({ width, height })
-      await page.goto(`/g/${TOKEN}`)
-      const fits = async (step: string) => {
-        await shot(page, `guest-${step}-${width}x${height}`)
-        const over = await page.evaluate(() => {
-          const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement
-          return [scrollWidth - clientWidth, scrollHeight - clientHeight]
+  for (const locale of ['en-US', 'zh-CN']) {
+    test.describe(`in ${locale}`, () => {
+      test.use({ locale })
+
+      // the last two are an iPhone and an iPhone SE with Safari's own bars showing
+      for (const [width, height] of [
+        [320, 568],
+        [375, 553],
+        [390, 664],
+      ]) {
+        test(`fits each step on one screen of ${width}×${height}`, async ({ page }) => {
+          await stubApi(page)
+          await page.setViewportSize({ width, height })
+          await page.goto(`/g/${TOKEN}`)
+          const fits = async (step: string) => {
+            await shot(page, `guest-${step}-${width}x${height}-${locale}`)
+            const over = await page.evaluate(() => {
+              const { scrollWidth, clientWidth, scrollHeight, clientHeight } =
+                document.documentElement
+              return [scrollWidth - clientWidth, scrollHeight - clientHeight]
+            })
+            expect(over, step).toEqual([0, 0])
+          }
+          const next = page.locator('button[type=submit]')
+          await expect(page.locator('.cast button')).toHaveCount(6)
+          await fits('who')
+          await page.locator('.cast button').first().click()
+          await page.getByRole('textbox').fill('Grandma Lim')
+          await fits('name')
+          await next.click()
+          await expect(page.getByRole('radio').first()).toBeChecked()
+          await fits('wish')
+          await next.click()
+          await expect(page.locator('.pad button').first()).toBeEnabled()
+          await fits('play')
         })
-        expect(over, step).toEqual([0, 0])
       }
-      await expect(page.locator('.cast button')).toHaveCount(6)
-      await fits('who')
-      await page.locator('.cast button').first().click()
-      await page.getByRole('textbox').fill('Grandma Lim')
-      await fits('name')
-      await page.getByRole('button', { name: 'Join the party' }).click()
-      await expect(page.getByRole('radio').first()).toBeChecked()
-      await fits('wish')
-      await page.getByRole('button', { name: 'Send to the big screen' }).click()
-      await expect(page.getByRole('button', { name: 'Say hi' })).toBeEnabled()
-      await fits('play')
     })
   }
+
+  test('has nothing cut off in very large text', async ({ page }) => {
+    const { tell } = await stubApi(page)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.addInitScript(() =>
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '200%'
+      }),
+    )
+    await page.goto(`/g/${TOKEN}`)
+    const whole = async (step: string) => {
+      await shot(page, `guest-${step}-large`, true)
+      const cut = await page
+        .locator('.guest :is(h1, h2, p, button, .wish):not(.scene-name)')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => (el as HTMLElement).offsetHeight)
+            // the font itself is a pixel or two taller than its line
+            .filter(
+              (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 4,
+            )
+            .map((el) => el.textContent?.trim()),
+        )
+      expect(cut, step).toEqual([])
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(sideways, step).toBe(0)
+    }
+    await expect(page.locator('.cast button')).toHaveCount(6)
+    await whole('who')
+    await page.getByRole('button', { name: 'Make my own' }).click()
+    await expect(page.getByRole('button', { name: 'Surprise me' })).toBeVisible()
+    await whole('look')
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('textbox').fill('May')
+    await whole('name')
+    await page.getByRole('button', { name: 'Join the party' }).click()
+    await expect(page.getByRole('radio').first()).toBeChecked()
+    await whole('wish')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await expect(page.getByRole('button', { name: 'Say hi' })).toBeEnabled()
+    tell({ type: 'cue', cue: 'march' })
+    await expect(page.getByText('The newlyweds are walking in.')).toBeVisible()
+    await whole('play')
+  })
 
   test('goes back a step with the phone’s own Back button', async ({ page }) => {
     await stubApi(page)
@@ -265,21 +319,34 @@ test.describe('guest phone', () => {
     await expect(page.locator('.cast button')).toHaveCount(6)
   })
 
-  test('takes a wish in their own words, and a secret for the couple alone', async ({ page }) => {
+  test('takes a wish in their own words, or a secret for the couple alone', async ({ page }) => {
     const { sent } = await stubApi(page)
     await page.goto(`/g/${TOKEN}`)
     await join(page, 'May')
+    const problem = page.getByRole('alert')
     await page.getByText('Write my own').click()
     await expect(page.getByLabel('My wish')).toBeFocused()
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Oops, your wish is still empty.')
+    await expect(problem).toHaveText('Oops, nothing is written yet.')
 
-    await page.getByRole('button', { name: 'Secret note' }).click()
-    await expect(page.getByLabel('Secret note')).toBeFocused()
-    await page.getByLabel('Secret note').fill('Love you lots')
+    // a secret is sent instead of a wish, never with one, and the button says where it goes
+    await page.getByText('Secret note', { exact: true }).click()
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(1)
+    await expect(page.locator('.wish-preview')).toHaveText('Shh! Only for the couple.')
+    const note = page.getByLabel('My secret note')
+    await expect(note).toBeFocused()
+    await note.fill('x'.repeat(501))
+    await expect(page.getByText('1 letter too many')).toBeVisible()
+    const toCouple = page.getByRole('button', { name: 'Send to the couple' })
+    await toCouple.click()
+    await expect(problem).toContainText('Could you make it shorter?')
+    await note.fill('Love you lots')
+    await expect(problem).toHaveCount(0)
     await shot(page, 'guest-secret')
-    await page.getByRole('button', { name: 'Send to the couple' }).click()
-    await expect(page.getByText('Your secret note is saved for the couple.')).toBeVisible()
+    await toCouple.click()
+    await expect(page.getByRole('status')).toContainText(
+      'Your secret note is saved for the couple.',
+    )
     expect(sent.at(-1)?.body).toEqual({ publicText: '', privateText: 'Love you lots' })
 
     // there is nothing of theirs to show again yet, so a wish is still what is offered
@@ -289,6 +356,54 @@ test.describe('guest phone', () => {
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await expect(page.getByRole('button', { name: 'New wish' })).toContainText('1 left')
     expect(sent.at(-1)?.body).toEqual({ publicText: 'Be happy always', privateText: '' })
+  })
+
+  test('keeps what they have begun to write until it is sent', async ({ page }) => {
+    await stubApi(page)
+    await page.goto(`/g/${TOKEN}`)
+    await join(page, 'May')
+    const wish = page.getByLabel('My wish')
+    await page.getByText('Write my own').click()
+    await wish.fill('To be continued')
+    await page.getByRole('button', { name: 'Later' }).click()
+    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await expect(wish).toHaveValue('To be continued')
+    // whatever else is chosen, and by the phone's own Back button too
+    await page.locator('.wish', { hasText: 'Best day ever!' }).click()
+    await expect(wish).toHaveCount(0)
+    await page.goBack()
+    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await expect(wish).toHaveValue('To be continued')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await page.getByRole('button', { name: 'New wish' }).click()
+    await expect(page.getByRole('radio').first()).toBeChecked()
+    await page.getByText('Write my own').click()
+    await expect(wish).toHaveValue('')
+  })
+
+  test('says that it is working while the network is slow', async ({ page }) => {
+    const { sent } = await stubApi(page)
+    const waiting: (() => void)[] = []
+    await page.route(`${API}/**`, async (route) => {
+      if (route.request().method() === 'POST') await new Promise<void>((ok) => waiting.push(ok))
+      return route.fallback()
+    })
+    const arrive = async () => {
+      await expect.poll(() => waiting.length).toBe(1)
+      waiting.pop()!()
+    }
+    await page.goto(`/g/${TOKEN}`)
+    await join(page, 'May')
+    await expect(page.getByRole('alert')).toContainText('I am on my way')
+    await arrive()
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    const busy = page.getByRole('button', { name: 'Sending…' })
+    // however often it is tapped meanwhile, one wish is sent
+    await busy.click()
+    await busy.click()
+    await arrive()
+    await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
+    expect(sent.filter((r) => r.path.endsWith('/messages'))).toHaveLength(1)
   })
 
   test('a selfie fills in colours without being uploaded', async ({ page }) => {
@@ -469,7 +584,7 @@ test.describe('LED wall', () => {
     expect(errors).toEqual([])
   })
 
-  for (const moment of ['rings', 'toast', 'bouquet', 'photo', 'finale']) {
+  for (const moment of ['rings', 'toast', 'cake', 'bouquet', 'photo', 'finale']) {
     test(`plays ${moment} through without an error`, async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))

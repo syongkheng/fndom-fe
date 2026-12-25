@@ -140,8 +140,8 @@ async function done() {
         <button type="button" class="bp-btn" @click="emit('cancel')">
           {{ t('common.cancel') }}
         </button>
-        <button type="button" class="bp-btn bp-btn--primary" :disabled="saving" @click="done">
-          {{ t('guestbook.avatar.done') }}
+        <button type="button" class="bp-btn bp-btn--primary" @click="done">
+          {{ t(saving ? 'guestbook.avatar.saving' : 'guestbook.avatar.done') }}
         </button>
       </div>
     </div>

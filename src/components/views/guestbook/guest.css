@@ -106,13 +106,15 @@ html:not(.dark) .guest {
   white-space: pre-line;
 }
 
+/* side by side, or one below the other in large text */
 .step-more {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .step-more > * {
-  flex: 1;
+  flex: 1 1 7.5rem;
 }
 
 /* what finishes the screen is always in sight, however long the rest is */
