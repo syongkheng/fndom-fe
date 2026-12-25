@@ -98,6 +98,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
         <button
           type="button"
           class="icon-btn menu-btn"
+          :class="{ 'menu-btn--always': site.menuAlways }"
           :aria-label="t('nav.menu')"
           @click="layoutStore.mobileNavMenu.toggle()"
         >
@@ -210,6 +211,9 @@ const isActive = (path: string) => isActivePath(route.path, path)
 }
 .menu-btn {
   display: none;
+}
+.menu-btn--always {
+  display: inline-grid;
 }
 .auth-icon {
   display: none;

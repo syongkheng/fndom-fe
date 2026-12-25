@@ -25,8 +25,13 @@ export interface SiteConfig {
    * footer's "modules" column. Called from setup(), so it may use stores and composables.
    */
   useLinks: () => ComputedRef<{ header: SiteLink[]; modules: SiteLink[] }>
-  /** Unnumbered entries added to the phone menu. */
+  /** Unnumbered entries added to the menu. */
   menu: SiteLink[]
+  /**
+   * The menu button normally shows on narrow screens only. Set this to keep it on wide ones too: for a
+   * site whose main page hides the footer, so that the menu is the way to its `menu` entries.
+   */
+  menuAlways?: boolean
   /** Phone tab bar; an empty list hides it. */
   tabs: SiteTab[]
   /** Links above Profile and Privacy in the footer's "general" column. */

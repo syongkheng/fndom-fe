@@ -94,16 +94,17 @@ const items = computed(() => siteLinks.value.header)
         <span class="menu-label">{{ t(item.labelKey) }}</span>
       </component>
 
-      <RouterLink
+      <component
+        :is="linkTag(item.path)"
         v-for="item in site.menu"
         :key="item.key"
-        :to="item.path"
+        v-bind="linkTarget(item.path)"
         class="menu-item"
         :aria-current="isActive(item.path) ? 'page' : undefined"
         @click="closeMenu"
       >
         <span class="menu-label">{{ t(item.labelKey) }}</span>
-      </RouterLink>
+      </component>
 
       <template v-if="isAuthenticated">
         <el-divider class="menu-divider" />
