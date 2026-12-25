@@ -29,6 +29,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │
 ├── STYLING — Blueprint / CAD (redesign)
 │   ├── base.css: palette (--vt-c-* → semantic --color-*, plus --color-primary/accent/danger/success,
+│   │     --color-on-primary = text on primary fills (white light, dark brown dark; main.css applies it to
+│   │     .bp-btn and Element Plus, never hardcode #fff on a primary background),
 │   │     --font-sans IBM Plex Sans, --font-mono JetBrains Mono, --radius 2px, --grid-minor/major);
 │   │     body paints an 8px/64px drafting grid. Light = drafting paper + blue ink, Dark = navy + cyan.
 │   ├── main.css: .bp-label / .bp-panel (corner ticks) / .bp-dim / .bp-btn utilities; global
@@ -43,7 +45,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── ROUTER (src/router/index.ts)  — 21 active routes
+├── ROUTER (src/router/index.ts)  — 25 active routes
 │   │
 │   ├── PUBLIC (no auth)
 │   │   ├── /                      home → dashboard/DashboardView — the Awense workbench. PUBLIC, no
@@ -64,6 +66,33 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
+│   ├── /g/:token              guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
+│   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
+│   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
+│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #wish WishForm (a ready-made wish is
+│   │     already chosen; own words 100 / secret note 500, 3 sends) → '' PhoneController (hold-to-walk, say hi,
+│   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
+│   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
+│   │     character, who asks the questions and says what went wrong. One QR per guestbook; no table seats.
+│   │     Taps are ignored for 400ms after a step changes (double taps). With no saved language the page follows
+│   │     a Chinese phone (src/i18n.ts). While a moment plays on the wall, a line over the title says so
+│   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
+│   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
+│   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
+│   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
+│   │     Contract: qindom/docs/guestbook-protocol.md.
+│   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
+│   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
+│   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
+│   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
+│   │     POST /guestbook/admin/events/:id/cue), ModerationList (incl. secret notes, CSV;
+│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
+│   │     SessionLinks (guest QR + link and wall link, each in a Collapsible; Print of the one QR stays
+│   │     outside, `qrcode`), delete.
+│   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
+│   │     (composables/useBareRoute). Join token is redacted from analytics (utilities/guestbook/redact).
+│     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
+│     policy without chrome, for guests.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
@@ -166,7 +195,39 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   ├── authGuard            — check JWT token present
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
-├── STORES (src/stores/)  — 9 Pinia stores
+├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
+│     movement, bubbles, moments, who the arch welcomes by name, who the gold arrow points at), moments (Director:
+│     which of MOMENTS plays and for how long, play-all, evening, bouquet catcher; where it puts the couple), bubbles
+│     (max 3, queue, idle rotation, placement clear of tables/guests, countdown ring), world (scenery tables either
+│     side of the carpet, entrance, pond walls, standing places on the lawns, walking), sprite (original code-drawn
+│     avatar in letter grids, outlined; each look painted once and cached), cast (the ready-made characters),
+│     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
+│     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
+│     4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
+│   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
+│     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
+│     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
+│     whoever is on it goes to the nearest free place, and newcomers appear in theirs. All unit-tested.
+│   Wall art (all original, code-drawn): painted in ART PIXELS (garden.pixel screen px each) and blown up
+│     unsmoothed, so keep to whole squares via paint.brush — no canvas arcs/ellipses in scenery.
+│     palette (colour ramps), flora (foliage, roses, cypresses, hedges), stonework (balustrades, urns, steps,
+│     paving, carpet), garden (sky, woodland, terraces, lawns, walk), pavilion (rotunda), pond (lotus ponds either
+│     side of the way in, + koi and a pair of ducks), entrance (flower arch, foreground) → the backdrop, painted once per size; tables (+ vase: dressed
+│     table with chairs, one cached image each), ambient (petals, butterflies/fireflies, lights; off for reduced motion).
+│   The couple and the day: couple (bride/groom sprites by pose), banquet (cake, champagne tower, lanterns),
+│     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the
+│     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
+│     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
+│     Notes are put away for the march-in, first dance and photo (director.holdsNotes); in other moments they keep
+│     off one fixed area (moments.coupleArea, a `firm` obstacle: it also moves notes already up).
+│     Screens under ~430px high (~570px past 24 tables) paint at 1x.
+│
+├── STORES (src/stores/)  — 11 Pinia stores
+│   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session
+│   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
+│   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
+│   ├── guestbookAdmin.ts   — owner: own guestbook list, create/delete, the one on screen (guests, messages,
+│   │         rotate links, CSV export built by the server).
 │   ├── authentication.ts   — login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — dark/light mode (persisted to localStorage)
@@ -397,12 +458,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         instead of ElMessage or a bespoke per-feature toast component
 │   ├── navigations/
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (Workbench, House, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
-│   │   │     SVG theme toggle, login/profile, hamburger (<800px) → MobileNavigation. Sticky now
+│   │   │     links (Workbench, House, Guestbook, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
+│   │   │     SVG theme toggle, login/profile, hamburger (≤960px; tab bar stays ≤800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
 │   │   │     listens to scroll).
-│   │   ├── FooterNavigation.vue   — modules (House/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
+│   │   ├── FooterNavigation.vue   — modules (House/Guestbook/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
 │   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): RouterLinks for the header's pages +
 │   │   │     Profile, buttons for Login/Logout (login dialog opens on the menu's @closed, so focus returns to
 │   │   │     the menu button). At ≤359px the header hides the language toggle + theme button and this menu
@@ -531,5 +592,5 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ## Workbench (2026-11-02, route '/')
 DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
 store),
-`adminPanel` (SYSTEM_R5). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
+`adminPanel` (SYSTEM_R5). Quick-entry tiles (`TILES`): House, Payments, Guestbook, plus Surprise me. Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
 `dashboard.workbench.*` keys. At <=500px every slot is forced to span 1 (a span-2 in a 1-col grid would add a column).

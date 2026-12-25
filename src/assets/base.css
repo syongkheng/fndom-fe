@@ -40,6 +40,7 @@
   --color-text-secondary:  var(--vt-c-text-secondary);
   --color-text-tertiary:   var(--vt-c-text-tertiary);
   --color-primary:         var(--vt-c-primary);
+  --color-on-primary:      #fff;
   --color-accent:          var(--vt-c-accent);
   --color-danger:          #B3173F;
   --color-success:         #1E9A5B;
@@ -80,6 +81,7 @@ html.dark {
   --color-text-secondary:  var(--vt-c-dark-text-secondary);
   --color-text-tertiary:   var(--vt-c-dark-text-tertiary);
   --color-primary:         var(--vt-c-dark-primary);
+  --color-on-primary:      var(--vt-c-text); /* white on coral is only 2.8:1 */
   --color-accent:          var(--vt-c-dark-accent);
   --color-danger:          #FF6B8B;
   --color-success:         #5FD39A;

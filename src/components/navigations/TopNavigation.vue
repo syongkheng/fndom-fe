@@ -35,6 +35,7 @@ const route = useRoute()
 const links = computed(() => [
   { key: 'workbench', label: t('nav.workbench'), path: '/', show: true },
   { key: 'house', label: t('nav.house'), path: '/house', show: true },
+  { key: 'guestbook', label: t('nav.guestbook'), path: '/guestbook', show: true },
   { key: 'applePay', label: t('nav.applePay'), path: '/apple-pay', show: isAuthenticated.value },
   { key: 'camera', label: t('nav.camera'), path: '/camera', show: isAuthenticated.value },
   { key: 'analytics', label: t('nav.analytics'), path: '/analytics', show: isAuthenticated.value && analyticsSystems.value.length > 0 },
@@ -173,6 +174,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
   border: none;
   border-radius: 999px;
   color: var(--color-text-secondary);
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
@@ -181,7 +183,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
   background: var(--color-primary-soft);
 }
 .primary-link.active {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
@@ -233,7 +235,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
 }
 .lang-toggle button.active {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   opacity: 1;
 }
 
@@ -250,16 +252,30 @@ const isActive = (path: string) => isActivePath(route.path, path)
     display: inline-grid;
     background: var(--color-primary);
     border-color: var(--color-primary);
-    color: #fff;
+    color: var(--color-on-primary);
   }
   .auth-icon:hover {
-    color: #fff;
+    color: var(--color-on-primary);
     opacity: 0.9;
   }
 }
 
-/* Mobile: links move into the MobileNavigation dialog */
-@media (max-width: 800px) {
+/* Just above the menu breakpoint the links sit closer together */
+@media (max-width: 1100px) {
+  .primary-links {
+    gap: 0;
+  }
+  .primary-link {
+    padding: 0.45rem 0.6rem;
+  }
+  .nav-container {
+    gap: 0.75rem;
+  }
+}
+
+/* Narrow screens: links move into the MobileNavigation dialog. Wider than the phone tab bar's 800px,
+   because an admin's seven links need about 960px. */
+@media (max-width: 960px) {
   .primary-links {
     display: none;
   }

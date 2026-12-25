@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useTokenVerification } from './hooks/useTokenVerification'
 import { useAuthenticationStore } from './stores/authentication'
 import { useAnalyticsStore } from './stores/analytics'
+import { useBareRoute } from './composables/useBareRoute'
 
 const { verifyToken, isVerifying } = useTokenVerification()
 
@@ -17,7 +18,12 @@ watch(
   { immediate: false },
 )
 
-onMounted(() => verifyToken())
+// guestbook guests have no account: don't make them wait for a sign-in check
+const bare = useBareRoute()
+
+onMounted(() => {
+  if (!bare.value) verifyToken()
+})
 </script>
 
 <template>

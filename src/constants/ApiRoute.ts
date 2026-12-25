@@ -62,6 +62,35 @@ export const ApiRoute = {
     /** WebSocket path, joined onto VITE_SERVER_BASE_URL with ws(s):// */
     WS_DASHBOARD: `/camera/ws/dashboard`,
   },
+  GUESTBOOK: {
+    JOIN: (token: string) => `/guestbook/join/${encodeURIComponent(token)}`,
+    ME: `/guestbook/me`,
+    AVATAR: `/guestbook/me/avatar`,
+    MESSAGES: `/guestbook/me/messages`,
+    /** WebSocket paths, joined onto VITE_SERVER_BASE_URL with ws(s):// */
+    WS_PHONE: `/guestbook/ws/phone`,
+    WS_WALL: `/guestbook/ws/wall`,
+    /** The signed-in owner's own guestbooks. */
+    ADMIN: {
+      EVENTS: `/guestbook/admin/events`,
+      EVENT: (id: number) => `/guestbook/admin/events/${id}`,
+      DELETE: (id: number) => `/guestbook/admin/events/${id}/delete`,
+      ROTATE_JOIN_LINK: (id: number) => `/guestbook/admin/events/${id}/rotate-join-link`,
+      ROTATE_WALL_KEY: (id: number) => `/guestbook/admin/events/${id}/rotate-wall-key`,
+      CUE: (id: number) => `/guestbook/admin/events/${id}/cue`,
+      GUESTS: (id: number) => `/guestbook/admin/events/${id}/guests`,
+      REMOVE_GUEST: (id: number, guestId: number) =>
+        `/guestbook/admin/events/${id}/guests/${guestId}/delete`,
+      MESSAGES: (id: number) => `/guestbook/admin/events/${id}/messages`,
+      HIDE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/hide`,
+      UNHIDE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/unhide`,
+      DELETE_MESSAGE: (id: number, messageId: number) =>
+        `/guestbook/admin/events/${id}/messages/${messageId}/delete`,
+      EXPORT: (id: number) => `/guestbook/admin/events/${id}/export`,
+    },
+  },
   APPLEPAY: {
     GET_ALL: `/applepay`,
     CREATE: `/applepay`,
@@ -78,7 +107,7 @@ export const ApiRoute = {
     },
   },
   SS_KEY: {
-    API_KEY:  `/ss-key/api-key`,
+    API_KEY: `/ss-key/api-key`,
     RENAME_API_KEY: `/ss-key/api-key/name`,
     REVOKE_API_KEY: `/ss-key/api-key/delete`,
   },

@@ -118,6 +118,40 @@ const router = createRouter({
       component: () => import('../components/views/bus/HomeView.vue'),
     },
     {
+      // Wedding guestbook, guest's phone: public, reached by the table QR. bare: no app chrome or sign-in check.
+      path: '/g/:token',
+      name: 'guestbook-guest',
+      component: () => import('../components/views/guestbook/GuestView.vue'),
+      meta: { bare: true },
+    },
+    {
+      // LED screen: the wall key is in the #fragment, which is never sent to a server.
+      path: '/guestbook/wall',
+      name: 'guestbook-wall',
+      component: () => import('../components/views/guestbook/WallView.vue'),
+      meta: { bare: true },
+    },
+    {
+      // The signed-in user's own guestbooks: create, list and manage.
+      path: '/guestbook',
+      name: 'guestbook-list',
+      component: () => import('../components/views/guestbook/GuestbookListView.vue'),
+      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
+    },
+    {
+      path: '/guestbook/:id(\\d+)',
+      name: 'guestbook-manage',
+      component: () => import('../components/views/guestbook/GuestbookManageView.vue'),
+      beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
+    },
+    {
+      // The same policy, opened from a guest's phone: no sign-in check or analytics on the venue's Wi-Fi.
+      path: '/guestbook/privacy',
+      name: 'guestbook-privacy',
+      component: () => import('../components/views/PrivacyPolicyView.vue'),
+      meta: { bare: true },
+    },
+    {
       // Public privacy policy (linked from the footer).
       path: '/privacy',
       name: 'privacy',

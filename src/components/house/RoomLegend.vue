@@ -71,7 +71,7 @@ li {
   padding: 0 7px;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font: 700 11px/18px var(--font-sans);
 }
 .outside {

@@ -4,6 +4,7 @@ import TopNavigation from './components/navigations/TopNavigation.vue'
 import MobileNavigation from './components/navigations/MobileNavigation.vue'
 import BottomTabBar from './components/navigations/BottomTabBar.vue'
 import LoginView from './components/views/LoginView.vue'
+import { useBareRoute } from './composables/useBareRoute'
 import { useRoute } from 'vue-router'
 import { watch } from 'vue'
 import { useLayoutStateStore } from './stores/layoutState'
@@ -16,6 +17,7 @@ import { usePageTracking } from './composables/usePageTracking'
 import { useKeyboardViewport } from './composables/useKeyboardViewport'
 
 const route = useRoute()
+const bare = useBareRoute()
 const layoutStore = useLayoutStateStore()
 useThemeStore() // initialises on first call — applies dark/light class before render
 const { epLocale } = useLocale()
@@ -33,6 +35,12 @@ watch(() => route.query.showLogin, (newVal) => {
 <template>
   <el-config-provider :locale="epLocale">
   <AppInitializer>
+    <!-- route.meta.bare: the guestbook's phone and LED pages, without any app chrome -->
+    <template v-if="bare">
+      <RouterView />
+      <ToastHost />
+    </template>
+    <template v-else>
     <TopNavigation />
     <div style="display: flex">
       <MobileNavigation />
@@ -50,6 +58,7 @@ watch(() => route.query.showLogin, (newVal) => {
     <LoginView />
     <LoadingDialog :is-open="layoutStore.loadingDialog.isVisible" />
     <ToastHost />
+    </template>
   </AppInitializer>
   </el-config-provider>
 </template>

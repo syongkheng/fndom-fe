@@ -2,6 +2,7 @@
 export enum StorageKey {
   EXISTING_SESSION = 'sessionId',
   SS_API_KEY = 'ssApiKey',
+  GUESTBOOK_SESSIONS = 'guestbookSessions',
 }
 
 type StorageType = 'local' | 'session'
