@@ -47,7 +47,7 @@ watch(() => route.query.showLogin, (newVal) => {
     <div style="display: flex">
       <MobileNavigation />
       <main>
-        <!-- route.meta.fullbleed: edge-to-edge, viewport-height pages (e.g. /house) -->
+        <!-- route.meta.fullbleed: edge-to-edge, viewport-height pages (the house planner) -->
         <div class="wrapper" :class="{ 'wrapper--fullbleed': !!route.meta.fullbleed }">
           <RouterView />
         </div>

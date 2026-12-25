@@ -24,7 +24,7 @@ let wrapper: VueWrapper | undefined
 async function openMenu(signedIn: boolean, path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/', '/house', '/camera', '/profile'].map((p) => ({
+    routes: ['/', '/camera', '/profile'].map((p) => ({
       path: p,
       component: Page,
     })),
@@ -61,11 +61,11 @@ describe('MobileNavigation', () => {
   })
 
   it('renders pages as links, marks the current one and names the dialog', async () => {
-    await openMenu(true, '/house')
+    await openMenu(true, '/camera')
 
-    const house = byText('a.menu-item', t('nav.house'))!
-    expect(house.getAttribute('href')).toBe('/house')
-    expect(house.getAttribute('aria-current')).toBe('page')
+    const camera = byText('a.menu-item', t('nav.camera'))!
+    expect(camera.getAttribute('href')).toBe('/camera')
+    expect(camera.getAttribute('aria-current')).toBe('page')
     expect(byText('a.menu-item', t('nav.workbench'))!.hasAttribute('aria-current')).toBe(false)
     expect(byText('a.menu-item', t('nav.profile'))!.getAttribute('href')).toBe('/profile')
     expect(document.querySelector('.menu-index')!.getAttribute('aria-hidden')).toBe('true')
@@ -78,19 +78,22 @@ describe('MobileNavigation', () => {
   it('navigates from a link and closes the menu', async () => {
     const router = await openMenu(true)
 
-    byText('a.menu-item', t('nav.house'))!.click()
+    byText('a.menu-item', t('nav.camera'))!.click()
     await flushPromises()
 
-    expect(router.currentRoute.value.path).toBe('/house')
+    expect(router.currentRoute.value.path).toBe('/camera')
     expect(useLayoutStateStore().mobileNavMenu.isVisible).toBe(false)
   })
 
-  it('links to the budget site by its full address', async () => {
+  it.each([
+    ['nav.house', 'https://house.awense.com'],
+    ['nav.budget', 'https://budget.awense.com'],
+  ])('links to another site (%s) by its full address', async (label, address) => {
     await openMenu(true)
 
-    const budget = byText('a.menu-item', t('nav.budget'))!
-    expect(budget.getAttribute('href')).toBe('https://budget.awense.com')
-    expect(budget.hasAttribute('aria-current')).toBe(false)
+    const link = byText('a.menu-item', t(label))!
+    expect(link.getAttribute('href')).toBe(address)
+    expect(link.hasAttribute('aria-current')).toBe(false)
   })
 
   it('opens the login dialog only after the menu has closed', async () => {

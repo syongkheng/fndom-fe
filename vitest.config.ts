@@ -32,6 +32,7 @@ export default defineConfig({
     server: { deps: { inline: ['element-plus'] } },
     projects: [
       project('main', 'apps/main', { '@': here('./apps/main/src') }),
+      project('house', 'apps/house', { '@': here('./apps/house/src') }),
       project('wedding', 'apps/wedding', { '@': here('./apps/wedding/src') }),
       project('budget', 'apps/budget', { '@': here('./apps/budget/src') }),
       project('shared', 'packages/shared'),

@@ -70,6 +70,7 @@
 
 /* The sites without a tab bar (class set in their index.html) */
 html.site-wedding,
+html.site-house,
 html.site-budget {
   --tabbar-h: 0px;
 }

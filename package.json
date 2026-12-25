@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "code . && npm run dev -w @fndom/main --",
+    "dev:house": "npm run dev -w @fndom/house --",
     "dev:wedding": "npm run dev -w @fndom/wedding --",
     "dev:budget": "npm run dev -w @fndom/budget --",
     "build": "npm run build --workspaces --if-present && node scripts/assemble-dist.mjs",

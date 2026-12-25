@@ -132,8 +132,12 @@ describe('navigation on the main site', () => {
     expect(cards.map((card) => card.attributes('href'))).toEqual([
       'https://wedding.awense.com',
       'https://budget.awense.com',
-      '/house',
+      'https://house.awense.com',
     ])
+  })
+
+  it('has its House entry and phone tab point at the house site', () => {
+    expect(mainSite.tabs.find((tab) => tab.key === 'house')?.path).toBe('https://house.awense.com')
   })
 
   it('loads the analytics dashboards on sign-in and forgets them on sign-out', async () => {

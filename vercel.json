@@ -39,6 +39,42 @@
       "permanent": false
     },
     {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://house.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
+    {
+      "source": "/house/view/:token",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://house.awense.com/house/view/:token",
+      "permanent": false
+    },
+    {
       "source": "/g/:token",
       "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
       "destination": "https://wedding.awense.com/g/:token",
@@ -94,6 +130,11 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "house.awense.com" } }],
+      "destination": "/sites/house.html"
+    },
     {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": { "eq": "wedding.awense.com" } }],

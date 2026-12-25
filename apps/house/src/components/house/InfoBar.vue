@@ -74,7 +74,8 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 14px;
-  padding: 8px 12px;
+  /* it is the bottom of the screen: its background runs on behind an iPhone's home indicator */
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-background-soft);
   font-size: 13px;
@@ -135,7 +136,7 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
 }
 @media (max-width: 559px) {
   .info {
-    padding: 6px 10px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     min-height: 0;
   }
   .hint {

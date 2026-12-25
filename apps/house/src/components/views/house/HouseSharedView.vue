@@ -43,7 +43,7 @@ onBeforeUnmount(() => store.leaveShared())
         <strong>{{ name || t('house.shared.title') }}</strong>
         <span class="muted">{{ t('house.shared.readOnly') }}</span>
       </div>
-      <button type="button" class="bp-btn" @click="nav.redirectTo('/house')">{{ t('house.shared.openPlanner') }}</button>
+      <button type="button" class="bp-btn" @click="nav.redirectTo('/')">{{ t('house.shared.openPlanner') }}</button>
     </header>
 
     <section class="stage">
@@ -55,7 +55,7 @@ onBeforeUnmount(() => store.leaveShared())
       </template>
       <div v-else class="msg">
         <p>{{ state === 'loading' ? t('house.shared.loading') : t('house.shared.missing') }}</p>
-        <button v-if="state === 'missing'" type="button" class="bp-btn" @click="nav.redirectTo('/house')">{{ t('house.shared.openPlanner') }}</button>
+        <button v-if="state === 'missing'" type="button" class="bp-btn" @click="nav.redirectTo('/')">{{ t('house.shared.openPlanner') }}</button>
       </div>
     </section>
   </div>
@@ -66,7 +66,9 @@ onBeforeUnmount(() => store.leaveShared())
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: calc(100dvh - 64px - var(--tabbar-h));
+  height: calc(100dvh - 64px);
+  /* no tab bar below: keep the pieces' list clear of an iPhone's home indicator */
+  padding-bottom: env(safe-area-inset-bottom);
   min-height: 0;
   background: var(--color-background);
 }

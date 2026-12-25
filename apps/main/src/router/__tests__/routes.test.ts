@@ -8,8 +8,6 @@ describe('routes', () => {
     expect(paths).toEqual(
       expect.arrayContaining([
         '/',
-        '/house',
-        '/house/view/:token',
         '/camera',
         '/analytics',
         '/admin',
@@ -18,6 +16,10 @@ describe('routes', () => {
         '/404',
       ]),
     )
+  })
+
+  it('leaves the house planner to the house site', () => {
+    expect(paths.filter((p) => p.startsWith('/house'))).toEqual([])
   })
 
   it('leaves expense tracking to the budget site', () => {

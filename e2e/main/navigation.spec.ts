@@ -29,15 +29,17 @@ test('the home page has one card for each site', async ({ page }) => {
     'href',
     'https://wedding.awense.com',
   )
-  await page.getByRole('link', { name: /^House/ }).click()
-  await expect(page).toHaveURL('/house')
 })
 
-test('the Budget card leads to the budget site', async ({ page }) => {
+test('the Budget and House cards lead to their sites', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: /^Budget/ })).toHaveAttribute(
     'href',
     'https://budget.awense.com',
+  )
+  await expect(page.getByRole('link', { name: /^House/ })).toHaveAttribute(
+    'href',
+    'https://house.awense.com',
   )
 })
 
@@ -50,6 +52,19 @@ test('the header’s Budget link leaves for the budget site', async ({ page }) =
   await link.click()
   await request
 })
+
+for (const [name, width, link] of [
+  ['header link', 1280, '.primary-link'],
+  ['phone tab', 390, '.tabbar .tab'],
+] as const) {
+  test(`the House ${name} leaves for the house site`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const request = page.waitForRequest('https://house.awense.com/')
+    await page.locator(link, { hasText: 'House' }).click()
+    await request
+  })
+}
 
 test('the cards stack on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

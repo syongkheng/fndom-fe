@@ -187,8 +187,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* viewport minus the 64px sticky header and the phone tab bar; the footer is hidden on this route */
-  height: calc(100dvh - 64px - var(--tabbar-h));
+  /* viewport minus the 64px sticky header: this site has no tab bar, and the footer is hidden on this route */
+  height: calc(100dvh - 64px);
   min-height: 0;
   background: var(--color-background);
 }

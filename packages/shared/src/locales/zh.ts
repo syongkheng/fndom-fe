@@ -267,7 +267,7 @@ export default {
       i3: '我们不出售你的数据，不投放广告，也不使用第三方追踪脚本。',
     },
     intro:
-      'Awense（awense.com）是一个用于规划住房和预算的个人小项目。Awense Budget（budget.awense.com）用于记录你的消费，Awense Wedding（wedding.awense.com）是它的婚礼电子留言册。本页适用于这三个网址，说明它们会收集哪些个人数据、原因，以及我们如何使用这些数据。',
+      'Awense（awense.com）是一个用于规划住房和预算的个人小项目。Awense House（house.awense.com）是它的 3D 户型与家具规划器，Awense Budget（budget.awense.com）用于记录你的消费，Awense Wedding（wedding.awense.com）是它的婚礼电子留言册。本页适用于这四个网址，说明它们会收集哪些个人数据、原因，以及我们如何使用这些数据。',
     contactForm: {
       reveal: '上面没有解答你的问题？打开联系表单',
       gateBody: '大部分问题在上面的各个章节中都有解答，请先查看。每条留言都由我们亲自阅读，回复可能需要几天时间。',
@@ -315,8 +315,8 @@ export default {
       },
       cookies: {
         title: 'Cookie 与本地存储',
-        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com、budget.awense.com 和 wedding.awense.com 共用，所以登录一次，三个网址都可使用。我们不使用广告或追踪类 Cookie。',
-        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）和住房规划布局。如果你创建了 Siri 捷径的 API 密钥，该浏览器中还会保存一份副本。每个网址的浏览器存储是分开的，因此保存在 awense.com、budget.awense.com 或 wedding.awense.com 其中一个网址的内容，不会带到另外两个网址。你可以随时在浏览器设置中清除这些数据。',
+        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com、house.awense.com、budget.awense.com 和 wedding.awense.com 共用，所以登录一次，四个网址都可使用。我们不使用广告或追踪类 Cookie。',
+        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）。住房规划器的布局和它自己的设置也保存在其中，位于 house.awense.com 这个网址下。如果你创建了 Siri 捷径的 API 密钥，该浏览器中还会保存一份副本。每个网址的浏览器存储是分开的，因此保存在 awense.com、house.awense.com、budget.awense.com 或 wedding.awense.com 其中一个网址的内容，不会带到另外三个网址。你可以随时在浏览器设置中清除这些数据。',
       },
       content: {
         title: '你保存的内容',

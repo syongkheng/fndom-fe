@@ -40,6 +40,17 @@ const BUDGET_MOVES: Record<string, string> = {
   '/apple-pay': 'https://budget.awense.com/',
   '/ss-key': 'https://budget.awense.com/ss-key',
 }
+/** The planner and its share links are now on house.awense.com: each old address, and where it goes. */
+const HOUSE_MOVES: Record<string, string> = {
+  '/house': 'https://house.awense.com/',
+  '/house/view/abc': 'https://house.awense.com/house/view/abc',
+}
+/** The redirect each moved page's rule should have; guestbook rules keep their own path. */
+const DESTINATIONS: Record<string, string> = {
+  ...BUDGET_MOVES,
+  '/house': 'https://house.awense.com/',
+  '/house/view/:token': 'https://house.awense.com/house/view/:token',
+}
 
 describe('vercel.json', () => {
   it.each([
@@ -49,10 +60,9 @@ describe('vercel.json', () => {
     ['fndom-fe-git-some-branch.vercel.app', '/sites/main.html'],
     ['wedding.awense.com', '/sites/wedding.html'],
     ['budget.awense.com', '/sites/budget.html'],
-    // no app of its own yet
-    ['house.awense.com', '/sites/main.html'],
+    ['house.awense.com', '/sites/house.html'],
   ])('serves %s the right site on every path', (host, page) => {
-    for (const path of ['/', '/profile', '/privacy', '/house/view/abc', '/no/such/page']) {
+    for (const path of ['/', '/profile', '/privacy', '/no/such/page']) {
       expect(serve(host, path)).toBe(page)
     }
   })
@@ -73,9 +83,18 @@ describe('vercel.json', () => {
     }
   })
 
+  it('sends the old planner address and share links to the house site', () => {
+    for (const host of OLD_HOSTS) {
+      for (const [path, destination] of Object.entries(HOUSE_MOVES)) {
+        expect(serve(host, path)).toBe(destination)
+      }
+    }
+  })
+
   it('redirects nothing on a subdomain, so it cannot loop', () => {
+    const moved = [...GUESTBOOK_PATHS, ...Object.keys(BUDGET_MOVES), ...Object.keys(HOUSE_MOVES)]
     for (const host of SUBDOMAINS) {
-      for (const path of ['/', ...GUESTBOOK_PATHS, ...Object.keys(BUDGET_MOVES)]) {
+      for (const path of ['/', ...moved]) {
         expect(serve(host, path)).toMatch(/^\/sites\//)
       }
     }
@@ -88,7 +107,7 @@ describe('vercel.json', () => {
       expect(OLD_HOSTS).toContain(rule.has[0].value.eq)
       // no '#' of ours, so the browser keeps the wall link's #key
       expect(rule.destination).toBe(
-        BUDGET_MOVES[rule.source] ?? `https://wedding.awense.com${rule.source}`,
+        DESTINATIONS[rule.source] ?? `https://wedding.awense.com${rule.source}`,
       )
       expect(rule.permanent).toBe(false)
     }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@shared/components/common/AppIcon.vue'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
 const { t, locale } = useI18n()
@@ -32,11 +31,11 @@ const tip = computed(() => {
   return t(`dashboard.workbench.tip${(day % TIP_COUNT) + 1}`)
 })
 
-// One card for each site. House is still a page here until it becomes a site of its own.
-const SITES: { key: string; icon: string; tint: string; to?: string; href?: string }[] = [
+// One card for each site.
+const SITES = [
   { key: 'wedding', icon: 'book', tint: 'var(--color-accent)', href: 'https://wedding.awense.com' },
   { key: 'budget', icon: 'card', tint: '#7A5AF8', href: 'https://budget.awense.com' },
-  { key: 'house', icon: 'home', tint: '#E8452C', to: '/house' },
+  { key: 'house', icon: 'home', tint: '#E8452C', href: 'https://house.awense.com' },
 ]
 </script>
 
@@ -55,11 +54,10 @@ const SITES: { key: string; icon: string; tint: string; to?: string; href?: stri
     </section>
 
     <div class="tiles">
-      <component
-        :is="site.to ? RouterLink : 'a'"
+      <a
         v-for="site in SITES"
         :key="site.key"
-        v-bind="site.to ? { to: site.to } : { href: site.href }"
+        :href="site.href"
         class="tile"
         :style="{ '--tint': site.tint }"
       >
@@ -68,7 +66,7 @@ const SITES: { key: string; icon: string; tint: string; to?: string; href?: stri
         /></span>
         <span class="tile-title">{{ t(`dashboard.workbench.sites.${site.key}.title`) }}</span>
         <span class="tile-desc">{{ t(`dashboard.workbench.sites.${site.key}.desc`) }}</span>
-      </component>
+      </a>
     </div>
   </div>
 </template>

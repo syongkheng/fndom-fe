@@ -6,8 +6,8 @@ import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useAnalyticsStore } from '@/stores/analytics'
 
 const WORKBENCH: SiteLink = { key: 'workbench', labelKey: 'nav.workbench', path: '/' }
-const HOUSE: SiteLink = { key: 'house', labelKey: 'nav.house', path: '/house' }
-// expense tracking is its own site (apps/budget)
+// the house planner and expense tracking are sites of their own (apps/house, apps/budget)
+const HOUSE: SiteLink = { key: 'house', labelKey: 'nav.house', path: 'https://house.awense.com' }
 const BUDGET: SiteLink = { key: 'budget', labelKey: 'nav.budget', path: 'https://budget.awense.com' }
 const CAMERA: SiteLink = { key: 'camera', labelKey: 'nav.camera', path: '/camera' }
 const ANALYTICS: SiteLink = { key: 'analytics', labelKey: 'nav.analytics', path: '/analytics' }

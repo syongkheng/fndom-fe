@@ -2,8 +2,8 @@ import { useRouteGuards } from '@shared/hooks/useRouteGuards'
 import { sharedRoutes } from '@shared/router/sharedRoutes'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-// awense.com. The guestbook and expense tracking are sites of their own (apps/wedding, apps/budget);
-// vercel.json sends their old addresses there.
+// awense.com. The house planner, guestbook and expense tracking are sites of their own (apps/house,
+// apps/wedding, apps/budget); vercel.json sends their old addresses there.
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -11,21 +11,6 @@ export const routes: RouteRecordRaw[] = [
     // The front page: a card for each site. Public, because the guards send signed-out visitors
     // here with ?showLogin=true.
     component: () => import('../components/views/home/HomeView.vue'),
-  },
-  {
-    // Local-only planner (layout lives in localStorage), so no auth guard.
-    // fullbleed: fills the viewport under the header; hideFooter: canvas owns the scroll gestures.
-    path: '/house',
-    name: 'house',
-    component: () => import('../components/views/house/HousePlannerView.vue'),
-    meta: { fullbleed: true, hideFooter: true },
-  },
-  {
-    // Public read-only 3D view of a house someone shared (a snapshot made from the planner's Share dialog).
-    path: '/house/view/:token',
-    name: 'house-view',
-    component: () => import('../components/views/house/HouseSharedView.vue'),
-    meta: { fullbleed: true, hideFooter: true },
   },
   {
     path: '/camera',
