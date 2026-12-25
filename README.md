@@ -23,6 +23,8 @@ planner, guestbook, Apple Pay and API key links on awense.com redirect to their 
 
 To add a site, add `apps/<name>` (its `vite.config.ts` calls `appConfig`) and a rewrite for its host in
 `vercel.json`. Preview deployments only show awense.com, so try the other sites locally.
+A new address also needs adding to qindom's `ALLOWED_ORIGINS`, and to the analytics system's allowed origins
+if that list is used.
 
 ## Authentication
 

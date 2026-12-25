@@ -23,6 +23,9 @@ function match(rule: Rule, host: string, path: string) {
  * such as a script or the favicon, is served before any rewrite.)
  */
 function serve(host: string, path: string) {
+  // trailingSlash: false makes Vercel send '/x/' to '/x' before anything else
+  if (!config.trailingSlash && path.length > 1 && path.endsWith('/')) return path.slice(0, -1)
+
   for (const rule of redirects) {
     const found = match(rule, host, path)
     if (found) {
@@ -89,6 +92,13 @@ describe('vercel.json', () => {
         expect(serve(host, path)).toBe(destination)
       }
     }
+  })
+
+  it('drops a trailing slash first, so an old link ending in / still reaches its redirect', () => {
+    for (const path of ['/house', '/apple-pay', '/ss-key', '/guestbook']) {
+      expect(serve('awense.com', `${path}/`)).toBe(path)
+    }
+    expect(serve('awense.com', '/')).toBe('/sites/main.html')
   })
 
   it('redirects nothing on a subdomain, so it cannot loop', () => {
