@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
-import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, type Pose } from '../couple'
-import { drawEffects, drawProps, sidle, type Show } from '../festivities'
+import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, STAND, type Pose } from '../couple'
+import { drawCake, drawEffects, drawProps, makeWay, sidle, type Show } from '../festivities'
 import { pixel } from '../garden'
-import { APART, coupleArea, coupleAt, Director, FLIGHT_MS, marks, THROW_MS } from '../moments'
-import { floorSpots, lanterns, layoutWorld } from '../world'
+import {
+  APART,
+  cakeAt,
+  coupleArea,
+  coupleAt,
+  Director,
+  FLIGHT_MS,
+  marks,
+  THROW_MS,
+} from '../moments'
+import { PERSON } from '../sprite'
+import { CARPET, floorSpots, lanterns, layoutWorld } from '../world'
 
 const layout = layoutWorld(12, 1512, 982)
 const stage = marks(layout)
@@ -130,6 +140,23 @@ describe('what can change under the director', () => {
     expect(sidle(0, 200, 60_000)).toBeLessThanOrEqual(12)
   })
 
+  it('clears the carpet for the march, and moves nobody at any other time', () => {
+    const director = new Director()
+    const { x: middle } = stage.home
+    const across = Array.from({ length: 161 }, (_, i) => middle - 80 + i)
+    director.play('march', [])
+    run(director, 5000)
+    for (const x of across) {
+      const from = Math.abs(makeWay(director, stage, x) - middle)
+      expect(from).toBeGreaterThanOrEqual(CARPET + PERSON.half)
+    }
+    for (const moment of [...MOMENTS.filter((name) => name !== 'march'), null]) {
+      director.play(moment ?? 'stop', [])
+      run(director, 2000)
+      expect(across.map((x) => makeWay(director, stage, x))).toEqual(across)
+    }
+  })
+
   it.each([
     [844, 390],
     [640, 360],
@@ -162,22 +189,62 @@ describe('the couple', () => {
     }
   })
 
-  it('walks in from the arch, round the fountain, to their place', () => {
-    const start = coupleAt('march', 0, stage)
-    expect(start.bride.y).toBeGreaterThan(stage.court.bottom)
-    const passing = Array.from({ length: 100 }, (_, i) =>
-      coupleAt('march', (i / 100) * MOMENT_MS.march, stage),
-    ).filter(({ bride }) => bride.y > stage.court.top && bride.y < stage.court.bottom)
-    expect(Math.max(...passing.map((c) => c.groom.x - c.bride.x))).toBeGreaterThan(APART * 3)
+  // to part them, even for a moment, is a bad omen at a wedding
+  it.each([...MOMENTS, null])('is never parted in the %s, on any screen', (moment) => {
+    for (const [width, height] of [
+      [1512, 982],
+      [3840, 2160],
+      [1080, 1920],
+      [2560, 720],
+      [320, 568],
+    ]) {
+      const place = marks(layoutWorld(12, width!, height!))
+      for (const still of [false, true]) {
+        for (let t = 0; t <= (moment ? MOMENT_MS[moment] : 0); t += 33) {
+          const { bride, groom } = coupleAt(moment, t, place, still)
+          const apart = groom.x - bride.x
+          const together = apart > 0 && apart <= APART * 2 && bride.y === groom.y
+          expect(together, `${width}×${height} at ${t}: ${apart} apart`).toBe(true)
+        }
+      }
+    }
   })
 
-  it('leans in to kiss, cuts at the cake and lets go of the flowers', () => {
+  it('stands near enough for their hands to meet', () => {
+    const reach: Pose = { ...STAND, arm: 'reach' }
+    const hers = Math.max(...couplePixels('bride', reach).map((p) => p.x + p.w)) - APART
+    const his = Math.min(...couplePixels('groom', reach).map((p) => p.x)) + APART
+    expect(hers).toBeGreaterThanOrEqual(his)
+  })
+
+  it('walks in under the arch and straight up the carpet, hand in hand', () => {
+    const way = Array.from({ length: MOMENT_MS.march / 100 }, (_, i) =>
+      coupleAt('march', i * 100, stage),
+    )
+    expect(way[0].bride.y).toBe(stage.door.y)
+    expect(new Set(way.map(({ bride, groom }) => (bride.x + groom.x) / 2))).toEqual(
+      new Set([stage.home.x]),
+    )
+    const heights = way.map(({ bride }) => bride.y)
+    expect(heights).toEqual([...heights].sort((a, b) => b - a))
+    expect(way.every((c) => [c.bride, c.groom].every((p) => p.pose.arm === 'reach'))).toBe(true)
+  })
+
+  it('leans in to kiss, and lets go of the flowers', () => {
     const kiss = coupleAt('kiss', 3000, stage)
     expect(kiss.bride.pose.lean && kiss.groom.pose.lean).toBe(true)
     expect(kiss.groom.x - kiss.bride.x).toBeLessThan(APART * 2)
-    const cake = coupleAt('cake', 5000, stage)
-    expect((cake.bride.x + cake.groom.x) / 2).toBe(stage.cake.x)
     expect(coupleAt('bouquet', THROW_MS + FLIGHT_MS, stage).bride.pose.bouquet).toBe(false)
+  })
+
+  it('has the cake wheeled over to be cut, rather than going to it', () => {
+    const cake = (elapsed: number) => cakeAt({ moment: 'cake', elapsed }, stage)
+    expect(cake(0)).toEqual(stage.cake)
+    // in front of them, between the two
+    expect(cake(5000).x).toBe(stage.home.x)
+    expect(cake(5000).y).toBeGreaterThan(coupleAt('cake', 5000, stage).bride.y)
+    expect(cake(MOMENT_MS.cake)).toEqual(stage.cake)
+    expect(cakeAt({ moment: null, elapsed: 0 }, stage)).toEqual(stage.cake)
   })
 
   it('stays put for a screen asking for less motion', () => {

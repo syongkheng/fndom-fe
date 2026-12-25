@@ -30,7 +30,8 @@ export function paintNight(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
-  ctx.fillStyle = 'rgba(14, 20, 58, 0.55)'
+  // not so dark that faces are lost in it
+  ctx.fillStyle = 'rgba(18, 24, 74, 0.46)'
   ctx.fillRect(0, 0, width, height)
 
   for (let i = 0; i < (width * sky) / 150; i++) {

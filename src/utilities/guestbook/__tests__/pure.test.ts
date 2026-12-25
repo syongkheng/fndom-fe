@@ -4,12 +4,13 @@ import {
   BUBBLE_MS,
   CLOTHES_PALETTE,
   HAIR_PALETTE,
+  PUBLIC_TEXT_MAX_LENGTH,
   SKIN_PALETTE,
+  WISHES,
 } from '@/constants/Guestbook'
 import en from '@/locales/en'
 import zh from '@/locales/zh'
 import { drawAmbient } from '../ambient'
-import { randomAvatar } from '../avatar'
 import {
   BubbleQueue,
   bubbleProgress,
@@ -18,24 +19,37 @@ import {
   tailEdge,
   uncrowdedNames,
 } from '../bubbles'
+import { character, characters, EVERYONE } from '../cast'
 import { createDemo } from '../demo'
 import { archBox, paintEntrance } from '../entrance'
 import { paintGarden, pavilionBox, pixel } from '../garden'
+import { ICON_SIZE, iconPixels, type IconName } from '../icons'
 import { joinLink, wallLink } from '../links'
 import { brush, noise } from '../paint'
 import { redactPath } from '../redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
 import { tableArt, vaseArt } from '../tables'
-import { avatarPixels, outlinePixels, shade, SPRITE_HEIGHT, SPRITE_WIDTH } from '../sprite'
+import {
+  avatarPixels,
+  HAND,
+  outlinePixels,
+  PERSON,
+  shade,
+  SPRITE_HEIGHT,
+  SPRITE_WIDTH,
+  type Stance,
+} from '../sprite'
 import { isBlank, textLength, truncate, wrapText } from '../text'
 import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
 import {
+  CARPET,
   centrepiece,
   crowdScale,
   doorSpot,
   doorway,
   floorSpots,
   inside,
+  lanterns,
   layoutWorld,
   SIDE,
   solids,
@@ -102,12 +116,22 @@ describe('selfie colours', () => {
 })
 
 describe('sprite', () => {
-  it('stays on its grid for every part and both steps', () => {
-    const base = randomAvatar(() => 0)
+  const someone = character('boy', () => 0)
+
+  it('stays on its grid for every part, whatever someone is doing', () => {
+    const stances: Stance[] = [
+      {},
+      { step: 1 },
+      { step: 2 },
+      { arms: 'wave1' },
+      { arms: 'wave2' },
+      { arms: 'cheer' },
+      { blink: true },
+    ]
     for (const [part, options] of Object.entries(AVATAR_PARTS)) {
       for (const option of options) {
-        for (const step of [0, 1] as const) {
-          for (const p of avatarPixels({ ...base, [part]: option }, step)) {
+        for (const stance of stances) {
+          for (const p of avatarPixels({ ...someone, [part]: option }, stance)) {
             expect(p.x >= 0 && p.x + p.w <= SPRITE_WIDTH).toBe(true)
             expect(p.y >= 0 && p.y + p.h <= SPRITE_HEIGHT).toBe(true)
           }
@@ -127,7 +151,7 @@ describe('sprite', () => {
         ),
       )
     for (const hair of AVATAR_PARTS.hair) {
-      const body = avatarPixels({ ...randomAvatar(() => 0), hair })
+      const body = avatarPixels({ ...someone, hair })
       const ring = outlinePixels(body)
       const filled = cells(body)
       expect([...cells(ring)].filter((at) => filled.has(at))).toEqual([])
@@ -136,6 +160,15 @@ describe('sprite', () => {
         expect(p.y >= -1 && p.y <= SPRITE_HEIGHT).toBe(true)
       }
     }
+  })
+
+  it('raises a hand to where a glass or a sparkler is drawn', () => {
+    const [across, up] = [SPRITE_WIDTH / 2 + HAND.x, SPRITE_HEIGHT + HAND.y]
+    const covers = (stance: Stance) =>
+      avatarPixels(someone, stance).some(
+        (p) => p.x <= across && across < p.x + p.w && p.y <= up + 1 && up + 1 < p.y + p.h,
+      )
+    expect([covers({ arms: 'wave1' }), covers({})]).toEqual([true, false])
   })
 
   it('shades towards black and white', () => {
@@ -293,7 +326,7 @@ describe('standing places', () => {
     const layout = layoutWorld(12, 3840, 2160)
     expect(layout.scale).toBeGreaterThan(3)
     for (const { y } of floorSpots(layout)) {
-      expect(y * layout.floor.height - 23 * layout.scale).toBeGreaterThan(0)
+      expect(y * layout.floor.height - PERSON.tall * layout.scale).toBeGreaterThan(0)
     }
   })
 
@@ -422,6 +455,53 @@ describe('keeping the room visible', () => {
   })
 })
 
+describe('the ready-made characters', () => {
+  /** A repeatable stand-in for Math.random. */
+  const seeded = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
+
+  it('are one of everyone, all in different skin tones and in looks a guest can pick', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const cast = characters(seeded(seed))
+      expect(cast).toHaveLength(EVERYONE.length)
+      expect(new Set(cast.map((avatar) => avatar.skinColor)).size).toBe(EVERYONE.length)
+      for (const avatar of cast) {
+        for (const part of ['hair', 'top', 'bottom', 'accessory'] as const) {
+          expect(AVATAR_PARTS[part]).toContain(avatar[part])
+        }
+        expect(SKIN_PALETTE).toContain(avatar.skinColor)
+        expect(HAIR_PALETTE).toContain(avatar.hairColor)
+        expect(CLOTHES_PALETTE).toContain(avatar.topColor)
+        expect(CLOTHES_PALETTE).toContain(avatar.bottomColor)
+      }
+    }
+  })
+})
+
+describe('the ready-made wishes', () => {
+  it('have words in both languages, short enough for the screen', () => {
+    for (const locale of [en, zh]) {
+      const texts = WISHES.map((wish) => locale.guestbook.wish.ready[wish])
+      expect(new Set(texts).size).toBe(WISHES.length)
+      for (const text of texts) {
+        expect(isBlank(text)).toBe(false)
+        expect(textLength(text)).toBeLessThanOrEqual(PUBLIC_TEXT_MAX_LENGTH)
+      }
+    }
+  })
+
+  it('have a picture each, inside its own grid', () => {
+    const others: IconName[] = ['own', 'secret', 'hi', 'arrow', 'wish']
+    for (const name of [...WISHES, ...others]) {
+      const pixels = iconPixels(name)
+      expect(pixels.length, name).toBeGreaterThan(5)
+      for (const p of pixels) {
+        expect(p.x >= 0 && p.x + p.w <= ICON_SIZE, name).toBe(true)
+        expect(p.y >= 0 && p.y + p.h <= ICON_SIZE, name).toBe(true)
+      }
+    }
+  })
+})
+
 describe('colour names', () => {
   it('has a spoken name for every swatch in both languages', () => {
     for (const colour of [...SKIN_PALETTE, ...HAIR_PALETTE, ...CLOTHES_PALETTE]) {
@@ -497,7 +577,7 @@ describe('the garden', () => {
     const layout = layoutWorld(12, 400, 10)
     const { b } = recorder()
     paintGarden(b, layout, 200, 5)
-    paintEntrance(b, layout, 200)
+    paintEntrance(b, layout, 200, 5)
   })
 
   it.each([
@@ -521,7 +601,7 @@ describe('the garden', () => {
   ])('keeps guests off the painted hedges and borders (%i, %i×%i)', (n, w, h) => {
     const layout = layoutWorld(n, w, h)
     const { floor, entrance, scale } = layout
-    const half = 8 * Math.min(scale, 3)
+    const half = (PERSON.half - 1) * Math.min(scale, 3)
     const door = doorway(layout)
     // a sprite's edge stays this far in from the screen's edge, where the border is painted
     const edge = floor.x + floor.width * SIDE + 3 * pixel(layout)
@@ -530,8 +610,8 @@ describe('the garden', () => {
       expect(x - half).toBeGreaterThanOrEqual(edge - 0.5)
       expect(x + half).toBeLessThanOrEqual(w - edge + 0.5)
     }
-    // the hedges reach as far as they are painted, either side of the arch
-    const [, left, right] = solids(layout)
+    // the ponds reach as far as they are painted, either side of the arch
+    const [left, right] = solids(layout)
     expect(left.x + left.width).toBeCloseTo(door.from)
     expect(right.x).toBeCloseTo(door.to)
     expect(door.from).toBeGreaterThan(entrance.x)
@@ -541,20 +621,34 @@ describe('the garden', () => {
   })
 })
 
-describe('the walk and its fountain', () => {
+describe('the carpet', () => {
   it.each([
     [1, 1920, 1080],
     [12, 1512, 982],
     [50, 800, 1280],
-  ])('keeps tables and standing places off the fountain (%i, %i×%i)', (n, w, h) => {
+    [12, 320, 568],
+    [20, 2560, 720],
+  ])('has nothing on it for the couple to part round (%i, %i×%i)', (n, w, h) => {
     const layout = layoutWorld(n, w, h)
-    const [pool] = solids(layout)
+    const { floor, scale } = layout
+    const middle = floor.x + floor.width / 2
+    const half = CARPET * pixel(layout)
+    /** How far short of the carpet something stops; it is on the carpet below 0. */
+    const clear = (from: number, to: number) => Math.max(middle - half - to, from - middle - half)
+
     for (const cell of layout.cells) {
       const { rx } = tableRadius(cell)
-      expect(cell.cx + rx <= pool.x || cell.cx - rx >= pool.x + pool.width).toBe(true)
+      expect(clear(cell.cx - rx, cell.cx + rx)).toBeGreaterThanOrEqual(0)
     }
+    for (const area of solids(layout)) {
+      expect(clear(area.x, area.x + area.width)).toBeGreaterThanOrEqual(0)
+    }
+    for (const { x } of lanterns(layout)) expect(clear(x, x)).toBeGreaterThan(0)
+    const person = PERSON.half * Math.min(scale, 3)
     const barriers = walls(layout)
     for (const spot of floorSpots(layout)) {
+      const x = floor.x + spot.x * floor.width
+      expect(clear(x - person, x + person)).toBeGreaterThanOrEqual(-0.5)
       expect(barriers.some((wall) => inside(spot, wall))).toBe(false)
     }
   })
@@ -672,7 +766,7 @@ describe('the art grid', () => {
     const u = pixel(layout)
     const { b, rects } = recorder()
     paintGarden(b, layout, Math.ceil(w / u), Math.ceil(h / u))
-    paintEntrance(b, layout, Math.ceil(w / u))
+    paintEntrance(b, layout, Math.ceil(w / u), Math.ceil(h / u))
     expect(rects.length).toBeGreaterThan(1000)
     const bad = rects.filter(([x, y, wide, tall]) => {
       return ![x, y, wide, tall].every(Number.isInteger) || wide < 0 || tall < 0

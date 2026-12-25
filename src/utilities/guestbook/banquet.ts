@@ -1,10 +1,15 @@
 /**
- * Original pixel art for the reception: the cake and the champagne tower either side of the rotunda,
- * and the lanterns that line the aisle. All still, so painted once with the garden.
+ * Original pixel art for the reception: the champagne tower beside the rotunda, painted once with the
+ * garden, and the cake and lanterns, which are stamped among the people.
  */
 import { rose } from './flora'
-import { brush, type Brush } from './paint'
+import { stamp, type Brush } from './paint'
 import { P } from './palette'
+
+/** How high the tables are. */
+const TABLE = 12
+/** How high the rim of the glass on top of the champagne tower is. */
+export const TOWER_RIM = TABLE + 24
 
 /** A small round table under a long cloth, its top at `top`. */
 function stand(b: Brush, cx: number, top: number, bottom: number): void {
@@ -41,8 +46,8 @@ function tier(b: Brush, cx: number, bottom: number, wide: number, high: number):
 }
 
 /** Three tiers on a gilt stand, flowers tumbling down one side, a heart on top. */
-export function cakeTable(b: Brush, cx: number, bottom: number): void {
-  const top = bottom - 15
+function cakeTable(b: Brush, cx: number, bottom: number): void {
+  const top = bottom - TABLE
   stand(b, cx, top, bottom)
   const [lit, plain, shade] = P.gold
   b.rect(shade, cx - 2, top - 3, 4, 3)
@@ -93,7 +98,7 @@ function coupe(b: Brush, x: number, y: number): void {
 
 /** Coupes stacked four, three, two, one, with the bottle on ice beside. */
 export function champagneTower(b: Brush, cx: number, bottom: number): void {
-  const top = bottom - 15
+  const top = bottom - TABLE
   stand(b, cx, top, bottom)
   for (let row = 0; row < 4; row++) {
     const count = 4 - row
@@ -118,23 +123,11 @@ export function iceBucket(b: Brush, cx: number, bottom: number): void {
   b.rect(deep, cx - 4, bottom - 1, 8, 1)
 }
 
-let standing: HTMLCanvasElement | null = null
-
-/** A lantern on its own, to stamp among the guests: 11×15, its foot at (5, 13). */
-export function lanternArt(): HTMLCanvasElement | null {
-  if (standing) return standing
-  const canvas = document.createElement('canvas')
-  canvas.width = 11
-  canvas.height = 15
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  lantern(brush(ctx), 5, 13)
-  standing = canvas
-  return canvas
-}
+export const lanternArt = stamp(11, 15, 5, 13, (b) => lantern(b, 5, 13))
+export const cakeArt = stamp(42, 56, 20, 50, (b) => cakeTable(b, 20, 50))
 
 /** A candle lantern standing on `bottom`; its flame is 4 above. */
-export function lantern(b: Brush, x: number, bottom: number): void {
+function lantern(b: Brush, x: number, bottom: number): void {
   const iron = '#3b3230'
   b.oval(P.shadow, x + 1, bottom, 4, 1.5)
   b.rect(iron, x - 3, bottom - 1, 7, 1)

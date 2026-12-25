@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { NICKNAME_MAX_LENGTH } from '@/constants/Guestbook'
+import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
+import { failureOf, useGuestbookGuestStore } from '@/stores/guestbookGuest'
+import { isBlank, textLength } from '@/utilities/guestbook/text'
+import GuestScene from './GuestScene.vue'
+
+const props = defineProps<{ avatar: GuestbookAvatar }>()
+const nickname = defineModel<string>({ required: true })
+const emit = defineEmits<{ back: [] }>()
+const { t } = useI18n()
+const store = useGuestbookGuestStore()
+
+/** What the character asks: the name, or what is wrong with it. */
+const ASKS = ['question', 'need', 'long', 'full', 'failed'] as const
+const asks = ref<(typeof ASKS)[number]>('question')
+const sending = ref(false)
+const field = ref<{ focus: () => void } | null>(null)
+watch(nickname, () => (asks.value = 'question'))
+
+async function submit() {
+  if (sending.value) return
+  const name = nickname.value.trim()
+  if (isBlank(name) || textLength(name) > NICKNAME_MAX_LENGTH) {
+    asks.value = isBlank(name) ? 'need' : 'long'
+    await nextTick()
+    return field.value?.focus()
+  }
+  sending.value = true
+  try {
+    await store.join(name, props.avatar)
+  } catch (error) {
+    const { code, typeOfError } = failureOf(error)
+    const full = typeOfError === 'limit' && code === 'invalid_request_guests'
+    asks.value = full ? 'full' : 'failed'
+  } finally {
+    sending.value = false
+  }
+}
+</script>
+
+<template>
+  <form class="step" novalidate @submit.prevent="submit">
+    <GuestScene
+      :avatar="avatar"
+      :name="nickname.trim()"
+      :room="ASKS.map((line) => t(`guestbook.join.${line}`))"
+    >
+      <h2>
+        <label for="guest-name" :role="asks === 'question' ? undefined : 'alert'">
+          {{ t(`guestbook.join.${asks}`) }}
+        </label>
+      </h2>
+    </GuestScene>
+    <el-input
+      id="guest-name"
+      ref="field"
+      v-model="nickname"
+      class="name-field"
+      data-focus
+      autocomplete="given-name"
+      enterkeyhint="go"
+      :aria-invalid="asks === 'need' || asks === 'long'"
+    />
+    <button type="submit" class="bp-btn bp-btn--primary" :disabled="sending">
+      {{ t('guestbook.join.submit') }}
+    </button>
+    <button type="button" class="bp-btn" @click="emit('back')">
+      {{ t('guestbook.join.back') }}
+    </button>
+    <div class="step-note">
+      <p>{{ t('guestbook.join.notice') }}</p>
+      <router-link
+        class="hyperlink name-privacy"
+        to="/guestbook/privacy"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ t('footer.links.privacy') }}
+      </router-link>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.name-field {
+  height: auto;
+}
+
+/* main.css holds every field on a phone at 16px */
+.step .name-field :deep(.el-input__inner) {
+  height: 60px;
+  font: 700 1.5rem var(--font-sans);
+  font-size: 1.5rem !important;
+}
+
+.name-privacy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+</style>

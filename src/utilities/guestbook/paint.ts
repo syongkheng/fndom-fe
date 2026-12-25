@@ -33,6 +33,33 @@ export function brush(ctx: CanvasRenderingContext2D): Brush {
   }
 }
 
+/** Something painted once on a canvas of its own, its foot at (`x`, `y`) there. */
+export interface Stamp {
+  image: HTMLCanvasElement
+  x: number
+  y: number
+}
+
+export function stamp(
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  paint: (b: Brush) => void,
+): () => Stamp | null {
+  let made: Stamp | null = null
+  return () => {
+    if (made) return made
+    const image = document.createElement('canvas')
+    image.width = width
+    image.height = height
+    const ctx = image.getContext('2d')
+    if (!ctx) return null
+    paint(brush(ctx))
+    return (made = { image, x, y })
+  }
+}
+
 /** The same "random" number for the same `n`, so nothing reshuffles on a resize. */
 export function noise(n: number, size: number): number {
   let hash = Math.imul(n + 1, 0x9e3779b1)

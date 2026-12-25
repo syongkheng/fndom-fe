@@ -1,11 +1,13 @@
-/** Original pixel-art stone: balustrades, pedestals, urns, steps and paving. */
+/** Original pixel-art stone: balustrades, pedestals, urns, steps and paving, and the carpet on it. */
 import { roseBush } from './flora'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
+import { CARPET } from './world'
 
-/** One turned post, five pixels wide: cap, neck, swelling belly and foot. */
+/** One turned post, five pixels wide: cap, neck, swelling belly and foot. A very short one is plain. */
 function baluster(b: Brush, x: number, y: number, height: number): void {
   const [lit, light, mid, shade] = P.stone
+  if (height < 5) return b.rect(light, x + 1, y, 3, height)
   const belly = y + Math.round(height * 0.42)
   b.rect(light, x, y, 5, 1)
   b.rect(mid, x + 1, y + 1, 3, 1)
@@ -99,6 +101,39 @@ export function steps(
     b.rect(shade, cx - half, y + tread, half * 2, h - tread)
     b.rect(deep, cx - half, y + h - 1, half * 2, 1)
     b.rect(shade, cx + half - 2, y, 2, h)
+  }
+}
+
+/**
+ * A length of the red carpet the couple walk in on, wide enough for them side by side. Over steps, it
+ * folds at each of `treads`.
+ */
+export function carpet(b: Brush, cx: number, from: number, to: number, treads = 0): void {
+  const [lit, plain, shade, deep] = P.carpet
+  const long = Math.max(1, Math.round(to - from))
+  b.rect(P.shadow, cx - CARPET + 2, from, CARPET * 2 + 1, long)
+  b.rect(deep, cx - CARPET, from, CARPET * 2, long)
+  b.rect(plain, cx - CARPET + 1, from, CARPET * 2 - 2, long)
+  // woven with rows of small diamonds, one row between the next
+  for (let row = 0; row * 7 < long; row++) {
+    for (let x = cx - 21 + (row % 2) * 7; x <= cx + 21; x += 14) {
+      const y = from + row * 7 + 3
+      if (y + 1 >= to) break
+      b.rect(lit, x - 1, y, 3, 1)
+      b.rect(lit, x, y - 1, 1, 3)
+      b.dot(P.gold[1], x, y)
+    }
+  }
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? cx - CARPET + 3 : cx + CARPET - 6
+    b.rect(P.gold[1], x, from, 3, long)
+    b.rect(P.gold[0], x, from, 1, long)
+    b.rect(P.gold[2], x + 2, from, 1, long)
+  }
+  for (let i = 1; i <= treads; i++) {
+    const y = Math.round(from + (long * i) / treads)
+    b.rect(shade, cx - CARPET + 1, y - 2, CARPET * 2 - 2, 1)
+    b.rect(deep, cx - CARPET + 1, y - 1, CARPET * 2 - 2, 1)
   }
 }
 

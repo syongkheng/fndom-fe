@@ -5,7 +5,7 @@
 import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookCue, GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { COUPLE_WIDTH, STAND, type Pose } from './couple'
-import { pavilionBox, poolArt, toArt } from './garden'
+import { pavilionBox, toArt } from './garden'
 import { banquetSpots } from './pavilion'
 import { pixel, type Area, type Point, type WorldLayout } from './world'
 
@@ -92,69 +92,36 @@ export class Director {
   }
 }
 
-/** Half the space between the couple as they stand. */
+/**
+ * Half the space between the couple as they stand, near enough to hold hands. They are side by side
+ * all day: nothing they do takes them further apart than this.
+ */
 export const APART = 13
+/** And as they dance or look at their rings. */
+const CLOSE = 12
 /** And as they kiss, close enough for their heads to meet. */
-const KISSING = 8
-/** And as they stand either side of the cake. */
-const ROUND_CAKE = 21
+const KISSING = 11
 
 /** Where things happen, in art pixels. */
 export interface Marks {
   /** Between the couple's feet, as they stand in the rotunda. */
   home: Point
+  /** Where they come in, under the arch, straight down the carpet from home. */
+  door: Point
   cake: Point
   tower: Point
-  /** The way in from the arch, the bride's and then the groom's. */
-  paths: [Point[], Point[]]
-  /** Where the way in goes round the fountain: between which heights, and how far out. */
-  court: { top: number; bottom: number; wide: number }
 }
 
 export function marks(layout: WorldLayout): Marks {
   const u = pixel(layout)
   const house = toArt(pavilionBox(layout), u)
-  const door = toArt(layout.entrance, u)
-  const pool = poolArt(layout)
+  const entrance = toArt(layout.entrance, u)
   const home = {
     x: Math.round(house.x + house.width / 2),
     y: Math.round(house.y + house.height),
   }
-  const start = door.y + door.height - 1
-  // round the fountain: below the basin, out beside it, and back above the top bowl
-  const low = pool.cy + Math.round(pool.ry * 1.9)
-  const high = pool.cy - Math.round(pool.rx * 1.1)
-  const wide = Math.round(pool.rx * 1.45)
-  const path = (side: number): Point[] => {
-    const lane = home.x + side * APART
-    const round = Array.from({ length: 9 }, (_, i) => {
-      const angle = (i / 8) * Math.PI
-      const across = Math.cos(angle)
-      return {
-        x: home.x + side * (APART + (wide - APART) * Math.sin(angle)),
-        y: pool.cy + across * (across > 0 ? low - pool.cy : pool.cy - high),
-      }
-    })
-    return [{ x: lane, y: start }, ...round, { x: lane, y: home.y }]
-  }
-  const court = { top: high, bottom: low, wide }
-  return { home, ...banquetSpots(house), paths: [path(-1), path(1)], court }
-}
-
-/** The point a share `p` of the way along `path`, by distance walked. */
-export function along(path: Point[], p: number): Point {
-  const lengths = path.slice(1).map((to, i) => Math.hypot(to.x - path[i].x, to.y - path[i].y))
-  let left = Math.max(0, Math.min(1, p)) * lengths.reduce((sum, length) => sum + length, 0)
-  for (const [i, length] of lengths.entries()) {
-    if (left > length && i < lengths.length - 1) {
-      left -= length
-      continue
-    }
-    const share = length ? Math.min(1, left / length) : 1
-    const [from, to] = [path[i], path[i + 1]]
-    return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }
-  }
-  return path[0]
+  const door = { x: home.x, y: entrance.y + entrance.height - 1 }
+  return { home, door, ...banquetSpots(house) }
 }
 
 export interface Partner {
@@ -192,29 +159,40 @@ function pair(at: Point, gap: number, pose: Partial<Pose> = {}): Couple {
 export const MARCH_FROM = 1200
 export const MARCH_MS = MOMENT_MS.march - MARCH_FROM - 2400
 
+/** Hand in hand up the middle of the carpet, the whole way. */
 function march(t: number, m: Marks): Couple {
-  const p = (t - MARCH_FROM) / MARCH_MS
-  const walking = p > 0 && p < 1
-  const [bride, groom] = m.paths.map((path) => along(path, p))
-  // side by side they hold hands; either side of the fountain they can't
-  const arm = groom.x - bride.x <= APART * 2 + 4 ? 'reach' : 'rest'
-  const pose: Pose = { ...STAND, arm, step: walking ? stride(t) : 0 }
+  const p = Math.max(0, Math.min(1, (t - MARCH_FROM) / MARCH_MS))
+  const at = { x: m.home.x, y: mix(m.door.y, m.home.y, p) }
+  return pair(at, APART, { arm: 'reach', step: p > 0 && p < 1 ? stride(t) : 0 })
+}
+
+/** How long the cake takes to be wheeled in, and out again. */
+const CAKE_ROLL = 2000
+/** How far the couple step back to make room for it. */
+const STEP_BACK = 9
+
+/** 0 while the cake stands aside, 1 once it is in front of the couple. */
+const cakeIn = (t: number, still: boolean) =>
+  still ? 1 : ramp(t, 0, CAKE_ROLL) - ramp(t, MOMENT_MS.cake - CAKE_ROLL, CAKE_ROLL)
+
+/** Where the cake stands: beside the rotunda, but for when it is wheeled to the couple to be cut. */
+export function cakeAt(
+  { moment, elapsed }: Pick<Director, 'moment' | 'elapsed'>,
+  m: Marks,
+  still = false,
+): Point {
+  const p = moment === 'cake' ? cakeIn(elapsed, still) : 0
   return {
-    bride: { x: Math.round(bride.x), y: Math.round(bride.y), pose },
-    groom: { x: Math.round(groom.x), y: Math.round(groom.y), pose },
+    x: Math.round(mix(m.cake.x, m.home.x, p)),
+    y: Math.round(mix(m.cake.y, m.home.y + 2, p)),
   }
 }
 
-const CAKE_WALK = 2200
-
-function cutCake(t: number, m: Marks): Couple {
-  const there = ramp(t, 0, CAKE_WALK)
-  const back = ramp(t, MOMENT_MS.cake - CAKE_WALK, CAKE_WALK)
-  const p = there - back
-  const walking = (there > 0 && there < 1) || (back > 0 && back < 1)
-  const at = { x: mix(m.home.x, m.cake.x, p), y: mix(m.home.y, m.cake.y, p) }
-  const gap = mix(APART, ROUND_CAKE, p)
-  return pair(at, gap, walking ? { step: stride(t) } : { arm: p === 1 ? 'reach' : 'rest' })
+/** They stay together behind it, each with a hand on the knife. */
+function cutCake(t: number, m: Marks, still: boolean): Couple {
+  const p = cakeIn(t, still)
+  const pose = p > 0.5 ? { arm: 'reach' as const, bouquet: false } : {}
+  return pair({ x: m.home.x, y: m.home.y - STEP_BACK * p }, APART, pose)
 }
 
 /** When in the first dance the bride twirls. */
@@ -223,7 +201,7 @@ const TWIRL = { every: 4500, from: 3600 }
 function dance(t: number, m: Marks, still: boolean): Couple {
   const close = ramp(t, 0, 1000) - ramp(t, MOMENT_MS.dance - 1000, 1000)
   const sway = still ? 0 : Math.round(Math.sin(t / 650) * 7 * close)
-  const couple = pair({ x: m.home.x + sway, y: m.home.y }, mix(APART, 11, close), {
+  const couple = pair({ x: m.home.x + sway, y: m.home.y }, mix(APART, CLOSE, close), {
     arm: 'reach',
   })
   const turning = !still && t % TWIRL.every > TWIRL.from && t < MOMENT_MS.dance - 1500
@@ -264,7 +242,7 @@ export function coupleAt(
       return still ? pair(m.home, APART, { arm: 'reach' }) : march(t, m)
     case 'rings': {
       const close = ramp(t, 0, 900) - ramp(t, MOMENT_MS.rings - 900, 900)
-      return pair(m.home, mix(APART, 11, close), { arm: 'reach' })
+      return pair(m.home, mix(APART, CLOSE, close), { arm: 'reach' })
     }
     case 'kiss': {
       const close = ramp(t, 0, 1000) - ramp(t, MOMENT_MS.kiss - 1000, 1000)
@@ -276,7 +254,7 @@ export function coupleAt(
       return pair(m.home, APART, up ? { arm: 'raise', bouquet: false } : {})
     }
     case 'cake':
-      return still ? pair(m.cake, ROUND_CAKE, { arm: 'reach' }) : cutCake(t, m)
+      return cutCake(t, m, still)
     case 'dance':
       return dance(t, m, still)
     case 'bouquet':

@@ -1,24 +1,40 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AppIcon from '@/components/common/AppIcon.vue'
 import { HI_MS } from '@/constants/Guestbook'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
+import GuestScene from './GuestScene.vue'
+import PixelIcon from './PixelIcon.vue'
 
 /** 4 steps a second stays inside the server's 5 actions a second. */
 const REPEAT_MS = 250
 const DIRECTIONS = ['up', 'left', 'right', 'down'] as const
 type Direction = (typeof DIRECTIONS)[number]
+/** All the character may have to say here. */
+const LINES = ['hello', 'closed', 'hiSent', 'shown', 'paused', 'reconnecting'] as const
 
+const emit = defineEmits<{ wish: []; look: [] }>()
 const { t } = useI18n()
 const store = useGuestbookGuestStore()
 
 const ready = computed(() => store.connection === 'open' && !store.me?.event.isPaused)
-const hasGreeting = computed(() => !!store.me?.messages.some((m) => m.publicText))
+const isOpen = computed(() => !!store.me?.event.isOpen)
+const hasWish = computed(() => !!store.me?.messages.some((m) => m.publicText))
+const left = computed(() => store.me?.messagesRemaining ?? 0)
 
 const waving = ref(false)
+const walking = ref(false)
 let waveTimer: ReturnType<typeof setTimeout> | undefined
 let timer: ReturnType<typeof setInterval> | undefined
+
+const line = computed<(typeof LINES)[number]>(() => {
+  if (store.me?.event.isPaused) return 'paused'
+  if (store.connection !== 'open') return 'reconnecting'
+  if (waving.value) return 'hiSent'
+  if (store.greetWait) return 'shown'
+  return isOpen.value ? 'hello' : 'closed'
+})
+const mood = computed(() => (walking.value ? 'walk' : waving.value ? 'wave' : 'idle'))
 
 function sayHi() {
   store.act('say_hi')
@@ -27,20 +43,16 @@ function sayHi() {
   waveTimer = setTimeout(() => (waving.value = false), HI_MS)
 }
 
-const feedback = computed(() => {
-  if (waving.value) return t('guestbook.controller.hiSent')
-  return store.greetWait ? t('guestbook.controller.greetingSent') : ''
-})
-
 function stop() {
   clearInterval(timer)
-  timer = undefined
+  walking.value = false
 }
 
 function hold(direction: Direction, event: PointerEvent) {
   if (event.button !== 0 || !ready.value) return
   stop()
   store.act(direction)
+  walking.value = true
   timer = setInterval(() => store.act(direction), REPEAT_MS)
 }
 
@@ -56,21 +68,22 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="controller">
-    <p v-if="store.me?.event.isPaused" class="controller-note" role="status">
-      {{ t('guestbook.controller.paused') }}
-    </p>
-    <p v-else-if="store.connection !== 'open'" class="controller-note" role="status">
-      {{ t('guestbook.controller.reconnecting') }}
-    </p>
-    <p v-else class="controller-note">{{ t('guestbook.controller.hint') }}</p>
+  <section v-if="store.me" class="step">
+    <GuestScene
+      :avatar="store.me.guest.avatar"
+      :name="store.me.guest.nickname"
+      :mood="mood"
+      :room="LINES.map((other) => t(`guestbook.controller.${other}`))"
+    >
+      <p role="status" tabindex="-1" data-focus>{{ t(`guestbook.controller.${line}`) }}</p>
+    </GuestScene>
 
     <div class="pad" @contextmenu.prevent>
       <button
         v-for="d in DIRECTIONS"
         :key="d"
         type="button"
-        class="bp-btn pad-btn"
+        class="pad-btn"
         :class="`pad-btn--${d}`"
         :disabled="!ready"
         :aria-label="t(`guestbook.controller.${d}`)"
@@ -80,55 +93,72 @@ onUnmounted(() => {
         @pointercancel="stop"
         @click="press(d, $event)"
       >
-        <AppIcon name="chevron" size="32" />
+        <PixelIcon name="arrow" />
       </button>
     </div>
 
-    <div class="says">
-      <button type="button" class="bp-btn says-btn" :disabled="!ready" @click="sayHi">
-        {{ t(waving ? 'guestbook.controller.waving' : 'guestbook.controller.sayHi') }}
+    <div class="step-more">
+      <button type="button" class="bp-btn says" :disabled="!ready" @click="sayHi">
+        <PixelIcon name="hi" />
+        {{ t('guestbook.controller.sayHi') }}
       </button>
       <button
+        v-if="hasWish"
         type="button"
-        class="bp-btn bp-btn--primary says-btn"
-        :disabled="!ready || !hasGreeting || store.greetWait > 0"
+        class="bp-btn says"
+        :disabled="!ready || store.greetWait > 0"
         @click="store.act('say_greeting')"
       >
+        <PixelIcon name="wish" />
         {{
           store.greetWait
             ? t('guestbook.controller.greetingWait', { n: store.greetWait })
             : t('guestbook.controller.sayGreeting')
         }}
       </button>
+      <button
+        v-else
+        type="button"
+        class="bp-btn bp-btn--primary says"
+        :disabled="!isOpen"
+        @click="emit('wish')"
+      >
+        <PixelIcon name="wish" />
+        {{ t('guestbook.controller.firstWish') }}
+      </button>
     </div>
-    <p class="controller-note controller-feedback" role="status">{{ feedback }}</p>
-    <p v-if="!hasGreeting" class="controller-note">{{ t('guestbook.controller.noGreeting') }}</p>
-  </div>
+
+    <div class="step-more">
+      <button
+        v-if="hasWish"
+        type="button"
+        class="bp-btn"
+        :disabled="!isOpen || !left"
+        @click="emit('wish')"
+      >
+        <span v-if="left">
+          {{ t('guestbook.controller.moreWishes') }}
+          <small>{{ t('guestbook.controller.wishesLeft', { n: left }) }}</small>
+        </span>
+        <template v-else>{{ t('guestbook.controller.noWishes') }}</template>
+      </button>
+      <button type="button" class="bp-btn" :disabled="!isOpen" @click="emit('look')">
+        {{ t('guestbook.avatar.edit') }}
+      </button>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.controller {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.controller-note {
-  margin: 0;
-  text-align: center;
-  font-size: 0.85rem;
-  color: var(--color-text-secondary);
-}
-
 .pad {
+  --pad: clamp(72px, min(16dvh, 27vw), 112px);
+  align-self: center;
   display: grid;
   grid-template-areas:
     '. up .'
-    'left . right'
-    '. down .';
-  grid-template-columns: repeat(3, 80px);
-  grid-template-rows: repeat(3, 80px);
+    'left down right';
+  grid-template-columns: repeat(3, var(--pad));
+  grid-auto-rows: var(--pad);
   gap: 4px;
   user-select: none;
   -webkit-user-select: none;
@@ -138,8 +168,28 @@ onUnmounted(() => {
 .pad-btn {
   display: grid;
   place-items: center;
-  border-radius: var(--radius);
+  border: 2px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-background-soft);
+  box-shadow: 0 4px 0 var(--color-border);
+  cursor: pointer;
   touch-action: none;
+}
+
+.pad-btn:active:not(:disabled) {
+  border-color: var(--color-primary);
+  box-shadow: none;
+  transform: translateY(4px);
+}
+
+.pad-btn:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.pad-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .pad-btn--up {
@@ -155,30 +205,46 @@ onUnmounted(() => {
   grid-area: down;
 }
 
-.pad-btn--up :deep(svg) {
-  transform: rotate(-90deg);
-}
-.pad-btn--left :deep(svg) {
-  transform: rotate(180deg);
-}
-.pad-btn--down :deep(svg) {
-  transform: rotate(90deg);
+.pad-btn svg {
+  width: 56px;
+  height: 56px;
 }
 
-/* kept in the page while empty, so screen readers hear what appears in it */
-.controller-feedback:empty {
-  position: absolute;
+.pad-btn--up svg {
+  transform: rotate(180deg);
+}
+.pad-btn--left svg {
+  transform: rotate(90deg);
+}
+.pad-btn--right svg {
+  transform: rotate(-90deg);
 }
 
 .says {
-  display: flex;
-  gap: 12px;
-  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px;
 }
 
-.says-btn {
-  flex: 1;
-  min-height: 56px;
-  font-size: 1rem;
+small {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 359px), (max-height: 640px) {
+  .pad-btn svg {
+    width: 42px;
+    height: 42px;
+  }
+
+  .says {
+    min-height: 56px;
+  }
+
+  .says svg {
+    width: 28px;
+    height: 28px;
+  }
 }
 </style>

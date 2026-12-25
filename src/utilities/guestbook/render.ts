@@ -12,13 +12,14 @@ import {
   type NameTag,
   type Obstacle,
 } from './bubbles'
-import { drawAvatar } from './sprite'
+import { drawAvatar, PERSON, type Stance } from './sprite'
 import { truncate, wrapText } from './text'
 import type { WallActor, WallModel } from './wallModel'
-import { drawPartner, type Pose } from './couple'
+import { COUPLE_HEIGHT, drawPartner, type Pose } from './couple'
 import { archBox, archLights, paintEntrance } from './entrance'
 import {
   cheerOf,
+  drawCake,
   drawCheer,
   drawEffects,
   drawHeadline,
@@ -28,24 +29,26 @@ import {
   makeWay,
   pen,
   sidle,
+  type Cheer,
   type Say,
   type Show,
 } from './festivities'
-import { drawWater } from './fountain'
-import { paintGarden, pavilionBox, pixel, poolArt, toArt } from './garden'
+import { paintGarden, pavilionBox, pixel, toArt } from './garden'
+import { ICON_SIZE, iconPixels } from './icons'
 import { FONT, ribbon, roundBox, sign, STATIONERY } from './lettering'
-import { coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
+import { cakeAt, coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
 import { paintNight, type Lamp } from './night'
-import { brush } from './paint'
+import { brush, stamp } from './paint'
 import { pavilionLights } from './pavilion'
+import { drawPonds, ponds } from './pond'
 import { tableArt, vaseArt } from './tables'
 import {
   centrepiece,
   crowdScale,
   lanterns,
   namesRibbon,
-  solids,
   tableRadius,
+  type Area,
   type Cell,
   type WorldLayout,
 } from './world'
@@ -86,18 +89,18 @@ export function drawBackdrop(
   if (!small) return
   const b = brush(small)
   paintGarden(b, layout, art.width, art.height)
-  paintEntrance(b, layout, art.width)
+  paintEntrance(b, layout, art.width, art.height)
   grade(small, art.width, art.height)
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(art, 0, 0, art.width * u, art.height * u)
 }
 
-/** A late-afternoon wash: warm where the sun comes from, cool in the far corner, dim at the edges. */
+/** A wash of sun: warm where it comes from, cooler in the far corner, a little softer at the edges. */
 function grade(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   const sun = ctx.createLinearGradient(0, 0, width, height)
-  sun.addColorStop(0, 'rgba(255, 190, 90, 0.5)')
-  sun.addColorStop(0.55, 'rgba(255, 214, 150, 0.04)')
-  sun.addColorStop(1, 'rgba(28, 52, 110, 0.6)')
+  sun.addColorStop(0, 'rgba(255, 214, 120, 0.4)')
+  sun.addColorStop(0.55, 'rgba(255, 226, 170, 0.06)')
+  sun.addColorStop(1, 'rgba(52, 92, 150, 0.28)')
   ctx.globalCompositeOperation = 'soft-light'
   ctx.fillStyle = sun
   ctx.fillRect(0, 0, width, height)
@@ -105,8 +108,8 @@ function grade(ctx: CanvasRenderingContext2D, width: number, height: number): vo
   const x = width / 2
   const y = height / 2
   const edge = ctx.createRadialGradient(x, y, height * 0.48, x, y, Math.hypot(x, y))
-  edge.addColorStop(0, 'rgba(10, 26, 38, 0)')
-  edge.addColorStop(1, 'rgba(10, 26, 38, 0.36)')
+  edge.addColorStop(0, 'rgba(24, 58, 66, 0)')
+  edge.addColorStop(1, 'rgba(24, 58, 66, 0.16)')
   ctx.fillStyle = edge
   ctx.fillRect(0, 0, width, height)
 }
@@ -133,12 +136,13 @@ function drawTable(ctx: CanvasRenderingContext2D, cell: Cell, table: number, u: 
 /** A soft patch under someone's feet, in sprite pixels of size `scale`. */
 function groundShadow(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
   ctx.fillStyle = C.shadow
-  ctx.fillRect(x - scale * 6, y - scale, scale * 12, scale * 2)
-  ctx.fillRect(x - scale * 4, y + scale, scale * 8, scale)
+  ctx.fillRect(x - scale * 8, y - scale, scale * 16, scale * 2)
+  ctx.fillRect(x - scale * 6, y + scale, scale * 12, scale)
 }
 
 export interface FrameLabels {
-  entrance: string
+  /** On the sign under the arch. */
+  welcome: string
   hi: string
   /** The words of a moment's headline. */
   say: Say
@@ -146,6 +150,7 @@ export interface FrameLabels {
 
 /** Where the day's moments happen on this screen, and its evening, each worked out once. */
 const stages = new WeakMap<WorldLayout, Marks>()
+const waters = new WeakMap<WorldLayout, Area[]>()
 const nights = new WeakMap<WorldLayout, HTMLCanvasElement | null>()
 
 function marksOf(layout: WorldLayout): Marks {
@@ -154,22 +159,43 @@ function marksOf(layout: WorldLayout): Marks {
   return found
 }
 
+function pondsOf(layout: WorldLayout, { width, height }: { width: number; height: number }) {
+  let found = waters.get(layout)
+  if (!found) {
+    const u = pixel(layout)
+    waters.set(layout, (found = ponds(layout, Math.ceil(width / u), Math.ceil(height / u))))
+  }
+  return found
+}
+
 /** Every lamp of the evening, in art pixels. */
 function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
   const u = pixel(layout)
   const lamp = (x: number, y: number, radius: number, strength = 1) => ({ x, y, radius, strength })
   const arch = toArt(archBox(layout), u)
-  const pool = poolArt(layout)
+  const floor = toArt(layout.floor, u)
+  // broad and soft over both lawns, so that everyone on them can still be made out
+  const lawns = [0.14, 0.34, 0.66, 0.86].flatMap((across) =>
+    [0.14, 0.4, 0.66].map((down) => ({
+      ...lamp(
+        floor.x + floor.width * across,
+        floor.y + floor.height * down,
+        floor.width * 0.13,
+        0.62,
+      ),
+      warmth: 0.3,
+    })),
+  )
   return [
+    ...lawns,
     ...pavilionLights(toArt(pavilionBox(layout), u)).map(({ x, y }) => lamp(x, y, 11)),
     ...archLights(layout).map(({ x, y }) => lamp(x, y, 11)),
     ...lanterns(layout).map(({ x, y }) => lamp(x / u, y / u - 6, 22)),
     ...layout.cells.map(({ cx, cy, width: cell }) =>
       lamp(cx / u, cy / u - 4, Math.min(34, Math.max(14, (cell * 0.26) / u))),
     ),
-    // the couple's light, the water, the reception and the signs
-    lamp(stage.home.x, stage.home.y - 22, 64),
-    lamp(pool.cx, pool.cy - 10, pool.rx * 1.3, 0.6),
+    // the couple's own light, clear and bright, then the reception and the signs
+    { ...lamp(stage.home.x, stage.home.y - 26, 76, 1.33), warmth: 0.25 },
     lamp(stage.cake.x, stage.cake.y - 24, 26),
     lamp(stage.tower.x, stage.tower.y - 24, 26),
     // and a long one on the ribbon with their names
@@ -209,8 +235,8 @@ function drawCouple(
   const p = pen(ctx, u)
   const { bride, groom } = couple
   for (const { x, y } of [groom, bride]) {
-    p(C.shadow, x - 10, y - 1, 20, 2)
-    p(C.shadow, x - 7, y + 1, 14, 1)
+    p(C.shadow, x - 13, y - 1, 26, 2)
+    p(C.shadow, x - 10, y + 1, 20, 1)
   }
   // each blinks now and then, out of step
   const blink = (offset: number, every: number) => !posing && (timeMs + offset) % every < 140
@@ -262,17 +288,19 @@ export function drawFrame(
     timeMs,
   }
 
-  drawWater(ctx, poolArt(layout), u, still ? 0 : timeMs)
+  drawPonds(ctx, pondsOf(layout, size), u, still ? 0 : timeMs)
 
+  // the sign under the arch greets whoever has just come in by name
   const door = layout.entrance
   const arch = archBox(layout)
+  const arrival = model.welcomed?.guest.nickname
   sign(
     ctx,
-    labels.entrance,
+    arrival ? [labels.welcome, arrival] : [labels.welcome],
     arch.x + arch.width / 2,
-    door.y + door.height * 0.74,
-    Math.round(Math.max(14, Math.min(door.height * 0.18, arch.width * 0.1))),
-    arch.width / 2,
+    door.y + door.height * 0.72,
+    Math.round(Math.max(14, Math.min(door.height * 0.19, arch.width * 0.1))),
+    arch.width * 0.56,
   )
 
   // the couple's names, on a ribbon at the foot of their steps
@@ -285,10 +313,11 @@ export function drawFrame(
   }))
   const lantern = lanternArt()
   if (lantern) {
+    const { image } = lantern
     for (const { x, y } of lanterns(layout)) {
-      const left = (Math.round(x / u) - 5) * u
-      const top = (Math.round(y / u) - 13) * u
-      const draw = () => ctx.drawImage(lantern, left, top, lantern.width * u, lantern.height * u)
+      const left = (Math.round(x / u) - lantern.x) * u
+      const top = (Math.round(y / u) - lantern.y) * u
+      const draw = () => ctx.drawImage(image, left, top, image.width * u, image.height * u)
       items.push({ y, draw })
     }
   }
@@ -299,11 +328,12 @@ export function drawFrame(
       drawProps(show)
     },
   })
+  items.push({ y: cakeAt(director, stageMarks, still).y * u, draw: () => drawCake(show) })
   const anchors = new Map<number, Anchor>()
   // nicknames go on top of everything, so no table cuts one in half
   const names: (NameTag & { speaker: boolean })[] = []
   const bodies: Box[] = []
-  const nameSize = Math.max(10, Math.min(22, size.height * 0.016, size.width * 0.015))
+  const nameSize = Math.max(10, Math.min(40, size.height * 0.019, size.width * 0.017))
   // what speech bubbles keep clear of where there is room: the title, couple, tables, flowers and guests
   const obstacles: Obstacle[] = cells.map((cell) => {
     const { rx, ry } = tableRadius(cell)
@@ -311,7 +341,6 @@ export function drawFrame(
     return { x: cell.cx - rx, y: top, width: rx * 2, height: cell.cy + ry - top, weight: 3 }
   })
   obstacles.push({ ...stage, y: titleY - titleSize, height: titleSize * 2, weight: 4 })
-  obstacles.push({ ...solids(layout)[0], weight: 2 })
   // while a moment plays, the couple are what the room is watching: notes keep off wherever it will
   // take them, and off the champagne as it is poured
   if (director.moment) {
@@ -325,11 +354,12 @@ export function drawFrame(
     }
   } else {
     for (const { x, y } of [couple.bride, couple.groom]) {
-      const body = { x: (x - 14) * u, y: (y - 46) * u, width: 28 * u, height: 46 * u }
-      obstacles.push({ ...body, weight: 8 })
+      const [half, tall] = [15 * u, COUPLE_HEIGHT * u]
+      obstacles.push({ x: x * u - half, y: y * u - tall, width: half * 2, height: tall, weight: 8 })
     }
   }
-  const sparklers: { id: number; x: number; head: number }[] = []
+  const sparklers: { id: number; x: number; foot: number }[] = []
+  const [half, tall] = [PERSON.half * scale, PERSON.tall * scale]
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
   ctx.font = `700 ${nameSize}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
@@ -337,7 +367,7 @@ export function drawFrame(
     const { id } = actor.guest
     const spot = feet(actor, layout)
     // nobody walks in, and so nobody has to step aside, for a screen asking for less motion
-    const wanted = still ? 0 : makeWay(director, stageMarks, spot.x / u, spot.y / u) - spot.x / u
+    const wanted = still ? 0 : makeWay(director, stageMarks, spot.x / u) - spot.x / u
     const last = aside.get(actor)
     const by = last ? sidle(last.by, wanted, timeMs - last.at) : 0
     aside.set(actor, { by, at: timeMs })
@@ -347,28 +377,27 @@ export function drawFrame(
     const stepping = !!last && Math.abs(by - last.by) > 0.05
     const cheer = cheerOf(director, id, still)
     // from where they stand, not the top of a hop, so their note does not hop with them
-    anchors.set(id, { x, head: y - 23 * scale })
-    if (cheer.raise === 'sparkler') sparklers.push({ id, x, head: y - (23 + cheer.lift) * scale })
+    anchors.set(id, { x, head: y - tall })
+    if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - cheer.lift * scale })
     obstacles.push({
-      x: x - 8 * scale,
-      y: y - 23 * scale,
-      width: 16 * scale,
-      height: 23 * scale + nameSize,
+      x: x - half,
+      y: y - tall,
+      width: half * 2,
+      height: tall + nameSize,
       weight: 1,
     })
     items.push({
       y,
       draw: () => {
-        // idle: a slow bob out of step with the neighbours; walking: two-frame steps
+        // idle: a slow bob out of step with the neighbours
         const walking = actor.moving || stepping
         const bob = !walking && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
-        const step = walking && Math.floor(timeMs / 160) % 2 ? 1 : 0
-        const up = bob + cheer.lift * scale
+        const foot = y - bob - cheer.lift * scale
+        const pose = stance(actor, cheer, walking, still ? 0 : timeMs)
         groundShadow(ctx, x, y, scale)
-        drawAvatar(ctx, actor.guest.avatar, x, y - up, scale, step)
+        drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
         if (!cheer.raise && !cheer.heart) return
-        const head = (y - up - 23 * scale) / scale
-        drawCheer(pen(ctx, scale), cheer, x / scale, head, timeMs, id)
+        drawCheer(pen(ctx, scale), cheer, x / scale, foot / scale, timeMs, id)
       },
     })
     const text = truncate(actor.guest.nickname, nameSize * 10, measure)
@@ -382,7 +411,7 @@ export function drawFrame(
     if (speaker) {
       obstacles.push({ x: nameX - width / 2, y, width, height: nameSize * 1.4, weight: 8 })
     }
-    bodies.push({ x: x - 6 * scale, y: y - 23 * scale, width: 12 * scale, height: 23 * scale })
+    bodies.push({ x: x - half * 0.75, y: y - tall, width: half * 1.5, height: tall })
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
 
@@ -396,8 +425,8 @@ export function drawFrame(
     }
   }
   ctx.imageSmoothingEnabled = false
-  for (const { id, x, head } of sparklers) {
-    drawSpark(ctx, scale, x / scale, head / scale, still ? 0 : timeMs, id)
+  for (const { id, x, foot } of sparklers) {
+    drawSpark(ctx, scale, x / scale, foot / scale, still ? 0 : timeMs, id)
   }
   drawAmbient(ctx, layout, size, timeMs, director.dusk)
   const caught = director.catcher === null ? undefined : anchors.get(director.catcher)
@@ -438,7 +467,8 @@ export function drawFrame(
     ctx.fillText(name.text, name.x, name.y)
   }
 
-  drawHellos(ctx, model, anchors, labels.hi)
+  drawHellos(ctx, model, anchors, labels.hi, nameSize)
+  drawArrows(ctx, model, anchors, speaking, scale, still ? 0 : timeMs)
   drawCards(ctx, cards)
   const catcher = director.catcher === null ? undefined : model.actors.get(director.catcher)
   drawHeadline(
@@ -446,6 +476,18 @@ export function drawFrame(
     { say: labels.say, title: model.state.title, catcherName: catcher?.guest.nickname ?? null },
     headline,
   )
+}
+
+/** How a guest stands this frame: walking, cheering, waving hello, or blinking now and then. */
+function stance(actor: WallActor, cheer: Cheer, walking: boolean, timeMs: number): Stance {
+  const { id } = actor.guest
+  const holds = cheer.raise === 'glass' || cheer.raise === 'sparkler'
+  const wave = Math.floor(timeMs / 220) % 2 ? 'wave2' : 'wave1'
+  return {
+    step: walking ? ([1, 0, 2, 0] as const)[Math.floor(timeMs / 130) % 4] : 0,
+    arms: cheer.arms ? 'cheer' : holds ? 'wave1' : actor.hiRemaining ? wave : undefined,
+    blink: timeMs > 0 && (timeMs + id * 977) % (3700 + (id % 7) * 300) < 130,
+  }
 }
 
 function feet({ position }: WallActor, { floor }: WorldLayout) {
@@ -457,18 +499,52 @@ function drawHellos(
   model: WallModel,
   anchors: Map<number, Anchor>,
   text: string,
+  nameSize: number,
 ): void {
-  ctx.font = `800 16px ${FONT}`
-  const width = ctx.measureText(text).width + 16
+  const font = Math.round(nameSize * 1.15)
+  ctx.font = `800 ${font}px ${FONT}`
+  const width = ctx.measureText(text).width + font
+  const height = Math.round(font * 1.5)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
   for (const [id, actor] of model.actors) {
     const anchor = anchors.get(id)
     if (!actor.hiRemaining || !anchor) continue
+    const y = anchor.head - height - 2
     ctx.fillStyle = C.light
-    roundBox(ctx, { x: anchor.x - width / 2, y: anchor.head - 26, width, height: 24 }, 12)
+    roundBox(ctx, { x: anchor.x - width / 2, y, width, height }, height / 2)
     ctx.fillStyle = C.ink
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(text, anchor.x, anchor.head - 14)
+    ctx.fillText(text, anchor.x, y + height / 2 + 1)
+  }
+}
+
+/** Its tip is at the foot of the picture. */
+const arrowArt = stamp(ICON_SIZE, ICON_SIZE, 6, 11, (b) => {
+  for (const p of iconPixels('arrow')) b.rect(p.color, p.x, p.y, p.w, p.h)
+})
+
+/** "This one is you": over whoever has just moved or walked in, so that they can find themselves. */
+function drawArrows(
+  ctx: CanvasRenderingContext2D,
+  model: WallModel,
+  anchors: Map<number, Anchor>,
+  speaking: Set<number>,
+  scale: number,
+  timeMs: number,
+): void {
+  const arrow = arrowArt()
+  if (!arrow) return
+  const { image } = arrow
+  // as coarse as the people it points at, but never too small to spot in a full room
+  const size = Math.max(2, scale)
+  const bob = Math.round(Math.abs(Math.sin(timeMs / 260)) * 3)
+  ctx.imageSmoothingEnabled = false
+  for (const [id, { pointRemaining, hiRemaining }] of model.actors) {
+    const anchor = anchors.get(id)
+    if (!pointRemaining || hiRemaining || speaking.has(id) || !anchor) continue
+    const x = Math.round(anchor.x) - arrow.x * size
+    const y = Math.round(anchor.head) - (arrow.y + 2 + bob) * size
+    ctx.drawImage(image, x, y, image.width * size, image.height * size)
   }
 }
 
@@ -540,7 +616,7 @@ function placeCards(
   scale: number,
 ): Card[] {
   // compact, so a note hides as little of the room as it can and still reads across it
-  const font = Math.round(Math.max(14, Math.min(28, size.height * 0.018, size.width * 0.018)))
+  const font = Math.round(Math.max(14, Math.min(48, size.height * 0.021, size.width * 0.019)))
   const line = font * 1.2
   const pad = Math.round(font * PAD)
   const tail = 8
@@ -565,7 +641,8 @@ function placeCards(
     const height = pad * 2 + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
     // covering your own speaker is the worst place of all
-    const face = { x: anchor.x - 7 * scale, y: anchor.head, width: 14 * scale, height: 12 * scale }
+    const half = PERSON.half * scale
+    const face = { x: anchor.x - half, y: anchor.head, width: half * 2, height: 17 * scale }
     const avoid = [...obstacles, { ...face, weight: 150 }]
     const box = placeBubble(from, { width, height }, size, taken, avoid, held.get(bubble))
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })

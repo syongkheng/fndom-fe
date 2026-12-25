@@ -1,18 +1,27 @@
 /**
- * Original pixel art for the way in: stone steps under an arch of flowers, between foreground hedges,
- * balustrades, urns and rose bushes. All of it is still, so it is painted once with the garden.
+ * Original pixel art for the way in: stone steps under an arch of flowers, between balustrades and
+ * lotus ponds. All of it is still, so it is painted once with the garden.
  */
-import { bush, hedge, rose, roseBush } from './flora'
+import { bush, rose, roseBush } from './flora'
 import { toArt } from './garden'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
-import { balustrade, pedestal, steps, urn } from './stonework'
+import { pondArt, ponds } from './pond'
+import { balustrade, carpet, pedestal, steps, urn } from './stonework'
 import { archBox, pixel, type WorldLayout } from './world'
 
 export { archBox }
 
-/** The arch in art pixels: its middle, half width, where the curve springs and how high it rises. */
-function archShape(layout: WorldLayout) {
+/** An arch in art pixels: its middle, half width, where the curve springs and how high it rises. */
+export interface ArchShape {
+  cx: number
+  half: number
+  spring: number
+  rise: number
+  foot: number
+}
+
+function archShape(layout: WorldLayout): ArchShape {
   const box = toArt(archBox(layout), pixel(layout))
   return {
     cx: Math.round(box.x + box.width / 2),
@@ -23,17 +32,18 @@ function archShape(layout: WorldLayout) {
   }
 }
 
-/** Fairy lights hanging inside the curve, in art pixels. */
-export function archLights(layout: WorldLayout) {
-  const { cx, half, spring, rise } = archShape(layout)
-  return Array.from({ length: 9 }, (_, i) => {
+/** Fairy lights hanging inside the curve. */
+const lightsOf = ({ cx, half, spring, rise }: ArchShape) =>
+  Array.from({ length: 9 }, (_, i) => {
     const angle = Math.PI * (1 + (i + 1) / 10)
     return {
       x: Math.round(cx + Math.cos(angle) * half * 0.8),
       y: Math.round(spring + Math.sin(angle) * rise * 0.6 + (i % 2) * 2),
     }
   })
-}
+
+/** The entrance's, in art pixels. */
+export const archLights = (layout: WorldLayout) => lightsOf(archShape(layout))
 
 const HEADS = [P.ivory, P.rose, P.ivory, P.peach, P.rose]
 
@@ -48,8 +58,8 @@ function posy(b: Brush, x: number, y: number, seed: number): void {
   rose(b, P.peach, x + 6, y - 4, 0)
 }
 
-function floralArch(b: Brush, layout: WorldLayout): void {
-  const { cx, half, spring, rise, foot } = archShape(layout)
+export function floralArch(b: Brush, shape: ArchShape): void {
+  const { cx, half, spring, rise, foot } = shape
   const [lit, plain, shade, deep] = P.ivory
   // posts of white-painted wood
   for (const side of [-1, 1]) {
@@ -108,39 +118,37 @@ function floralArch(b: Brush, layout: WorldLayout): void {
     posy(b, x, spring + 2, 760 + s)
     posy(b, x, foot - 6, 770 + s)
   }
-  for (const { x, y } of archLights(layout)) {
+  for (const { x, y } of lightsOf(shape)) {
     b.dot(P.gold[3], x, y - 1)
     b.rect(P.gold[1], x, y, 2, 2)
     b.dot(P.gold[0], x, y)
   }
 }
 
-export function paintEntrance(b: Brush, layout: WorldLayout, width: number): void {
+export function paintEntrance(b: Brush, layout: WorldLayout, width: number, height: number): void {
   const door = toArt(layout.entrance, pixel(layout))
-  const { cx, half } = archShape(layout)
+  const shape = archShape(layout)
+  const { cx, half } = shape
   const foot = door.y + door.height
   const top = door.y + Math.round(door.height * 0.3)
 
-  // steps coming up through the arch, wider towards the front
-  steps(b, cx, top + 5, foot + 3, half * 0.74, half * 0.98, 5)
+  // steps coming up through the arch, wider towards the front, with the carpet's end on them
+  steps(b, cx, top + 5, foot + 3, half * 0.86, half * 1.02, 5)
+  carpet(b, cx, top + 5, foot + 3, 5)
 
-  // the foreground: hedge over balustrade, with roses in front, out to both edges
+  // the foreground: a balustrade with a pond before it, and roses in the corners
   const inner = half + 20
-  for (const side of [-1, 1]) {
-    const from = side < 0 ? 0 : cx + inner
-    const wide = side < 0 ? cx - inner : width - from
-    const rail = top + Math.round(door.height * 0.3)
-    hedge(b, from, top, wide, rail - top, 500 + side)
-    balustrade(b, from, rail, wide, foot - rail)
+  for (const [i, pond] of ponds(layout, width, height).entries()) {
+    const side = i ? 1 : -1
+    const from = i ? cx + inner : 0
+    const wide = i ? width - from : cx - inner
+    balustrade(b, from, top, wide, pond.y - 4 - top)
+    pondArt(b, pond, i)
     const r = Math.round(door.height * 0.19)
-    for (const [i, share] of [0.08, 0.36, 0.64, 0.9].entries()) {
-      const x = side < 0 ? wide * share : width - wide * share
-      const y = foot - r * (noise(i, 2) ? 0.6 : 0.35)
-      roseBush(b, x, y, r * 1.5, r, 520 + i + side * 8)
-    }
+    roseBush(b, i ? width : 0, height - r * 0.6, r * 1.8, r, 520 + i)
     const post = cx + side * inner
     pedestal(b, post, foot, 12, foot - top - 6)
     urn(b, post, top + 5, 560 + side)
   }
-  floralArch(b, layout)
+  floralArch(b, shape)
 }

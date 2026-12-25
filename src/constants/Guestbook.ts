@@ -6,7 +6,7 @@ export const AVATAR_PARTS = {
   accessory: ['none', 'glasses', 'cap', 'flower', 'bowtie'],
 } as const
 
-/** Curated colours; selfie averages are snapped to these. */
+/** Curated colours; selfie averages are snapped to these, but for white hair (see `selfie.ts`). */
 export const SKIN_PALETTE = ['#fbe0cc', '#f1c7a3', '#dfa779', '#c4895a', '#9a6440', '#6e4430']
 export const HAIR_PALETTE = [
   '#1c1716',
@@ -17,6 +17,7 @@ export const HAIR_PALETTE = [
   '#8b8a8c',
   '#b4452f',
   '#3f4f8f',
+  '#e6e2de',
 ]
 export const CLOTHES_PALETTE = [
   '#f4f1ea',
@@ -32,6 +33,9 @@ export const CLOTHES_PALETTE = [
   '#7a55a3',
   '#8b5e3c',
 ]
+
+/** Ready-made wishes, by the icon beside each; the words are in the locale files. */
+export const WISHES = ['congrats', 'ever', 'love', 'lovely', 'cheers', 'best'] as const
 
 export const NICKNAME_MAX_LENGTH = 20
 export const PUBLIC_TEXT_MAX_LENGTH = 100

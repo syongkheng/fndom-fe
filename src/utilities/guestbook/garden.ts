@@ -1,15 +1,14 @@
 /**
- * The garden behind the wall, in original pixel art: a late-afternoon sky, woodland and cypresses, a
- * white rotunda at the head of wide steps, lawns either side of a paved walk with a fountain and an
- * aisle runner, balustrades, clipped hedges and roses. It is all still, so it is painted once.
+ * The garden behind the wall, in original pixel art: a bright morning sky, woodland and cypresses, a
+ * white rotunda at the head of wide steps, lawns either side of a carpeted walk, balustrades, clipped
+ * hedges and roses. It is all still, so it is painted once.
  */
 import { bush, cypress, hedge, roseBush, tuft } from './flora'
-import { fountainArt, type Pool } from './fountain'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
 import { pavilion } from './pavilion'
-import { balustrade, paving, pedestal, urn } from './stonework'
-import { fountain, pixel, SIDE, type Area, type WorldLayout } from './world'
+import { balustrade, carpet, paving, pedestal, urn } from './stonework'
+import { CARPET, pixel, SIDE, type Area, type WorldLayout } from './world'
 
 export { pixel }
 
@@ -20,17 +19,6 @@ export const toArt = ({ x, y, width, height }: Area, u: number): Area => ({
   width: Math.round(width / u),
   height: Math.round(height / u),
 })
-
-export function poolArt(layout: WorldLayout): Pool {
-  const u = pixel(layout)
-  const { cx, cy, rx, ry } = fountain(layout)
-  return {
-    cx: Math.round(cx / u),
-    cy: Math.round(cy / u),
-    rx: Math.round(rx / u),
-    ry: Math.round(ry / u),
-  }
-}
 
 /** The rotunda stands behind the couple, its dome open to the sky; the title hangs below them. */
 export function pavilionBox({ stage }: WorldLayout) {
@@ -47,7 +35,7 @@ export function pavilionBox({ stage }: WorldLayout) {
 /** A 4×4 ordered dither, the pixel-art way of fading one colour into the next. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
-function sky(b: Brush, width: number, ground: number): void {
+export function sky(b: Brush, width: number, ground: number): void {
   const last = P.sky.length - 1
   for (let y = 0; y < ground; y++) {
     const at = Math.min(last - 0.001, (y / (ground * 0.7)) * last)
@@ -63,7 +51,7 @@ function sky(b: Brush, width: number, ground: number): void {
 }
 
 /** A heap of cumulus, flat underneath, each lighter tone nudged towards the sun. */
-function cloud(b: Brush, cx: number, base: number, r: number): void {
+export function cloud(b: Brush, cx: number, base: number, r: number): void {
   const puffs: [number, number, number][] = [
     [-1.7, -0.2, 0.55],
     [-0.85, -0.5, 0.85],
@@ -87,7 +75,7 @@ function cloud(b: Brush, cx: number, base: number, r: number): void {
 }
 
 /** Two depths of trees, a little lower in the middle so the sky opens behind the title. */
-function woodland(b: Brush, width: number, ground: number): void {
+export function woodland(b: Brush, width: number, ground: number): void {
   const r = Math.max(7, Math.round(ground * 0.17))
   const rows = [
     { tones: P.mist, at: 0.42, dip: 0.08, seed: 60 },
@@ -142,7 +130,7 @@ function terraces(b: Brush, width: number, ground: number, stage: Area, house: A
   }
 }
 
-/** A striped, daisied lawn inside a stone kerb. */
+/** A mown lawn inside a stone kerb, left plain so that whoever stands on it stands out. */
 function lawn(b: Brush, x: number, y: number, width: number, height: number, seed: number) {
   const [lit, plain, base, shade, deep] = P.lawn
   b.rect(P.shadow, x - 1, y + height + 3, width + 6, 2)
@@ -151,68 +139,37 @@ function lawn(b: Brush, x: number, y: number, width: number, height: number, see
   b.rect(P.stone[4], x - 3, y + height + 2, width + 6, 1)
   b.rect(base, x, y, width, height)
   // mown in squares
-  const square = 22
+  const square = 26
   for (let row = 0; row * square < height; row++) {
     for (let col = row % 2; col * square < width; col += 2) {
       const w = Math.min(square, width - col * square)
       b.rect(plain, x + col * square, y + row * square, w, Math.min(square, height - row * square))
     }
   }
-  for (let i = 0; i < (width * height) / 70; i++) {
+  for (let i = 0; i < (width * height) / 260; i++) {
     const at = seed * 9001 + i * 3
-    const gx = x + 1 + noise(at, Math.max(1, width - 4))
-    const gy = y + 1 + noise(at + 1, Math.max(1, height - 4))
-    tuft(b, noise(at + 2, 3) ? shade : lit, gx, gy)
-    if (i % 17 === 0) {
-      b.rect(noise(at, 2) ? P.ivory[0] : P.rose[1], gx, gy - 1, 2, 1)
-      b.dot(P.gold[1], gx, gy)
-    }
+    const gx = x + 2 + noise(at, Math.max(1, width - 6))
+    const gy = y + 2 + noise(at + 1, Math.max(1, height - 6))
+    if (i % 4) tuft(b, noise(at + 2, 3) ? shade : lit, gx, gy)
+    else daisy(b, noise(at, 2) ? P.ivory[0] : P.rose[1], gx, gy)
   }
   b.rect(shade, x, y, width, 3)
   b.rect(deep, x, y, width, 1)
   b.rect(shade, x, y, 2, height)
 }
 
-/** The round court the fountain stands in, ringed with setts and little flower beds. */
-function court(b: Brush, { cx, cy, rx, ry }: Pool): void {
-  const [slabLit, slab, joint, darker] = P.paving
-  b.oval(P.shadow, cx + 2, cy + 4, rx * 1.55, ry * 1.8)
-  b.oval(P.stone[3], cx, cy + 2, rx * 1.52, ry * 1.76)
-  b.oval(P.stone[0], cx, cy, rx * 1.52, ry * 1.74)
-  b.oval(slab, cx, cy + 1, rx * 1.44, ry * 1.62)
-  b.oval(joint, cx, cy + 1, rx * 1.26, ry * 1.38)
-  b.oval(darker, cx, cy + 1, rx * 1.2, ry * 1.3)
-  for (let i = 0; i < 24; i++) {
-    const angle = (i / 24) * Math.PI * 2
-    for (let share = 1.28; share < 1.42; share += 0.03) {
-      b.dot(joint, cx + Math.cos(angle) * rx * share, cy + Math.sin(angle) * ry * share * 1.12)
-    }
-  }
-  b.oval(slabLit, cx, cy + 1, rx * 1.08, ry * 1.14)
-  for (const [i, [dx, dy]] of [
-    [-1, -1],
-    [1, -1],
-    [-1, 1],
-    [1, 1],
-  ].entries()) {
-    roseBush(b, cx + dx * rx * 1.2, cy + dy * ry * 1.12, 7, 4, 800 + i)
-  }
+export function daisy(b: Brush, color: string, x: number, y: number): void {
+  b.rect(color, x, y - 1, 1, 3)
+  b.rect(color, x - 1, y, 3, 1)
+  b.dot(P.gold[1], x, y)
 }
 
-/** The ivory runner the couple walked in on, petals strewn along its edges. */
-function aisle(b: Brush, middle: number, from: number, to: number): void {
-  const half = 13
+/** Petals strewn along the edges of the carpet. */
+function petals(b: Brush, middle: number, from: number, to: number): void {
   const long = Math.max(1, Math.round(to - from))
-  b.rect(P.shadow, middle - half + 2, from, half * 2 + 1, long)
-  b.rect('#b48a7a', middle - half - 1, from, half * 2 + 2, long)
-  b.rect('#e3c3b2', middle - half, from, half * 2, long)
-  b.rect('#ecd2c2', middle - half + 4, from, 7, long)
-  for (const x of [middle - half + 2, middle + half - 3]) b.rect(P.gold[1], x, from, 1, long)
-  for (let i = 0; i < long / 1.5; i++) {
-    const side = i % 2 ? 1 : -1
-    const x = middle + side * (half - 2 + noise(i * 3 + long, 6))
-    const y = from + noise(i * 5 + long, long)
-    b.rect(noise(i, 3) ? P.rose[2] : P.ivory[0], x, y, 2, 1)
+  for (let i = 0; i < long; i++) {
+    const x = middle + (i % 2 ? 1 : -1) * (CARPET - 5 + noise(i * 3 + long, 11))
+    b.rect(noise(i, 3) ? P.rose[1] : P.ivory[0], x, from + noise(i * 5 + long, long), 2, 1)
   }
 }
 
@@ -222,14 +179,14 @@ interface Ground {
   ground: number
   edge: number
   door: number
-  pool: Pool
+  /** Half the width of the paved walk. */
+  walk: number
 }
 
-/** Everything underfoot: flagstones, two lawns with rose beds at their head, court and aisle. */
-function floorPlane(b: Brush, { width, height, ground, edge, door, pool }: Ground): void {
+/** Everything underfoot: flagstones, two lawns with rose beds at their head, and the carpet. */
+function floorPlane(b: Brush, { width, height, ground, edge, door, walk }: Ground): void {
   const middle = Math.round(width / 2)
   paving(b, 0, ground, width, height - ground)
-  const walk = Math.round(pool.rx * 1.22)
   const top = ground + 16
   const bottom = door - 5
   for (const side of [0, 1]) {
@@ -241,9 +198,8 @@ function floorPlane(b: Brush, { width, height, ground, edge, door, pool }: Groun
       roseBush(b, at, ground + 5, 8, 5, 700 + side * 40 + i)
     }
   }
-  aisle(b, middle, ground + 1, pool.cy - pool.ry * 1.5)
-  aisle(b, middle, pool.cy + pool.ry * 1.6, door + 14)
-  court(b, pool)
+  carpet(b, middle, ground, door + 14)
+  petals(b, middle, ground, door + 14)
 }
 
 /** Down both sides: hedge, balustrade and rose beds in turn, with urns on the inner edge. */
@@ -273,7 +229,7 @@ export function paintGarden(b: Brush, layout: WorldLayout, width: number, height
   const ground = Math.round(layout.floor.y / u)
   const edge = Math.round((layout.floor.x + layout.floor.width * SIDE) / u)
   const door = Math.round(layout.entrance.y / u)
-  const pool = poolArt(layout)
+  const walk = Math.round(layout.walk / u / 2)
   const house = toArt(pavilionBox(layout), u)
 
   sky(b, width, ground)
@@ -288,8 +244,7 @@ export function paintGarden(b: Brush, layout: WorldLayout, width: number, height
   woodland(b, width, ground)
   cypresses(b, width, ground, stage.height)
   terraces(b, width, ground, stage, house)
-  floorPlane(b, { width, height, ground, edge, door, pool })
+  floorPlane(b, { width, height, ground, edge, door, walk })
   borders(b, width, ground, door, edge)
   pavilion(b, house, ground, stage.height)
-  fountainArt(b, pool)
 }

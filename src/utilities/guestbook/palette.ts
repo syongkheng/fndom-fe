@@ -1,29 +1,32 @@
 /**
- * The colours of the garden in late-afternoon sun. Each ramp runs from lit to deepest shade; shadows
- * lean to teal and light to gold, which is what ties the scene together.
+ * The colours of the garden on a sunny morning. Each ramp runs from lit to deepest shade; shadows lean
+ * to teal and light to gold, which is what ties the scene together. Kept light and clear, with the
+ * lawns plain, so that people stand out from what is behind them.
  */
 export const P = {
   /** Top of the sky down to the horizon. */
-  sky: ['#6596ae', '#78a7b5', '#91b9ba', '#b0cabb', '#d2d9b6', '#efe0ab'],
-  cloud: ['#fff7da', '#f6e8bf', '#ddd6b4', '#b9c3b4'],
+  sky: ['#74bfe0', '#8acce5', '#a4dae9', '#c0e6e8', '#dcf0e0', '#fbf2d0'],
+  cloud: ['#ffffff', '#fdf8ea', '#ebefe4', '#d2e2e4'],
   /** Far woodland, paled by the air in front of it. */
-  mist: ['#85a892', '#6a8f87', '#547a7d', '#466a74', '#3a5b69'],
-  forest: ['#5c844f', '#3d6345', '#294a42', '#1b363c', '#12262e'],
-  cypress: ['#b0c267', '#7d9f4f', '#527a45', '#305740', '#1d3a34'],
-  hedge: ['#bccb70', '#8ea951', '#668842', '#45693c', '#315137', '#1f3a33'],
+  mist: ['#b9dcb6', '#a0cdb0', '#8abda9', '#79aea2', '#6a9f99'],
+  forest: ['#90c46e', '#6bab5f', '#4e9057', '#3b784f', '#2f6547'],
+  cypress: ['#c8dd7e', '#9bc567', '#70a957', '#4f8e4e', '#397447'],
+  hedge: ['#d3e683', '#aed268', '#87ba57', '#65a04d', '#4c8745', '#38703d'],
   /** Greenery in the flower work. */
-  leaf: ['#a5bd68', '#769c52', '#4f7a47', '#35603f', '#244435'],
-  lawn: ['#94ae5c', '#76954a', '#6a8943', '#59783c', '#476333'],
+  leaf: ['#bedc80', '#93c466', '#68a855', '#4a8c4b', '#367342'],
+  lawn: ['#c0e08c', '#abd477', '#a0cb6c', '#8bba5d', '#72a34f'],
   /** Highlight, slab, joint, darker slab. */
-  paving: ['#ecdcb4', '#dcc79a', '#b9a17a', '#cfb98d'],
-  stone: ['#fff6dc', '#f0e1bd', '#d8c6a0', '#b6a385', '#8c7f6c', '#625d55'],
+  paving: ['#fff3d4', '#f6e5be', '#dcc79f', '#ecd7ab'],
+  stone: ['#fffbf0', '#f8eed8', '#e9dabc', '#d0bea0', '#ab9c88', '#82796e'],
   /** The shade seen between balusters. */
-  gap: '#2a463f',
-  water: ['#eaf7ea', '#aed8cb', '#79b1b0', '#528894', '#3a6479'],
-  rose: ['#ffdedb', '#f4abb6', '#dc7891', '#a84d6e'],
-  ivory: ['#fffbef', '#f7ecd2', '#dcc9a4', '#b39f7e'],
-  peach: ['#ffdfc2', '#f5b48d', '#d3825f', '#a25c48'],
-  gold: ['#ffedb0', '#ecc266', '#ad8442', '#71552d'],
-  trunk: '#3a3330',
-  shadow: 'rgba(24, 42, 52, 0.26)',
+  gap: '#5b8a68',
+  water: ['#f3fdfb', '#c9f0ec', '#94d8dd', '#68bdcf', '#4a9dba'],
+  rose: ['#ffe8e8', '#ffb9c8', '#f3849f', '#cb5a7e'],
+  ivory: ['#fffdf5', '#fbf2dc', '#e6d5b4', '#c1ad8c'],
+  peach: ['#ffe8cf', '#ffc49e', '#ec9a72', '#bb7156'],
+  gold: ['#fff0b8', '#f4cc6e', '#c2954a', '#80623a'],
+  /** The carpet. */
+  carpet: ['#f0788a', '#dd4f66', '#c93f58', '#a02f49'],
+  trunk: '#6b5445',
+  shadow: 'rgba(38, 74, 72, 0.22)',
 }

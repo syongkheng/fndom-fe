@@ -1,9 +1,9 @@
 /** Original pixel art: the white rotunda the couple stand in, dressed for the day. */
-import { cakeTable, champagneTower, iceBucket } from './banquet'
+import { champagneTower, iceBucket } from './banquet'
 import { bush, rose } from './flora'
 import { noise, type Brush } from './paint'
 import { P } from './palette'
-import { steps } from './stonework'
+import { carpet, steps } from './stonework'
 import type { Area } from './world'
 
 /** Where the cake and the champagne tower stand, either side of the rotunda: their feet, art pixels. */
@@ -14,12 +14,12 @@ export function banquetSpots({ x, y, width, height }: Area) {
   return { cake: { x: cx + beside, y: foot }, tower: { x: cx - beside, y: foot } }
 }
 
-/** Fairy lights strung under the roof, in art pixels. */
+/** Fairy lights strung under the roof, in art pixels: none where they would twinkle on a face. */
 export const pavilionLights = ({ x, y, width }: Area) =>
-  Array.from({ length: 11 }, (_, i) => ({
-    x: Math.round(x + (width * (i + 1)) / 12),
+  Array.from({ length: 13 }, (_, i) => ({
+    x: Math.round(x + (width * (i + 1)) / 14),
     y: Math.round(y) + 11 + (i % 2) * 3,
-  }))
+  })).filter((light) => Math.abs(light.x - x - width / 2) > 28)
 
 /** A fluted column with a stepped capital and base. */
 function column(b: Brush, cx: number, top: number, bottom: number, width: number): void {
@@ -64,8 +64,13 @@ export function pavilion(b: Brush, box: Area, ground: number, stageHeight: numbe
   // a wall of dark leaves with a warm light in it, so the couple stand out
   bush(b, P.forest.slice(1), cx, top + tall * 0.62, half * 0.94, tall * 0.62, 11)
   for (const share of [0.62, 0.45, 0.3]) {
-    b.oval('rgba(255, 214, 140, 0.11)', cx, top + tall * 0.58, half * share, tall * share)
+    b.oval('rgba(255, 224, 150, 0.12)', cx, top + tall * 0.58, half * share, tall * share)
   }
+  // the floor they stand on, and the carpet's end across it
+  b.rect(shade, cx - half * 0.96, deck - 12, half * 1.92, 1)
+  b.rect(mid, cx - half * 0.96, deck - 11, half * 1.92, 11)
+  b.rect(light, cx - half * 0.96, deck - 7, half * 1.92, 7)
+  carpet(b, cx, deck - 11, deck)
   for (const side of [-1, 1]) {
     column(b, cx + side * half * 0.6, top + 5, deck, 5)
     drape(b, Math.round(cx + side * half * 0.88), top + 6, deck - 1, side)
@@ -123,8 +128,8 @@ export function pavilion(b: Brush, box: Area, ground: number, stageHeight: numbe
 
   // a broad plinth and steps down to the walk, with the reception laid out either side
   steps(b, cx, deck, ground + 2, half * 1.08, half * 1.34, 4)
-  const { cake, tower } = banquetSpots(box)
-  cakeTable(b, cake.x, cake.y)
+  carpet(b, cx, deck, ground + 2, 4)
+  const { tower } = banquetSpots(box)
   champagneTower(b, tower.x, tower.y)
   iceBucket(b, tower.x - 22, tower.y + 1)
 }

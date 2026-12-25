@@ -1,0 +1,196 @@
+/* The guest's phone: larger than the rest of the app, for small fingers and older eyes. */
+.guest {
+  /* one pixel of the art, on the page */
+  --u: 3;
+  /* clear of the phone's own home bar */
+  --foot: calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 460px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 12px 16px var(--foot);
+  font-size: 1.125rem;
+  line-height: 1.4;
+  /* no last word on a line of its own */
+  text-wrap: balance;
+}
+
+/* base.css makes every element plain; here words are as bold as what they are in */
+.guest :where(label, span, small, p) {
+  font-weight: inherit;
+}
+
+/* white on the app's own red is only 3.9:1 */
+html:not(.dark) .guest {
+  --color-primary: #d2361f;
+}
+
+/* a tap meant for the last screen must not land on this one */
+.guest--settling {
+  pointer-events: none;
+}
+
+.guest h1,
+.guest h2,
+.guest p {
+  margin: 0;
+}
+
+.guest h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.guest [tabindex='-1']:focus {
+  outline: none;
+}
+
+.guest .bp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  touch-action: manipulation;
+}
+
+.guest .bp-btn--primary {
+  min-height: 64px;
+  font-size: 1.25rem;
+}
+
+/* a finger does not hover, and would leave the button looking chosen */
+@media (hover: none) {
+  .guest .bp-btn:not(.bp-btn--primary, .is-active):hover {
+    border-color: var(--color-border);
+    color: var(--color-text);
+  }
+}
+
+/* main.css holds every field on a phone at 16px */
+.guest .el-textarea__inner {
+  font-family: inherit;
+  font-size: 1.25rem !important;
+  text-wrap: wrap;
+}
+
+/* one screen: a picture, one question and its answers */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.step-ask p,
+.step-note {
+  color: var(--color-text-secondary);
+}
+
+.step-note {
+  font-size: 1rem;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.step-more {
+  display: flex;
+  gap: 12px;
+}
+
+.step-more > * {
+  flex: 1;
+}
+
+/* what finishes the screen is always in sight, however long the rest is */
+.step-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -16px calc(var(--foot) * -1);
+  padding: 12px 16px var(--foot);
+  background: linear-gradient(transparent, var(--color-background) 12px);
+}
+
+.step-problem {
+  color: var(--color-danger);
+  font-weight: 700;
+  text-align: center;
+}
+
+.step-problem:empty {
+  display: none;
+}
+
+/* a picture to tap: the guests stand on the wall's lawn */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 3px solid transparent;
+  border-radius: var(--radius);
+  background: linear-gradient(#cdeaf0 62%, #abd477 62%) border-box;
+  color: #33232f;
+  font: 700 1rem/1.25 var(--font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+
+.tile:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.tile:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--color-primary);
+}
+
+.tile:disabled {
+  opacity: 0.45;
+}
+
+/* a small phone, or a short one: Safari's bars leave 553px of an iPhone SE */
+@media (max-width: 359px), (max-height: 640px) {
+  .guest {
+    --u: 2;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .guest h2 {
+    font-size: 1.25rem;
+  }
+
+  .guest .bp-btn {
+    min-height: 48px;
+  }
+
+  .guest .bp-btn--primary {
+    min-height: 56px;
+  }
+}

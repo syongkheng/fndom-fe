@@ -1,58 +1,100 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useLocale } from '@/composables/useLocale'
-import { useToast } from '@/composables/useToast'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import { StorageKey } from '@/utilities/StorageUtils'
+import { characters } from '@/utilities/guestbook/cast'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
-import AvatarBuilder from './AvatarBuilder.vue'
-import AvatarPreview from './AvatarPreview.vue'
-import AvatarSprite from './AvatarSprite.vue'
-import JoinForm from './JoinForm.vue'
-import MessageForm from './MessageForm.vue'
+import CharacterPicker from './CharacterPicker.vue'
+import GuestScene from './GuestScene.vue'
+import LookEditor from './LookEditor.vue'
+import NameForm from './NameForm.vue'
 import PhoneController from './PhoneController.vue'
+import WishForm from './WishForm.vue'
+
+/** A second tap this soon after a new screen was meant for the last one. */
+const SETTLE_MS = 400
 
 const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
-const toast = useToast()
 const { locale, setLocale } = useLocale()
 const store = useGuestbookGuestStore()
 
-const tab = ref<'message' | 'move'>('message')
-const editing = ref<GuestbookAvatar | null>(null)
+const cast = ref(characters())
+/** Who a guest is about to be, and what they are called. */
+const chosen = ref<GuestbookAvatar | null>(null)
+const nickname = ref('')
 
-const tabs = computed(() => [
-  { label: t('guestbook.tabs.message'), value: 'message' },
-  { label: t('guestbook.tabs.move'), value: 'move' },
-])
+/**
+ * The screen to show. The steps are in the address (#name), so that the phone's own Back button goes
+ * back a step rather than away.
+ */
+const step = computed(() => {
+  const asked = route.hash.slice(1)
+  if (store.phase === 'join') {
+    if (asked === 'look') return 'look'
+    return asked === 'name' && chosen.value ? 'name' : 'who'
+  }
+  if (store.phase !== 'live') return store.phase
+  if (store.replaced) return 'replaced'
+  if (asked === 'look') return 'look'
+  // straight on from their name
+  return asked === 'wish' || asked === 'name' ? 'wish' : 'play'
+})
 
-// returning guests who have written already most likely want to play
+function go(to: string, how: 'push' | 'replace' = 'push') {
+  void router[how]({ query: route.query, hash: to && `#${to}` })
+}
+/** Back to the screen this one was opened from. */
+const leave = () => (window.history.state?.back ? router.back() : go('', 'replace'))
+
+function pick(avatar: GuestbookAvatar) {
+  chosen.value = avatar
+  go('name')
+}
+
+function dressed(avatar: GuestbookAvatar) {
+  if (store.phase === 'live') return leave()
+  chosen.value = avatar
+  go('name', 'replace')
+}
+
+// just joined: a wish comes next, unless another tab of this phone has sent one already
 watch(
   () => store.phase,
-  (phase) => {
-    if (phase === 'live' && store.me?.messages.length) tab.value = 'move'
+  (now, before) => {
+    if (now !== 'live' || before !== 'join') return
+    go(store.me?.messages.length ? '' : 'wish', 'replace')
   },
 )
 
-const load = () => store.load(String(route.params.token))
+const root = ref<HTMLElement | null>(null)
+const settling = ref(false)
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  step,
+  (_, before) => {
+    if (before === 'loading') return
+    window.scrollTo(0, 0)
+    // at once, while the tap still counts: only then does a phone open its keyboard for the name
+    root.value?.querySelector<HTMLElement>('[data-focus]')?.focus()
+    settling.value = true
+    clearTimeout(settleTimer)
+    settleTimer = setTimeout(() => (settling.value = false), SETTLE_MS)
+  },
+  { flush: 'post' },
+)
 
-async function saveAvatar() {
-  if (!editing.value) return
-  try {
-    await store.updateAvatar(editing.value)
-    editing.value = null
-  } catch {
-    toast.error(t('guestbook.avatar.saveFailed'))
-  }
-}
+const load = () => store.load(String(route.params.token))
 
 const onVisible = () => {
   if (document.visibilityState === 'visible') store.wake()
 }
 
-/** Joined in another tab: show that avatar here instead of a second join form. */
+/** Joined in another tab: show that avatar here instead of asking again. */
 const onStorage = (event: StorageEvent) => {
   if (event.key !== StorageKey.GUESTBOOK_SESSIONS || !event.newValue) return
   // switches straight to the avatar; if that fails the form, and what was typed, stays
@@ -67,12 +109,18 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('storage', onStorage)
   document.removeEventListener('visibilitychange', onVisible)
+  clearTimeout(settleTimer)
   store.disconnect()
 })
 </script>
 
 <template>
-  <div class="guest">
+  <div
+    ref="root"
+    class="guest"
+    :class="{ 'guest--settling': settling }"
+    :lang="locale === 'zh' ? 'zh-Hans' : 'en'"
+  >
     <header class="guest-head">
       <div class="guest-heading">
         <h1>{{ store.event?.title || t('guestbook.name') }}</h1>
@@ -83,98 +131,62 @@ onUnmounted(() => {
       </div>
       <button
         type="button"
-        class="bp-btn guest-lang"
-        :aria-label="t('nav.language')"
+        class="bp-btn"
+        :lang="locale === 'zh' ? 'en' : 'zh-Hans'"
         @click="setLocale(locale === 'zh' ? 'en' : 'zh')"
       >
-        {{ locale === 'zh' ? 'EN' : '中' }}
+        {{ locale === 'zh' ? 'English' : '中文' }}
       </button>
     </header>
 
-    <p v-if="store.phase === 'loading'" class="guest-state" role="status">
-      {{ t('guestbook.state.loading') }}
-    </p>
+    <CharacterPicker v-if="step === 'who'" v-model="cast" @pick="pick" @own="go('look')" />
+    <LookEditor
+      v-else-if="step === 'look'"
+      :start="store.me?.guest.avatar ?? chosen ?? cast[0]"
+      :name="store.me?.guest.nickname"
+      @done="dressed"
+      @cancel="leave"
+    />
+    <NameForm
+      v-else-if="step === 'name' && chosen"
+      v-model="nickname"
+      :avatar="chosen"
+      @back="leave"
+    />
+    <WishForm v-else-if="step === 'wish'" @done="leave" />
+    <PhoneController v-else-if="step === 'play'" @wish="go('wish')" @look="go('look')" />
 
-    <div v-else-if="store.phase === 'invalid'" class="guest-state bp-panel">
-      <h2>{{ t('guestbook.state.invalidTitle') }}</h2>
-      <p>{{ t('guestbook.state.invalidBody') }}</p>
-    </div>
-
-    <div
-      v-else-if="store.phase === 'error' || store.phase === 'closed'"
-      class="guest-state bp-panel"
-    >
-      <h2>{{ t(`guestbook.state.${store.phase}Title`) }}</h2>
-      <p>{{ t(`guestbook.state.${store.phase}Body`) }}</p>
-      <button type="button" class="bp-btn bp-btn--primary guest-action" @click="load">
-        {{ t('guestbook.state.retry') }}
-      </button>
-    </div>
-
-    <JoinForm v-else-if="store.phase === 'join' && store.info" />
-
-    <template v-else-if="store.me">
-      <div v-if="store.replaced" class="guest-state bp-panel">
-        <h2>{{ t('guestbook.state.replacedTitle') }}</h2>
-        <button type="button" class="bp-btn bp-btn--primary guest-action" @click="store.takeOver">
+    <section v-else class="step guest-state">
+      <GuestScene />
+      <p v-if="step === 'loading'" role="status">{{ t('guestbook.state.loading') }}</p>
+      <template v-else>
+        <div class="step-ask">
+          <h2 tabindex="-1" data-focus>{{ t(`guestbook.state.${step}Title`) }}</h2>
+          <p v-if="step !== 'replaced'">{{ t(`guestbook.state.${step}Body`) }}</p>
+        </div>
+        <button
+          v-if="step === 'replaced'"
+          type="button"
+          class="bp-btn bp-btn--primary"
+          @click="store.takeOver"
+        >
           {{ t('guestbook.state.takeOver') }}
         </button>
-      </div>
-      <template v-else>
-        <section class="guest-me bp-panel">
-          <AvatarSprite :avatar="store.me.guest.avatar" :scale="3" />
-          <div class="guest-who">
-            <strong>{{ store.me.guest.nickname }}</strong>
-          </div>
-          <button
-            v-if="!editing && store.me.event.isOpen"
-            type="button"
-            class="bp-btn guest-action"
-            @click="editing = { ...store.me.guest.avatar }"
-          >
-            {{ t('guestbook.avatar.edit') }}
-          </button>
-        </section>
-
-        <template v-if="editing">
-          <AvatarPreview v-model="editing" />
-          <AvatarBuilder v-model="editing" />
-          <div class="guest-edit">
-            <button type="button" class="bp-btn guest-action" @click="editing = null">
-              {{ t('common.cancel') }}
-            </button>
-            <button type="button" class="bp-btn bp-btn--primary guest-action" @click="saveAvatar">
-              {{ t('common.save') }}
-            </button>
-          </div>
-        </template>
-        <template v-else>
-          <el-segmented v-model="tab" :options="tabs" block size="large" />
-          <MessageForm v-show="tab === 'message'" />
-          <PhoneController v-if="tab === 'move'" />
-        </template>
+        <button
+          v-else-if="step !== 'invalid'"
+          type="button"
+          class="bp-btn bp-btn--primary"
+          @click="load"
+        >
+          {{ t('guestbook.state.retry') }}
+        </button>
       </template>
-    </template>
+    </section>
   </div>
 </template>
 
+<style src="./guest.css"></style>
 <style scoped>
-.guest {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  max-width: 460px;
-  margin: 0 auto;
-  padding: 16px 16px 32px;
-  box-sizing: border-box;
-  min-height: 100dvh;
-}
-
-.guest :deep(.el-segmented__item) {
-  min-height: 44px;
-}
-
 .guest-head {
   display: flex;
   align-items: center;
@@ -183,42 +195,16 @@ onUnmounted(() => {
 }
 
 .guest-head h1 {
-  margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1.35rem;
-  color: var(--color-heading);
+  font-size: 1.25rem;
+  line-height: 1.25;
 }
 
-.guest-lang {
-  min-width: 44px;
+.guest-head .bp-btn {
+  flex: none;
   min-height: 44px;
-  flex-shrink: 0;
-}
-
-.guest-state {
-  padding: 24px 16px;
-  text-align: center;
-}
-
-.guest-action {
-  min-height: 44px;
-}
-
-.guest-me {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-}
-
-.guest-who {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  font-size: 1rem;
 }
 
 .guest-heading {
@@ -230,15 +216,13 @@ onUnmounted(() => {
 /* always in the page, so that what appears in it is read out */
 .guest-moment {
   position: absolute;
-  inset: -6px 0;
+  inset: -8px 0;
   display: flex;
   align-items: center;
-  margin: 0;
   padding: 0 12px;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 700;
-  line-height: 1.3;
-  color: var(--color-heading);
+  line-height: 1.25;
 }
 
 .guest-moment--on {
@@ -247,12 +231,7 @@ onUnmounted(() => {
   border-radius: var(--radius);
 }
 
-.guest-edit {
-  display: flex;
-  gap: 12px;
-}
-
-.guest-edit button {
-  flex: 1;
+.guest-state {
+  text-align: center;
 }
 </style>

@@ -16,6 +16,12 @@ import { doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './wor
 
 /** How long a name is sure to show after its guest moved, waved or spoke. */
 const NAME_MS = 6000
+/** How long an arrow shows a guest which one is theirs: after a press, and as they walk in. */
+const POINT_MS = 5000
+const ARRIVE_MS = 12_000
+/** How long the arch greets each arrival by name; a queue of them is greeted faster. */
+const WELCOME_MS = 3600
+const HURRY_MS = 1500
 /** A walk from the entrance, in floor fractions per millisecond. */
 const STROLL = { x: 0.00012, y: 0.00025 }
 /** Well past the longest walk. */
@@ -36,6 +42,7 @@ export interface WallActor {
   strolled: number
   hiRemaining: number
   nameRemaining: number
+  pointRemaining: number
 }
 
 export class WallModel {
@@ -44,6 +51,10 @@ export class WallModel {
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
   director = new Director()
+  /** Who the arch is greeting, and who it has yet to. */
+  welcomed: WallActor | null = null
+  private arrivals: WallActor[] = []
+  private welcoming = 0
   private loaded = false
   /** Standing places and the highest an avatar may stand, once the screen is laid out. */
   private spots: Point[] = []
@@ -145,9 +156,11 @@ export class WallModel {
       strolling: this.loaded,
       strolled: 0,
       hiRemaining: 0,
-      nameRemaining: 0,
+      nameRemaining: this.loaded ? ARRIVE_MS : 0,
+      pointRemaining: this.loaded ? ARRIVE_MS : 0,
     }
-    if (!added.strolling) added.position = this.target(added)
+    if (added.strolling) this.arrivals.push(added)
+    else added.position = this.target(added)
     this.actors.set(guest.id, added)
   }
 
@@ -161,10 +174,11 @@ export class WallModel {
     if (!actor || this.state.isPaused) return
     actor.nameRemaining = NAME_MS
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+      actor.pointRemaining = POINT_MS
       // a press takes over from the stroll, from wherever it has got to
       const from = actor.strolling ? actor.position : this.target(actor)
       const next = walkFloor(from, action, this.top)
-      // a press into the fountain or a hedge goes nowhere
+      // a press into a pond or a hedge goes nowhere
       actor.walkedTo = this.walls.some((wall) => inside(next, wall)) ? from : next
       actor.strolling = false
     } else if (action === 'say_hi') {
@@ -176,6 +190,16 @@ export class WallModel {
       }
       if (newest) this.bubbles.greet(newest)
     }
+  }
+
+  /** The arch's sign: each arrival in turn, leaving out whoever has been removed since. */
+  private greetArrivals(elapsedMs: number): void {
+    const here = (actor: WallActor) => this.actors.get(actor.guest.id) === actor
+    this.welcoming -= elapsedMs
+    if (this.welcomed && this.welcoming > 0 && here(this.welcomed)) return
+    this.arrivals = this.arrivals.filter(here)
+    this.welcomed = this.arrivals.shift() ?? null
+    this.welcoming = this.arrivals.length > 2 ? HURRY_MS : WELCOME_MS
   }
 
   tick(elapsedMs: number): void {
@@ -201,7 +225,9 @@ export class WallModel {
       actor.position = { x: actor.position.x + dx * share, y: actor.position.y + dy * share }
       actor.hiRemaining = Math.max(0, actor.hiRemaining - elapsedMs)
       actor.nameRemaining = Math.max(0, actor.nameRemaining - elapsedMs)
+      actor.pointRemaining = Math.max(0, actor.pointRemaining - elapsedMs)
     }
+    if (!this.state.isPaused) this.greetArrivals(elapsedMs)
     // paused, or posing for the photo: bubbles are held back, their time does not run
     if (!this.state.isPaused && !this.director.holdsNotes) {
       this.bubbles.tick(elapsedMs, [...this.messages.values()])

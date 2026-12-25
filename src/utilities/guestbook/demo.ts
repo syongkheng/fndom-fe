@@ -1,6 +1,6 @@
 /** Fake guests for rehearsing the wall (`?demo`): no server involved. */
 import type { GuestbookWallServerMessage, GuestbookAction } from '@/interfaces/Guestbook.model'
-import { randomAvatar } from './avatar'
+import { character, type Who } from './cast'
 
 const MAX_GUESTS = 500
 
@@ -9,6 +9,20 @@ export interface DemoCopy {
   names: string[]
   messages: string[]
 }
+
+/** Who goes by each of the demo's names, in the order the locale files list them. */
+const NAMED: Who[] = [
+  'grandmother',
+  'boy',
+  'girl',
+  'man',
+  'woman',
+  'boy',
+  'girl',
+  'man',
+  'woman',
+  'grandfather',
+]
 
 const ACTIONS: GuestbookAction[] = ['up', 'down', 'left', 'right', 'say_hi', 'say_greeting']
 
@@ -26,8 +40,9 @@ export function createDemo(
   const guest = () => {
     const id = nextGuestId++
     guestIds.push(id)
-    const name = copy.names[(id - 1) % copy.names.length]
-    return { id, nickname: name, avatar: randomAvatar(random) }
+    const name = (id - 1) % copy.names.length
+    const avatar = character(NAMED[name % NAMED.length], random)
+    return { id, nickname: copy.names[name], avatar }
   }
   const message = (guestId: number) => ({
     id: nextMessageId++,

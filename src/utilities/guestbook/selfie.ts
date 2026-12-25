@@ -18,6 +18,9 @@ export const FACE_GUIDE = {
   clothes: [[0.3, 0.84, 0.4, 0.12]],
 } as const
 
+/** Without the white, the last of them: a pale wall behind the head would turn everyone's hair white. */
+const HAIR = HAIR_PALETTE.slice(0, -1)
+
 export type Region = readonly [number, number, number, number]
 type Rgb = [number, number, number]
 
@@ -68,7 +71,7 @@ export function colorsFromPixels(data: Uint8ClampedArray, width: number, height:
   const sample = (regions: readonly Region[]) => averageColor(data, width, height, regions)
   return {
     skinColor: snapToPalette(sample(FACE_GUIDE.skin), SKIN_PALETTE),
-    hairColor: snapToPalette(sample(FACE_GUIDE.hair), HAIR_PALETTE),
+    hairColor: snapToPalette(sample(FACE_GUIDE.hair), HAIR),
     topColor: snapToPalette(sample(FACE_GUIDE.clothes), CLOTHES_PALETTE),
   }
 }

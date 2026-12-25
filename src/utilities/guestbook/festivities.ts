@@ -4,13 +4,12 @@
  * kept between frames but the print of the group photo.
  */
 import { MOMENT_MS } from '@/constants/Guestbook'
+import { cakeArt, TOWER_RIM } from './banquet'
+import { HAND as COUPLE_HAND } from './couple'
 import { ribbon, sign, STATIONERY, TITLE_FONT } from './lettering'
 import {
-  along,
-  APART,
+  cakeAt,
   FLIGHT_MS,
-  MARCH_FROM,
-  MARCH_MS,
   ramp,
   THROW_MS,
   type Couple,
@@ -19,7 +18,8 @@ import {
 } from './moments'
 import { noise } from './paint'
 import { P } from './palette'
-import type { Area, Point } from './world'
+import { HAND, PERSON } from './sprite'
+import { CARPET, type Area, type Point } from './world'
 
 /** Paints one block on a pixel grid: the scenery's for the couple, the guests' own for theirs. */
 export type Pen = (color: string, x: number, y: number, w?: number, h?: number) => void
@@ -105,7 +105,7 @@ function posy(p: Pen, x: number, y: number): void {
   p(P.gold[1], x + 1, y + 3, 1, 3)
 }
 
-/** The cake knife, held between them: its handle in one hand and its tip by the other. */
+/** The cake knife, held between them: his hand on its handle's end, hers guiding the blade. */
 function knife(p: Pen, from: number, to: number, y: number): void {
   p(EDGE, from - 1, y - 2, to - from + 2, 4)
   p('#f4f8fb', from + 5, y - 1, to - from - 5)
@@ -254,32 +254,55 @@ function spotlight(
   ctx.restore()
 }
 
+/** The hand each of them raises, on their outer side. */
+const raisedHands = ({ bride, groom }: Couple): [Point, Point] => [
+  { x: bride.x - COUPLE_HAND.x, y: bride.y + COUPLE_HAND.y },
+  { x: groom.x + COUPLE_HAND.x - 1, y: groom.y + COUPLE_HAND.y },
+]
+
 /** What the couple hold, drawn with them so that whoever stands in front still hides it. */
 export function drawProps({ ctx, u, director, couple }: Show): void {
   const p = pen(ctx, u)
   const { moment, elapsed: t } = director
-  const { bride, groom } = couple
-  if (moment === 'toast' && bride.pose.arm === 'raise') {
-    coupe(p, bride.x - 8, bride.y - 42)
-    coupe(p, groom.x + 8, groom.y - 40)
-  } else if (moment === 'cake' && bride.pose.arm === 'reach' && t < 8200) {
-    // three cuts, each sliding down into the tiers
-    const cut = t > 2600 && t < 7400 ? Math.abs(Math.sin(((t - 2600) / 1600) * Math.PI)) : 0
-    knife(p, bride.x + 9, groom.x - 11, bride.y - 22 + Math.round(cut * 6))
+  const hands = raisedHands(couple)
+  if (moment === 'toast' && couple.bride.pose.arm === 'raise') {
+    for (const { x, y } of hands) coupe(p, x, y - 4)
   } else if (moment === 'bouquet' && t > 900 && t < THROW_MS) {
-    posy(p, bride.x - 8, bride.y - 40)
+    posy(p, hands[0].x, hands[0].y - 5)
   }
 }
 
-/** Petals left behind on the way in, and more coming down round the couple. */
-function marchPetals(p: Pen, t: number, { marks, couple }: Show): void {
-  const gone = Math.max(0, Math.min(1, (t - MARCH_FROM) / MARCH_MS))
-  for (const [side, path] of marks.paths.entries()) {
-    for (let i = 0, d = 0.03; d < gone - 0.04; i++, d += 0.012) {
-      const at = along(path, d)
-      const seed = side * 500 + i
-      p(PETALS[i % PETALS.length], at.x + noise(seed, 15) - 7, at.y + noise(seed + 1, 7) - 3, 2)
-    }
+/** The cake, wherever it has been wheeled to, and the couple's knife going into it. */
+export function drawCake({ ctx, u, director, marks, couple, still }: Show): void {
+  const cake = cakeArt()
+  if (!cake) return
+  const { x, y } = cakeAt(director, marks, still)
+  const { image } = cake
+  ctx.drawImage(image, (x - cake.x) * u, (y - cake.y) * u, image.width * u, image.height * u)
+  const { moment, elapsed: t } = director
+  if (moment !== 'cake' || t < 2100 || t > 7600) return
+  // three cuts, each sliding down into the tiers, with a hand of each of them on the knife
+  const cut = !still && t > 2600 && t < 7400 ? Math.abs(Math.sin(((t - 2600) / 1600) * Math.PI)) : 0
+  const p = pen(ctx, u)
+  const { bride, groom } = couple
+  const at = bride.y - 20 + Math.round(cut * 6)
+  knife(p, bride.x + 3, groom.x - 3, at)
+  for (const [hand, skin, sleeve] of [
+    [bride.x + 1, '#f9d3b4', '#f9d3b4'],
+    [groom.x - 5, '#f0be94', '#4a5a94'],
+  ] as const) {
+    const out = hand < x ? hand - 4 : hand + 4
+    p(EDGE, Math.min(hand, out) - 1, at - 3, 9, 6)
+    p(sleeve, out, at - 2, 4, 4)
+    p(skin, hand, at - 2, 4, 4)
+  }
+}
+
+/** Petals left on the carpet behind them, and more coming down round the couple. */
+function marchPetals(p: Pen, t: number, { marks: { home, door }, couple }: Show): void {
+  for (let y = door.y, i = 0; y > couple.bride.y + 5; y -= 2, i++) {
+    const across = noise(i, CARPET * 2 - 16) - CARPET + 8
+    p(PETALS[i % PETALS.length], home.x + across, y + noise(i + 500, 5) - 2, 2)
   }
   const x = (couple.bride.x + couple.groom.x) / 2
   const above = { x: x - 44, y: couple.bride.y - 92, width: 88, height: 90 }
@@ -288,7 +311,7 @@ function marchPetals(p: Pen, t: number, { marks, couple }: Show): void {
 
 function toastPour(p: Pen, t: number, { tower }: Marks): void {
   // the rim of the glass on top
-  const rim = tower.y - 39
+  const rim = tower.y - TOWER_RIM
   if (t > 300 && t < 4200) {
     const mouth = { x: tower.x + 5, y: rim - 9 }
     for (let i = 0; i < 9; i++) {
@@ -332,7 +355,8 @@ function toss(show: Show, p: Pen, t: number, catcher: Point | null): void {
   if (!catcher) return
   const share = (t - THROW_MS) / FLIGHT_MS
   if (share >= 0 && share < 1 && !still) {
-    const from = { x: couple.bride.x - 8, y: couple.bride.y - 40 }
+    const hand = raisedHands(couple)[0]
+    const from = { x: hand.x, y: hand.y - 5 }
     const at = (s: number) => ({
       x: from.x + (catcher.x - from.x) * s,
       y: from.y + (catcher.y - from.y) * s - Math.sin(s * Math.PI) * 70,
@@ -380,7 +404,7 @@ export function drawEffects(show: Show, catcher: Point | null): void {
   switch (moment) {
     case null:
       // now and then, a little heart between them
-      if (!still) risingHearts(p, timeMs % 9000, over(46), 1, 0, 0)
+      if (!still) risingHearts(p, timeMs % 9000, over(48), 1, 0, 0)
       break
     case 'march':
       if (!still) marchPetals(p, t, show)
@@ -389,7 +413,7 @@ export function drawEffects(show: Show, catcher: Point | null): void {
       if (t > 1100 && t < 6800) {
         const float = still ? 0 : Math.round(Math.sin(t / 400) * 2)
         // over their heads, or as high as a short screen has room for
-        const high = Math.max(14, mid.y - 62)
+        const high = Math.max(14, mid.y - 64)
         bands(p, mid.x, high + float)
         for (let i = 0; i < 4 && !still; i++) {
           const angle = t / 600 + (i * Math.PI) / 2
@@ -404,24 +428,23 @@ export function drawEffects(show: Show, catcher: Point | null): void {
         if (t > 1100) heart(p, mid.x, mid.y - 60)
         break
       }
-      risingHearts(p, t - 1200, over(46), 14, 220, 18)
+      risingHearts(p, t - 1200, over(48), 14, 220, 18)
       shower(p, t - 1500, around, 60, CONFETTI, 0.028)
       break
     case 'toast':
       toastPour(p, t, marks)
       for (const at of [1500, 4000, 6500]) {
         if (still || t < at || t > at + 600) continue
-        sparkle(p, bride.x - 8, bride.y - 46, 3)
-        sparkle(p, groom.x + 8, groom.y - 44, 3)
+        for (const { x, y } of raisedHands(couple)) sparkle(p, x, y - 8, 3)
       }
       break
     case 'cake':
       if (still) break
       if (t > 2600 && t < 7400 && Math.floor(t / 140) % 3 === 0) {
         const seed = Math.floor(t / 420)
-        sparkle(p, marks.cake.x + noise(seed, 17) - 8, bride.y - 30 + noise(seed + 1, 18), 2)
+        sparkle(p, mid.x + noise(seed, 27) - 13, mid.y - 26 + noise(seed + 1, 18), 2)
       }
-      risingHearts(p, t - 7400, { x: marks.cake.x, y: bride.y - 52 }, 7, 200, 10)
+      risingHearts(p, t - 7400, over(48), 7, 200, 14)
       break
     case 'dance':
       dance(show, p, t, mid)
@@ -435,7 +458,7 @@ export function drawEffects(show: Show, catcher: Point | null): void {
       fireworks(p, t - 800, { x: 0, y: 0, width, height: ground * 0.85 })
       const screen = { x: 0, y: 0, width, height: size.height / u }
       shower(p, t - 1800, screen, Math.round((width * screen.height) / 700), CONFETTI, 0.04)
-      if (t > 10_000 && t < 14_000) risingHearts(p, t - 10_000, over(46), 14, 220, 18)
+      if (t > 10_000 && t < 14_000) risingHearts(p, t - 10_000, over(48), 14, 220, 18)
       break
     }
   }
@@ -445,10 +468,12 @@ export interface Cheer {
   /** How far off the ground, in the guest's own pixels. */
   lift: number
   raise: 'glass' | 'sparkler' | 'flowers' | null
+  /** Both arms in the air. */
+  arms: boolean
   heart: boolean
 }
 
-const CALM: Cheer = { lift: 0, raise: null, heart: false }
+const CALM: Cheer = { lift: 0, raise: null, arms: false, heart: false }
 
 /** What one guest does about the moment. */
 export function cheerOf(
@@ -465,10 +490,16 @@ export function cheerOf(
       return {
         ...CALM,
         lift: some(3) ? hop(700, 2) : 0,
+        arms: some(3) && Math.floor(t / 1800 + id) % 3 === 0,
         heart: some(4) && Math.floor(t / 1400 + id) % 3 === 0,
       }
     case 'kiss':
-      return { ...CALM, lift: some(2) ? hop(600, 3) : 0, heart: some(3) && t > 1400 }
+      return {
+        ...CALM,
+        lift: some(2) ? hop(600, 3) : 0,
+        arms: some(2) && t > 1200,
+        heart: some(3) && t > 1400,
+      }
     case 'toast': {
       const up = t > 700 && t < MOMENT_MS.toast - 600
       const cheering = [1500, 4000, 6500].some((at) => t > at && t < at + 1200)
@@ -476,11 +507,17 @@ export function cheerOf(
     }
     case 'dance':
       return { ...CALM, lift: hop(1300, 1) }
-    case 'bouquet':
-      if (id !== catcher || t < THROW_MS + FLIGHT_MS) return CALM
-      return { ...CALM, lift: hop(500, 4), raise: 'flowers' }
-    case 'photo':
-      return { ...CALM, lift: t > 1200 && t < 4200 ? hop(500, 2) : 0 }
+    case 'bouquet': {
+      const landed = t >= THROW_MS + FLIGHT_MS
+      if (id === catcher && landed)
+        return { ...CALM, lift: hop(500, 4), raise: 'flowers', arms: true }
+      // everyone wants to catch it, whoever does
+      return { ...CALM, arms: catcher !== null && !landed && t > 900 && some(2) }
+    }
+    case 'photo': {
+      const posing = t > 1200 && t < 4800
+      return { ...CALM, lift: posing && t < 4200 ? hop(500, 2) : 0, arms: posing && some(3) }
+    }
     case 'finale':
       return { ...CALM, lift: some(2) ? hop(520, 4) : 0, raise: t > 1500 ? 'sparkler' : null }
     default:
@@ -488,20 +525,19 @@ export function cheerOf(
   }
 }
 
-/** Drawn on the guest's own pixel grid: `x` their middle and `head` the top of their sprite. */
+/** Drawn on the guest's own pixel grid: `x` their middle and `foot` where their feet are. */
 export function drawCheer(
   p: Pen,
   cheer: Cheer,
   x: number,
-  head: number,
+  foot: number,
   timeMs: number,
   id: number,
 ): void {
-  if (cheer.raise === 'glass') coupe(p, x + 9, head + 5)
-  else if (cheer.raise === 'sparkler') {
-    p('#8d8a84', x + 7, head + 10, 1, 4)
-    p('#8d8a84', x + 8, head + 7, 1, 3)
-  } else if (cheer.raise === 'flowers') posy(p, x, head - 4)
+  const head = foot - PERSON.tall
+  if (cheer.raise === 'glass') coupe(p, x + HAND.x, foot + HAND.y - 4)
+  else if (cheer.raise === 'sparkler') p('#8d8a84', x + HAND.x, foot + HAND.y - 5, 1, 6)
+  else if (cheer.raise === 'flowers') posy(p, x, head - 5)
   if (cheer.heart) littleHeart(p, x, head - 6 - (Math.floor(timeMs / 300 + id) % 2))
 }
 
@@ -534,7 +570,7 @@ export function drawSpark(
   ctx: CanvasRenderingContext2D,
   scale: number,
   x: number,
-  head: number,
+  foot: number,
   timeMs: number,
   id: number,
 ): void {
@@ -542,17 +578,17 @@ export function drawSpark(
   const frame = frames[(Math.floor(timeMs / 80) + id) % frames.length]
   if (!frame) return
   // its middle is at the tip of the stick
-  const left = (Math.round(x) + 3) * scale
-  const top = (Math.round(head) - 1) * scale
+  const left = (Math.round(x) + HAND.x - 6) * scale
+  const top = (Math.round(foot) + HAND.y - 12) * scale
   ctx.drawImage(frame, left, top, SPARK * scale, SPARK * scale)
 }
 
-/** A guest's place while the couple walk in: stepped back from their way. */
-export function makeWay(director: Director, { home, court }: Marks, x: number, y: number): number {
+/** A guest's place while the couple walk in: stepped back off the carpet. */
+export function makeWay(director: Director, { home }: Marks, x: number): number {
   if (director.moment !== 'march') return x
   const amount =
     ramp(director.elapsed, 0, 1200) - ramp(director.elapsed, MOMENT_MS.march - 1400, 1200)
-  const half = y > court.top && y < court.bottom ? court.wide + 18 : APART + 22
+  const half = CARPET + PERSON.half + 2
   const off = Math.abs(x - home.x)
   if (off >= half) return x
   // whoever was nearer the middle still ends nearer to it, so they do not pile up
@@ -752,8 +788,8 @@ export function drawHeadline(show: Show, words: Words, y: number): void {
       [couple.groom, 1, 6300],
     ] as const) {
       if (t < from || t > MOMENT_MS.rings - 700) continue
-      pop((partner.x + side * 24) * u, (partner.y - 48) * u, t - from, () =>
-        sign(ctx, words.say('iDo'), 0, 0, small, size.width * 0.3),
+      pop((partner.x + side * 27) * u, (partner.y - 50) * u, t - from, () =>
+        sign(ctx, [words.say('iDo')], 0, 0, small, size.width * 0.3),
       )
     }
   }

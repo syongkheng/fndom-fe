@@ -37,11 +37,14 @@ async function onPick(event: Event) {
 
 <template>
   <div class="selfie">
-    <button type="button" class="bp-btn selfie-btn" @click="input?.click()">
-      {{ hasPhoto ? t('guestbook.selfie.retake') : t('guestbook.selfie.take') }}
-    </button>
-    <p class="selfie-hint">{{ t('guestbook.selfie.privacy') }}</p>
-    <p class="selfie-hint">{{ t('guestbook.selfie.guide') }}</p>
+    <div class="step-more">
+      <button type="button" class="bp-btn" @click="input?.click()">
+        {{ hasPhoto ? t('guestbook.selfie.retake') : t('guestbook.selfie.take') }}
+      </button>
+      <!-- the other quick way to a look -->
+      <slot />
+    </div>
+    <p class="step-note">{{ t('guestbook.selfie.privacy') }}</p>
     <input
       ref="input"
       class="selfie-input"
@@ -52,7 +55,7 @@ async function onPick(event: Event) {
       tabindex="-1"
       @change="onPick"
     />
-    <p v-if="failed" class="selfie-error" role="alert">{{ t('guestbook.selfie.failed') }}</p>
+    <p class="step-problem" role="alert">{{ failed ? t('guestbook.selfie.failed') : '' }}</p>
     <div v-show="hasPhoto" class="selfie-frame">
       <canvas ref="canvas" :width="PHOTO_WIDTH" :height="PHOTO_HEIGHT" />
       <span class="selfie-oval" />
@@ -66,21 +69,6 @@ async function onPick(event: Event) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.selfie-btn {
-  min-height: 44px;
-}
-
-.selfie-hint,
-.selfie-error {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-text-secondary);
-}
-
-.selfie-error {
-  color: var(--color-danger);
 }
 
 .selfie-input {

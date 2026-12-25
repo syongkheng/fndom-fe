@@ -12,6 +12,7 @@ import type {
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
+import { PERSON } from '@/utilities/guestbook/sprite'
 import { WallModel } from '@/utilities/guestbook/wallModel'
 import { floorSpots, layoutWorld, type WorldLayout, walls } from '@/utilities/guestbook/world'
 
@@ -114,7 +115,11 @@ function relayout() {
   el.height = Math.round(size.height * ratio)
   layout = layoutWorld(model.state.tableCount, size.width, size.height)
   // as high as an avatar may stand with its head still off the stage
-  model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height, walls(layout))
+  model.setFloor(
+    floorSpots(layout),
+    (PERSON.tall * layout.scale) / layout.floor.height,
+    walls(layout),
+  )
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width
@@ -146,7 +151,7 @@ function loop(now: number) {
   ctx.imageSmoothingEnabled = false
   sync()
   drawFrame(ctx, model, layout, size, now, {
-    entrance: t('guestbook.entrance'),
+    welcome: t('guestbook.wall.welcome'),
     hi: t('guestbook.wall.hi'),
     say: (key, params) => t(`guestbook.wall.banner.${key}`, params ?? {}),
   })

@@ -66,12 +66,17 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
-│   ├── /g/:token              guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone:
-│   │     notice, AvatarPreview, nickname (one QR per guestbook; no table seats), Join, then AvatarBuilder (+ on-device selfie colours) folded in
-│   │     Collapsible "Change look"; MessageForm (screen text 100 / secret note 500, 3 sends, inline "Sent"),
-│   │     PhoneController (hold-to-walk, say hi / "Show my message" with the wall's cooldown mirrored in the store).
-│   │     While a moment plays on the wall, a line in the guest card says so (store.moment, from the socket's
-│   │     `cue`, which arrives only if a wall got it); inside the card so the controls never move.
+│   ├── /g/:token              guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
+│   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
+│   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
+│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #wish WishForm (a ready-made wish is
+│   │     already chosen; own words 100 / secret note 500, 3 sends) → '' PhoneController (hold-to-walk, say hi,
+│   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
+│   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
+│   │     character, who asks the questions and says what went wrong. One QR per guestbook; no table seats.
+│   │     Taps are ignored for 400ms after a step changes (double taps). With no saved language the page follows
+│   │     a Chinese phone (src/i18n.ts). While a moment plays on the wall, a line over the title says so
+│   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
 │   ├── /guestbook/wall#<key>  guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
@@ -191,17 +196,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   └── systemR5Guard        — SYSTEM_R5 role required
 │
 ├── GUESTBOOK LOGIC (src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
-│     movement, bubbles, moments), moments (Director: which of MOMENTS plays and for how long, play-all, evening,
-│     bouquet catcher; where it puts the couple), bubbles (max 3, queue, idle rotation, placement clear of
-│     tables/guests, countdown ring), world (scenery tables either side of the walk, entrance, fountain/hedge walls, standing places
-│     among the tables, walking), sprite (original code-drawn avatar, outlined; each look painted once and cached),
-│     render (canvas: backdrop, then each frame), selfie (region average → palette),
-│     socket (reconnect; no retry on 4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
+│     movement, bubbles, moments, who the arch welcomes by name, who the gold arrow points at), moments (Director:
+│     which of MOMENTS plays and for how long, play-all, evening, bouquet catcher; where it puts the couple), bubbles
+│     (max 3, queue, idle rotation, placement clear of tables/guests, countdown ring), world (scenery tables either
+│     side of the carpet, entrance, pond walls, standing places on the lawns, walking), sprite (original code-drawn
+│     avatar in letter grids, outlined; each look painted once and cached), cast (the ready-made characters),
+│     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
+│     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
+│     4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
+│   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
+│     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
+│     wheeled over). Both are unit-tested.
 │   Wall art (all original, code-drawn): painted in ART PIXELS (garden.pixel screen px each) and blown up
 │     unsmoothed, so keep to whole squares via paint.brush — no canvas arcs/ellipses in scenery.
 │     palette (colour ramps), flora (foliage, roses, cypresses, hedges), stonework (balustrades, urns, steps,
-│     paving), garden (sky, woodland, terraces, lawns, walk, court, aisle), pavilion (rotunda), fountain (+ moving
-│     water), entrance (flower arch, foreground) → the backdrop, painted once per size; tables (+ vase: dressed
+│     paving, carpet), garden (sky, woodland, terraces, lawns, walk), pavilion (rotunda), pond (lotus ponds either
+│     side of the way in, + koi and a pair of ducks), entrance (flower arch, foreground) → the backdrop, painted once per size; tables (+ vase: dressed
 │     table with chairs, one cached image each), ambient (petals, butterflies/fireflies, lights; off for reduced motion).
 │   The couple and the day: couple (bride/groom sprites by pose), banquet (cake, champagne tower, lanterns),
 │     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the

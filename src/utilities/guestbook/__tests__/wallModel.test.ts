@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { randomAvatar } from '../avatar'
 import { bubbleProgress } from '../bubbles'
+import { character } from '../cast'
+import { PERSON } from '../sprite'
 import { WallModel } from '../wallModel'
 import { floorSpots, inside, layoutWorld, walls } from '../world'
 
 const guest = (id: number) => ({
   id,
   nickname: `g${id}`,
-  avatar: randomAvatar(() => 0),
+  avatar: character('girl', () => 0),
 })
 const message = (id: number, guestId: number) => ({
   id,
@@ -151,7 +152,7 @@ describe('WallModel', () => {
     expect(actor.walkedTo).toEqual({ x: x - 0.03, y })
   })
 
-  it('gets every arrival to a place round the hedges, whatever the shape of the screen', () => {
+  it('gets every arrival to a place round the ponds, whatever the shape of the screen', () => {
     for (const [width, height] of [
       [3840, 960],
       [1920, 480],
@@ -160,7 +161,8 @@ describe('WallModel', () => {
     ]) {
       const layout = layoutWorld(12, width!, height!)
       const model = new WallModel()
-      model.setFloor(floorSpots(layout), (23 * layout.scale) / layout.floor.height, walls(layout))
+      const top = (PERSON.tall * layout.scale) / layout.floor.height
+      model.setFloor(floorSpots(layout), top, walls(layout))
       model.apply({ type: 'snapshot', ...state, guests: [], messages: [] })
       for (let id = 1; id <= 200; id++) model.apply({ type: 'guest_joined', guest: guest(id) })
       // the longest walk takes 20 seconds
@@ -191,10 +193,10 @@ describe('WallModel', () => {
     expect(model.actors.get(3)!.slot).toBe(0)
   })
 
-  it('keeps guests off the fountain, hedges and borders, by phone or on their way in', () => {
+  it('keeps guests off the ponds and borders, by phone or on their way in', () => {
     const layout = layoutWorld(12, 1512, 982)
     const barriers = walls(layout)
-    const top = (23 * layout.scale) / layout.floor.height
+    const top = (PERSON.tall * layout.scale) / layout.floor.height
     const spots = floorSpots(layout)
     const lowLeft = spots.reduce((a, b) => (b.y - b.x > a.y - a.x ? b : a))
     const lowRight = spots.reduce((a, b) => (b.y + b.x > a.y + a.x ? b : a))
@@ -221,6 +223,35 @@ describe('WallModel', () => {
         expect(stuck(model.target(actor))).toBe(false)
       }
     }
+  })
+
+  it('greets each arrival by name in turn, leaving out whoever was removed meanwhile', () => {
+    const model = loaded()
+    model.tick(33)
+    // those already here when the wall opened are not greeted
+    expect(model.welcomed).toBeNull()
+    for (const id of [3, 4, 5]) model.apply({ type: 'guest_joined', guest: guest(id) })
+    model.apply({ type: 'guest_removed', guestId: 4 })
+    model.tick(33)
+    expect(model.welcomed?.guest.id).toBe(3)
+    model.tick(4000)
+    expect(model.welcomed?.guest.id).toBe(5)
+    model.apply({ type: 'guest_removed', guestId: 5 })
+    model.tick(33)
+    expect(model.welcomed).toBeNull()
+  })
+
+  it('points out whoever has just walked in or moved, for a while', () => {
+    const model = loaded()
+    const pointed = () =>
+      [...model.actors.values()].filter((a) => a.pointRemaining > 0).map((a) => a.guest.id)
+    expect(pointed()).toEqual([])
+    model.apply({ type: 'guest_joined', guest: guest(3) })
+    model.apply({ type: 'action', guestId: 1, action: 'left' })
+    model.apply({ type: 'action', guestId: 2, action: 'say_hi' })
+    expect(pointed()).toEqual([1, 3])
+    model.tick(15_000)
+    expect(pointed()).toEqual([])
   })
 
   it('remembers who just moved, waved or spoke, for their name', () => {

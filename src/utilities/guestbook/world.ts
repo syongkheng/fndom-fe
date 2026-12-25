@@ -1,10 +1,11 @@
 /**
- * Layout of the wall world: a stage for the couple, a walk with a fountain down the middle, tables as
- * scenery in a grid either side that reflows to any screen, the entrance, and the floor the guests
- * stand on.
+ * Layout of the wall world: a stage for the couple, a carpeted walk straight up the middle to it,
+ * tables as scenery in a grid either side that reflows to any screen, the entrance, and the floor the
+ * guests stand on.
  */
 
 import { COUPLE_HEIGHT } from './couple'
+import { PERSON } from './sprite'
 import { VASE_HEIGHT, VASE_WIDTH } from './vase'
 
 export interface Point {
@@ -31,6 +32,12 @@ export interface Area {
 /** The share of the floor's width each side border takes; nobody stands or walks in it. */
 export const SIDE = 0.05
 
+/**
+ * Half the width of the carpet, in art pixels: room for the couple side by side all the way in. Nothing
+ * may ever be put in its way, or they would have to part to get round it.
+ */
+export const CARPET = 32
+
 export interface WorldLayout {
   stage: { x: number; y: number; width: number; height: number }
   cells: Cell[]
@@ -38,6 +45,8 @@ export interface WorldLayout {
   floor: { x: number; y: number; width: number; height: number }
   /** The strip at the foot of the floor that no table uses. */
   entrance: { x: number; y: number; width: number; height: number }
+  /** The width of the paved walk up the middle, which no table or standing place is on. */
+  walk: number
   /** Integer pixel size of one sprite pixel. */
   scale: number
 }
@@ -59,8 +68,11 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
     height: doorHeight,
   }
   const areaHeight = floor.height - doorHeight
-  // the walk down the middle, and the width left for tables on each side of it
-  const walk = Math.round(Math.min(width * 0.2, height * 0.3))
+  // the walk up the middle holds the carpet, and what is left either side is for tables
+  const u = pixel({ stage })
+  const walk = Math.round(
+    Math.max(Math.min(width * 0.2, height * 0.3), Math.min(width * 0.42, (CARPET + 4) * 2 * u)),
+  )
   const half = (floor.width * (1 - SIDE * 2) - walk) / 2
 
   // the column count per side whose cells hold the largest 6:5 box
@@ -96,17 +108,18 @@ export function layoutWorld(tableCount: number, width: number, height: number): 
       height: cellHeight,
     })
   }
-  const fits = Math.min(5, Math.floor(Math.min(cellWidth / 70, cellHeight / 60)))
+  // people are never drawn coarser than the scenery round them
+  const fits = Math.min(u, Math.floor(Math.min(cellWidth / 70, cellHeight / 62)))
   // however many tables there are, a large screen keeps people big enough to make out
   const scale = Math.max(1, fits, Math.min(2, Math.floor(Math.min(width, height) / 450)))
-  return { stage, cells, floor, entrance, scale }
+  return { stage, cells, floor, entrance, walk, scale }
 }
 
 /**
  * One art pixel, in screen pixels: the scenery's grid, held to the narrower side on a tall screen.
  * On a strip too short to stand the couple up at 2, it is 1.
  */
-export const pixel = ({ stage }: WorldLayout) =>
+export const pixel = ({ stage }: Pick<WorldLayout, 'stage'>) =>
   coupleFeet(stage) < 2 * (COUPLE_HEIGHT + 2)
     ? 1
     : Math.max(2, Math.round(Math.min(stage.height, stage.width * 0.4) / 90))
@@ -142,18 +155,14 @@ export function doorway(layout: WorldLayout) {
   return { from: arch.x - reach, to: arch.x + arch.width + reach }
 }
 
-/**
- * The candle lanterns down both sides of the aisle, where their feet stand: clear of the couple's
- * way in and of the fountain's court.
- */
+/** The candle lanterns down both sides of the carpet, where their feet stand: clear of the way in. */
 export function lanterns(layout: WorldLayout): Point[] {
   const { floor, entrance } = layout
   const u = pixel(layout)
-  const { cx, cy, rx, ry } = fountain(layout)
+  const cx = floor.x + floor.width / 2
   const found: Point[] = []
-  for (let y = floor.y + 30 * u; y <= entrance.y - 2 * u; y += 36 * u) {
-    if (y > cy - rx * 1.3 && y < cy + ry * 2.4) continue
-    for (const side of [-1, 1]) found.push({ x: cx + side * 32 * u, y })
+  for (let y = floor.y + 30 * u; y <= entrance.y - 2 * u; y += 34 * u) {
+    for (const side of [-1, 1]) found.push({ x: cx + side * (CARPET + 8) * u, y })
   }
   return found
 }
@@ -173,34 +182,21 @@ export function centrepiece(cell: Cell) {
   return { x: cell.cx - width / 2, y: bottom - height, width, height, scale, bottom }
 }
 
-/** The round pool in the middle of the walk; its upper bowl stands about `rx` × 0.85 above it. */
-export function fountain({ floor, entrance }: WorldLayout) {
-  const width = floor.x * 2 + floor.width
-  const height = floor.y + floor.height + floor.x
-  const rx = Math.min(width * 0.2, height * 0.3) * 0.4
-  return { cx: width / 2, cy: floor.y + (entrance.y - floor.y) * 0.54, rx, ry: rx * 0.46 }
-}
-
-/**
- * What nobody may stand in: the fountain (first, to its front wall), the hedges either side of the way
- * in, and the borders down both sides.
- */
+/** What nobody may stand in: the ponds either side of the way in, and the borders down both sides. */
 export function solids(layout: WorldLayout): Area[] {
   const { floor, entrance } = layout
-  const { cx, cy, rx, ry } = fountain(layout)
-  const hedgeTop = entrance.y + entrance.height * 0.3
-  const hedge = (x: number, width: number) => ({
+  const bankTop = entrance.y + entrance.height * 0.3
+  const bank = (x: number, width: number) => ({
     x,
-    y: hedgeTop,
+    y: bankTop,
     width: Math.max(0, width),
-    height: floor.y + floor.height - hedgeTop,
+    height: floor.y + floor.height - bankTop,
   })
   const door = doorway(layout)
   const side = (x: number) => ({ x, y: floor.y, width: border(layout), height: floor.height })
   return [
-    { x: cx - rx * 1.05, y: cy - rx * 0.85, width: rx * 2.1, height: rx * 1.02 + ry },
-    hedge(floor.x, door.from - floor.x),
-    hedge(door.to, floor.x + floor.width - door.to),
+    bank(floor.x, door.from - floor.x),
+    bank(door.to, floor.x + floor.width - door.to),
     side(floor.x),
     side(floor.x + floor.width - border(layout)),
   ]
@@ -209,7 +205,7 @@ export function solids(layout: WorldLayout): Area[] {
 /** The solids as guests' feet meet them: in floor fractions, widened by half a sprite. */
 export function walls(layout: WorldLayout): Area[] {
   const { floor, scale } = layout
-  const half = 7 * Math.min(scale, 3)
+  const half = (PERSON.half - 1) * Math.min(scale, 3)
   return solids(layout).map((area) => ({
     x: (area.x - half - floor.x) / floor.width,
     y: (area.y - floor.y) / floor.height,
@@ -258,9 +254,10 @@ export function wayTo(from: Point, to: Point, barriers: Area[]): Point {
 }
 
 /** A crowded floor draws everyone smaller, but never below 2 where the screen allows it. */
-export function crowdScale({ floor, scale }: WorldLayout, count: number): number {
-  const each = (floor.width * floor.height) / Math.max(1, count)
-  const fits = Math.floor(Math.sqrt(each / (16 * 23 * 1.8)))
+export function crowdScale({ floor, entrance, walk, scale }: WorldLayout, count: number): number {
+  const lawns = (floor.width * (1 - SIDE * 2) - walk) * (entrance.y - floor.y)
+  const each = lawns / Math.max(1, count)
+  const fits = Math.floor(Math.sqrt(each / (PERSON.half * 2 * PERSON.tall * 2.2)))
   return Math.max(Math.min(2, scale), Math.min(scale, fits))
 }
 
@@ -274,14 +271,17 @@ export const doorSpot = (guestId: number): Point => ({
 const MAX_SPOTS = 500
 
 /**
- * Standing places among the tables, in floor fractions. Each is the free point farthest from those
- * before it, so the first hundred already cover the room and later guests fill the gaps.
+ * Standing places among the tables, in floor fractions, all of them on the lawns: the carpet is the
+ * couple's. Each is the free point farthest from those before it, so the first hundred already cover
+ * the room and later guests fill the gaps.
  */
 export function floorSpots(layout: WorldLayout): Point[] {
-  const { floor, entrance, cells, scale } = layout
+  const { floor, entrance, cells, scale, walk } = layout
   const size = Math.min(scale, 3)
-  // half a sprite in from the painted borders
-  const margin = border(layout) + 8 * size
+  // half a person in from the painted borders, and out from the walk
+  const margin = border(layout) + PERSON.half * size
+  const middle = floor.x + floor.width / 2
+  const aside = walk / 2 + PERSON.half * size
   const step = Math.max(6, Math.round(floor.width / 120))
   // a guest standing here would hide the flowers
   const hidesFlowers = (x: number, y: number) =>
@@ -289,36 +289,18 @@ export function floorSpots(layout: WorldLayout): Point[] {
       .map(centrepiece)
       .some(
         (vase) =>
-          x > vase.x - 8 * size &&
-          x < vase.x + vase.width + 8 * size &&
+          x > vase.x - PERSON.half * size &&
+          x < vase.x + vase.width + PERSON.half * size &&
           y > vase.y &&
-          y < vase.bottom + 23 * size,
+          y < vase.bottom + PERSON.tall * size,
       )
-  const pool = solids(layout)[0]
-  const hidesFountain = (x: number, y: number) =>
-    inside(
-      { x, y },
-      {
-        x: pool.x - 8 * size,
-        y: pool.y,
-        width: pool.width + 16 * size,
-        height: pool.height + 23 * size,
-      },
-    )
-  const u = pixel(layout)
-  const posts = lanterns(layout)
-  const hidesLantern = (x: number, y: number) =>
-    posts.some(
-      (post) =>
-        Math.abs(x - post.x) < 6 * size + 4 * u && y > post.y - 6 * u && y < post.y + 18 * size,
-    )
   const free: Point[] = []
   // head room for the largest sprite, so the couple's names are never stood in front of
   const ribbon = namesRibbon(layout)
   const clear = Math.max(floor.y, ribbon.y + ribbon.size * 0.75)
-  for (let y = clear + 23 * scale + 4; y <= entrance.y - 4; y += step) {
+  for (let y = clear + PERSON.tall * scale + 4; y <= entrance.y - 4; y += step) {
     for (let x = floor.x + margin; x <= floor.x + floor.width - margin; x += step) {
-      if (!hidesFlowers(x, y) && !hidesFountain(x, y) && !hidesLantern(x, y)) free.push({ x, y })
+      if (Math.abs(x - middle) >= aside && !hidesFlowers(x, y)) free.push({ x, y })
     }
   }
 
