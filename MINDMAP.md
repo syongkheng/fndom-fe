@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `packages/shared/src/components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones on awense.com get `BottomTabBar.vue` (fixed; `--tabbar-h` var offsets main + /house height). Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Layout (2026-12-26): one npm-workspaces repo with two sites, `apps/main` (awense.com) and `apps/wedding` (wedding.awense.com), plus `packages/shared`. `/` on awense.com is a front page: greeting banner and one card per site. Budget (Apple Pay, API key) and the house planner are still inside `apps/main`. Budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed). Flat/Bus/ss-key remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Layout (2026-12-26): one npm-workspaces repo with three sites, `apps/main` (awense.com), `apps/wedding` (wedding.awense.com) and `apps/budget` (budget.awense.com: Apple Pay expense tracking and its API key), plus `packages/shared`. `/` on awense.com is a front page: greeting banner and one card per site. The house planner is still inside `apps/main`. The old budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed). Flat/Bus remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 ```
 fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
@@ -12,14 +12,14 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── State: Pinia
 │   ├── UI Kit: Element Plus v2.9.4
 │   ├── Maps: Leaflet (main only)
-│   ├── Charts: Chart.js (main only)
+│   ├── Charts: Chart.js (main's analytics, budget's statistics)
 │   ├── 3D: Three.js 0.187 (house planner only; separate vendor-three chunk)
 │   ├── HTTP: Axios (auto-attaches JWT from localStorage)
-│   ├── Deploy: one Vercel project serves every site, by host name (see TWO SITES)
-│   ├── Tests: Vitest (`npm test`; root vitest.config.ts with projects main / wedding / shared
-│   │     (<workspace>/src/**/__tests__) and repo (scripts/__tests__); never reads .env) · Playwright (`npm run test:e2e`; e2e/main and
-│   │     e2e/wedding, own dev servers on :4174 and :4175; import `test` from e2e/fixtures.ts, which blocks all
-│   │     non-local requests)
+│   ├── Deploy: one Vercel project serves every site, by host name (see THREE SITES)
+│   ├── Tests: Vitest (`npm test`; root vitest.config.ts with projects main / wedding / budget / shared
+│   │     (<workspace>/src/**/__tests__) and repo (scripts/__tests__); never reads .env) · Playwright (`npm run test:e2e`; e2e/main,
+│   │     e2e/wedding and e2e/budget, own dev servers on :4174, :4175 and :4176; import `test` from e2e/fixtures.ts, which
+│   │     blocks all non-local requests)
 │   └── Path aliases: @/ → that app's src · @shared/ → packages/shared/src
 │
 ├── REPO LAYOUT (npm workspaces; the root package.json holds only devDependencies and the scripts)
@@ -28,6 +28,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── apps/wedding     (@fndom/wedding) wedding.awense.com: index.html, src/{main.ts, i18n.ts,
 │   │     site.ts, router/, components/views/guestbook/, stores/, constants/, interfaces/,
 │   │     utilities/guestbook/, locales/}
+│   ├── apps/budget      (@fndom/budget)  budget.awense.com: index.html, src/{main.ts, i18n.ts, site.ts, router/,
+│   │     components/{views/{home,applepay,ss-key}, applepay/SetupGuide.vue}, stores/{applepay,ssApiKey},
+│   │     constants/ApplePayCategories, interfaces/ApplePayTransaction, locales/, assets/applepay-setup/}
 │   ├── packages/shared  (@fndom/shared)  vite.base.ts, public/ (favicon, logo, map marker), src/{App.vue,
 │   │     AppInitializer.vue, i18n.ts, site.ts, router/sharedRoutes.ts, components/, composables/, hooks/,
 │   │     interceptors/, analytics/, stores/, constants/, utilities/, validations/, interfaces/, assets/, locales/}
@@ -38,7 +41,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │         VITE_SERVER_BASE_URL is empty.
 │
 ├── BOOT SEQUENCE (apps/<site>/src/main.ts → shared App.vue → AppInitializer.vue)
-│   ├── createApp → Pinia → Router → i18n → ElementPlus → provide(SITE, mainSite | weddingSite) → mount
+│   ├── createApp → Pinia → Router → i18n → ElementPlus → provide(SITE, mainSite | weddingSite | budgetSite) → mount
 │   └── AppInitializer: verify JWT → render app; calls the site's onAuthChange when sign-in changes
 │
 ├── STYLING (packages/shared/src/assets; styles.ts lists the CSS in load order) — Blueprint / CAD (redesign)
@@ -59,7 +62,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── TWO SITES, TWO APPS, ONE DEPLOY
+├── THREE SITES, THREE APPS, ONE DEPLOY
 │   ├── What differs is each app's site.ts (`SiteConfig` from @shared/site: brand name, tagline, header and
 │   │     footer links, menu, phone tabs, onAuthChange). The shared header, menu, footer, tab bar and App.vue
 │   │     read it with useSite(), so nothing checks the hostname. Each app has its own locales, routes, index.html.
@@ -68,25 +71,32 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     /404; /guestbook and every other path redirect to `/`. `/` MUST stay unguarded (the guards send
 │   │     signed-out visitors to /?showLogin=true). Header/menu/footer: brand, language, theme, login/profile,
 │   │     privacy. No tab bar (`html.site-wedding`, set in its index.html → --tabbar-h 0).
+│   ├── budget.awense.com ("Awense Budget", apps/budget): expense tracking. Routes `/` (views/home/HomeView: signed
+│   │     out an intro, SignInPrompt and the Siri Shortcut SetupGuide, no popup; signed in the dashboard), /ss-key and
+│   │     /profile (authGuard), /privacy, /404; every other path redirects to `/`. `/` MUST stay unguarded. Header/menu:
+│   │     brand, language, theme, login/profile, privacy; the footer links back to awense.com. No tab bar
+│   │     (`html.site-budget`). Signing out empties the applepay store (site.ts onAuthChange).
 │   ├── awense.com (apps/main): no guestbook pages at all. vercel.json `redirects` (host-matched: awense.com,
 │   │     www, fndom-fe.vercel.app) send /g/:token, /guestbook and /guestbook/* to the same path on
-│   │     wedding.awense.com (no fragment in the destination, so the wall's #key survives). Host match is exact:
-│   │     never add one that matches wedding.*.
+│   │     wedding.awense.com (no fragment in the destination, so the wall's #key survives), and /apple-pay and /ss-key
+│   │     to budget.awense.com (/ and /ss-key). Host match is exact: never add one that matches a subdomain. Its Budget
+│   │     links are the full address: a SiteLink path may be another site's (RouteUtils.isExternalPath; the phone menu
+│   │     then renders a plain <a>, since RouterLink can't leave the app).
 │   ├── DEPLOY: one Vercel project (fndom-fe) serves every host. `npm run build` builds each app (bundles in
 │   │     assets/<app>/), then scripts/assemble-dist.mjs joins them into one dist/: assets/<app>/,
 │   │     sites/<app>.html, the public files once, and NO dist/index.html (Vercel serves a file before a
 │   │     rewrite, so it would win on every host). The root vercel.json picks the page by host name; every host
-│   │     without a rule (awense.com, fndom-fe.vercel.app, previews, budget./house. for now) gets main.
+│   │     without a rule (awense.com, fndom-fe.vercel.app, previews, house. for now) gets main.
 │   │     A new app = apps/<name> with a vite.config.ts that calls appConfig, plus a rewrite for its host
 │   │     (the test fails until every app has one). VITE_SERVER_BASE_URL is set once, on that project.
-│   └── Sign-in cookie is on .awense.com (both sites); localStorage is per address. Backend allow-lists
-│         (CORS, analytics system origins) need both addresses.
+│   └── Sign-in cookie is on .awense.com (all sites); localStorage is per address. Backend allow-lists
+│         (CORS, analytics system origins) need every address.
 │
 ├── ROUTER (apps/<site>/src/router/index.ts + packages/shared/src/router/sharedRoutes.ts: /profile, /privacy, /404)
 │   │
 │   ├── PUBLIC (no auth) — awense.com unless marked (wedding)
 │   │   ├── /                      home → views/home/HomeView — greeting banner (daily tip) and one card per
-│   │   │     site: Wedding (https://wedding.awense.com), Budget (/apple-pay), House (/house). PUBLIC, no guard:
+│   │   │     site: Wedding (https://wedding.awense.com), Budget (https://budget.awense.com), House (/house). PUBLIC, no guard:
 │   │   │     the guards send signed-out visitors to /?showLogin=true. /dashboard redirects here (useNav
 │   │   │     redirectToDashboard and PageBackButton's default also go to '/').
 │   │   ├── /house                 house → house/HousePlannerView — 3D HDB floor plan +
@@ -102,6 +112,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
+│   ├── /                      (budget) budget → views/home/HomeView — PUBLIC, no guard. Signed out: intro,
+│   │     SignInPrompt (no popup) and components/applepay/SetupGuide (the four steps, DBS/UOB/Citi guides, the SMS
+│   │     endpoint; step 1's key controls are a `#key` slot). Signed in: applepay/ApplePayDashboardView.
 │   ├── /g/:token              (wedding) guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
 │   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
 │   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
@@ -139,27 +152,20 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Deliberately high-friction: collapsed behind a small text link, then an "I've read the
 │   │     policy" checkbox gate before fields show; 30-char message minimum (frontend only); no
 │   │     "send another" after success.
-│   ├── /404                   404 → UnauthorizedView (both sites)
+│   ├── /404                   404 → UnauthorizedView (all sites)
 │   │   ├── /bus                   bus → bus/HomeView — geolocation-based nearest busstop + live LTA arrivals
 │   │
 │   ├── AUTH REQUIRED (authGuard)
-│   │   ├── /profile               profile → ProfileView (both sites)
+│   │   ├── /profile               profile → ProfileView (all sites)
 │   │   ├── /analytics, /analytics/:systemKey  (see ANALYTICS)
-│   │   ├── /ss-key                ss-key → ss-key/SsApiKeyView — generic
-│   │   │     "ss_" API key management (generate/regenerate/revoke), used by
-│   │   │     whichever Siri Shortcuts integration needs it — currently Apple
-│   │   │     Pay only. Split out of the removed Baby Tracker feature (was
-│   │   │     BabyTrackerView's "API Key" tab, backed by src/stores/babyTracking.ts
-│   │   │     — the key itself was never baby-specific, just misnamed by
-│   │   │     association); backend moved qindom's src/baby/BabyApiKey.* to
-│   │   │     src/ss-api-key/SsApiKey.*, mounted at /api/ss-key (was /api/baby)
-│   │   └── /apple-pay             apple-pay → applepay/ApplePayDashboardView
-│   │         — table of transactions logged by the bank-SMS Shortcut
-│   │         (ingested via qindom's api-key-gated /v2/ss/ap/sms, see
-│   │         siri-shortcut/ApplePay.v2.controller.ts; the V1 "When Apple Pay
-│   │         is used" route was removed Nov 2026, old v1 rows still list),
-│   │         plus manual entries, with a per-row
-│   │         category el-select (filterable + allow-create, same pattern) and a category filter above the table
+│   │   └── /ss-key                (budget) ss-key → ss-key/SsApiKeyView — generic
+│   │         "ss_" API key management (generate/regenerate/revoke), used by
+│   │         whichever Siri Shortcuts integration needs it — currently Apple
+│   │         Pay only. Split out of the removed Baby Tracker feature (was
+│   │         BabyTrackerView's "API Key" tab, backed by src/stores/babyTracking.ts
+│   │         — the key itself was never baby-specific, just misnamed by
+│   │         association); backend moved qindom's src/baby/BabyApiKey.* to
+│   │         src/ss-api-key/SsApiKey.*, mounted at /api/ss-key (was /api/baby)
 │   │
 │   └── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │       ├── /admin                 admin → AdminView
@@ -211,7 +217,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)
-│   ├── applepay.ts         — fetch/list Apple Pay transactions + updateCategory
+│   ├── applepay.ts         — (budget) fetch/list Apple Pay transactions + updateCategory; reset() on sign-out
 │   │         (splices the updated row back in by its uuid-based `id`);
 │   │         deleteTransaction returns the removed row snapshot (or null);
 │   │         restoreTransaction(snapshot) hits APPLEPAY.RESTORE and re-inserts
@@ -226,7 +232,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         measure state, undo/redo (100), localStorage `fndom-house-layout-v1`, import/export JSON,
 │   │         custom catalogue items, conflicts (wall/item overlap via utilities/houseGeometry.ts);
 │   │         toasts via useToast + i18n.global.t; displayName() localises catalogue names
-│   ├── ssApiKey.ts         — generic ss_ key: fetchApiKeyStatus, generateApiKey,
+│   ├── ssApiKey.ts         — (budget) generic ss_ key: fetchApiKeyStatus, generateApiKey,
 │   │         revokeApiKey (stores the raw key in localStorage StorageKey.SS_API_KEY
 │   │         on generate — not that the frontend actually sends it anywhere itself,
 │   │         Shortcuts calls the API directly; this is just for the reveal-once UI)
@@ -341,9 +347,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   └── ResalePriceSection.vue
 │   │
 │   ├── TRAVEL — removed 2026-12-19 (trip planner, /travel/*); restore from git history if needed
-│   ├── APPLE PAY  /apple-pay  — auth required
-│   │   └── ApplePayDashboardView.vue — flat el-table of transactions ingested
-│   │         from the Shortcut, newest first; a category filter (el-select)
+│   ├── APPLE PAY  (budget.awense.com `/` when signed in; under apps/budget/src)
+│   │   └── ApplePayDashboardView.vue — transactions logged by the bank-SMS Shortcut (ingested via qindom's
+│   │         api-key-gated /v2/ss/ap/sms, see siri-shortcut/ApplePay.v2.controller.ts; the V1 "When Apple Pay is
+│   │         used" route was removed Nov 2026, old v1 rows still list) plus manual entries. Table (cards on phones),
+│   │         newest first; a category filter (el-select)
 │   │         above narrows the table + the total-spent summary block; each
 │   │         row's Category cell is its own el-select (filterable +
 │   │         allow-create, categoryOptions merges ApplePayCategories.ts'
@@ -402,14 +410,14 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         raw ElMessage lines up with this). This is the app's single
 │   │         standardised toast surface — call useToast() from anywhere
 │   │         instead of ElMessage or a bespoke per-feature toast component
-│   ├── navigations/  — what each one links to comes from the site's config (see TWO SITES)
+│   ├── navigations/  — what each one links to comes from the site's config (see THREE SITES)
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (none on the wedding site; Workbench, House, then Apple Pay + Camera when signed in,
+│   │   │     links (none on the wedding and budget sites; Workbench, House, then Budget + Camera when signed in,
 │   │   │     Analytics when there is a dashboard, Admin when SYSTEM_R5), EN/中 toggle,
 │   │   │     SVG theme toggle, login/profile, hamburger (≤960px; tab bar stays ≤800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   ├── FooterNavigation.vue   — modules + general links; hidden on meta.hideFooter routes
-│   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): RouterLinks for the header's pages +
+│   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): links for the header's pages +
 │   │   │     Profile, buttons for Login/Logout (login dialog opens on the menu's @closed, so focus returns to
 │   │   │     the menu button). At ≤359px the header hides the language toggle + theme button and this menu
 │   │   │     shows them instead (CSS media query only).
@@ -467,20 +475,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │                 the Shortcut's own date format
 │
 ├── UTILITIES
-│   ├── shared  — RouteUtils (isActivePath, used by the Top/Mobile/BottomTab navigation), StorageUtils
+│   ├── shared  — RouteUtils (isActivePath, used by the Top/Mobile/BottomTab navigation; isExternalPath), StorageUtils
 │   │     (localStorage wrapper; getVisitorSessionId() used by analytics), FileUtils, PasswordUtils, redact
 │   ├── main    — houseGeometry, furniturePartsGeometry, housePrint
 │   └── wedding — guestbook/ (see GUESTBOOK LOGIC)
 │
 ├── INTERFACES
 │   ├── main    — ResaleTransaction, BusstopInformation, BusRouteInformation, MrtStationInformation,
-│   │     BusArrivalTiming, OneMapResult, ApplePayTransaction, Camera, House, analytics (.model.ts)
+│   │     BusArrivalTiming, OneMapResult, Camera, House, analytics (.model.ts)
 │   ├── wedding — Guestbook.model.ts
+│   ├── budget  — ApplePayTransaction.model.ts
 │   └── shared  — forms/LoginForm.model.tsx
 │
 ├── CONSTANTS
 │   ├── shared  — ApiRoute, Breakpoint (S/M/L/CALENDAR), ContactLimits, Country (197 countries), Regex
-│   ├── main    — Roles (role definitions + GRANTABLE_ROLES), ApplePayCategories, houseplan/
+│   ├── main    — Roles (role definitions + GRANTABLE_ROLES), houseplan/
+│   ├── budget  — ApplePayCategories
 │   └── wedding — Guestbook
 │
 ├── VALIDATIONS (packages/shared/src/validations/)
@@ -495,9 +505,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── Checked via the usePermission composable
 │
 └── ENVIRONMENTS (all from the repo root)
-    ├── Dev: npm run dev (awense.com) · npm run dev:wedding
+    ├── Dev: npm run dev (awense.com) · npm run dev:wedding · npm run dev:budget
     ├── Build: npm run build (type check + vite build for each app, then one dist/) · npm run preview (main only)
-    └── Deploy: one Vercel project, root vercel.json (see TWO SITES)
+    └── Deploy: one Vercel project, root vercel.json (see THREE SITES)
 ```
 
 ## Front page (route '/' on awense.com)

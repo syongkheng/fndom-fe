@@ -2,12 +2,13 @@
 
 ## Run and build
 
-Two sites live here: `apps/main` (awense.com) and `apps/wedding` (wedding.awense.com), with what they share in
-`packages/shared`. Use Node 22, and run everything from the repo root.
+Three sites live here: `apps/main` (awense.com), `apps/wedding` (wedding.awense.com) and `apps/budget`
+(budget.awense.com), with what they share in `packages/shared`. Use Node 22, and run everything from the repo root.
 
 - `npm install`
-- `npm run dev` runs awense.com (and opens VS Code); `npm run dev:wedding` runs wedding.awense.com.
-- `npm run build` type-checks and builds both, then joins them into `dist/`.
+- `npm run dev` runs awense.com (and opens VS Code); `npm run dev:wedding` runs wedding.awense.com and
+  `npm run dev:budget` runs budget.awense.com.
+- `npm run build` type-checks and builds each site, then joins them into `dist/`.
 - `npm test` (unit), `npm run test:e2e` (browser), `npm run type-check`.
 
 The env files stay at the repo root. A build stops if `VITE_SERVER_BASE_URL` is empty.
@@ -16,7 +17,8 @@ The env files stay at the repo root. A build stops if `VITE_SERVER_BASE_URL` is 
 
 One Vercel project serves every site, and a merge to `master` deploys it. The root `vercel.json` builds with
 `npm run build`, publishes `dist/` and picks the page by host name: `wedding.awense.com` gets the wedding site,
-every other host gets awense.com. Old guestbook links on awense.com redirect to wedding.awense.com.
+`budget.awense.com` the budget site, every other host awense.com. Old guestbook, Apple Pay and API key links on
+awense.com redirect to their new sites.
 
 To add a site, add `apps/<name>` (its `vite.config.ts` calls `appConfig`) and a rewrite for its host in
 `vercel.json`. Preview deployments only show awense.com, so try the other sites locally.
