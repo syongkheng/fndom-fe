@@ -44,7 +44,7 @@ async function textOf(component: Component) {
   return document.body.textContent ?? ''
 }
 
-const MODULES = ['nav.workbench', 'nav.house', 'nav.applePay', 'nav.camera', 'nav.admin']
+const MODULES = ['nav.workbench', 'nav.house', 'nav.budget', 'nav.camera', 'nav.admin']
 
 describe('navigation on the wedding site', () => {
   beforeEach(() => {

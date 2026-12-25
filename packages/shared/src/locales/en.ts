@@ -4,7 +4,7 @@ export default {
     profile: 'Profile',
     home: 'Home',
     logout: 'Logout',
-    applePay: 'Apple Pay',
+    budget: 'Budget',
     ssKey: 'Siri Shortcuts',
     house: 'House',
     workbench: 'Workbench',
@@ -31,6 +31,7 @@ export default {
       profile: 'Profile',
       workbench: 'Workbench',
       privacy: 'Privacy Policy',
+      awense: 'Back to awense.com',
     },
   },
   profile: {
@@ -255,12 +256,6 @@ export default {
     tgExpiryFailed: 'Failed to update expiry.',
     tgDeleteSuccess: 'Deleted {id}.',
     tgDeleteFailed: 'Failed to delete.',
-
-    ssKeyCopied: 'API key copied.',
-    ssKeyWarning: 'Save this key now — it will not be shown again.',
-    ssKeyFailed: 'Failed to generate API key.',
-    ssKeyRevoked: 'API key revoked.',
-
   },
   privacy: {
     title: 'Privacy Policy',
@@ -272,7 +267,7 @@ export default {
       i3: 'We do not sell your data, show ads, or use third-party tracking scripts.',
     },
     intro:
-      'Awense (awense.com) is a small personal project for planning your home and budget. Awense Wedding (wedding.awense.com) is its digital wedding guestbook. This page covers both addresses: what personal data they collect, why, and what we do with it.',
+      'Awense (awense.com) is a small personal project for planning your home and budget. Awense Budget (budget.awense.com) keeps track of your spending, and Awense Wedding (wedding.awense.com) is its digital wedding guestbook. This page covers all three addresses: what personal data they collect, why, and what we do with it.',
     contactForm: {
       reveal: 'Question not answered above? Open the contact form',
       gateBody:
@@ -321,8 +316,8 @@ export default {
       },
       cookies: {
         title: 'Cookies and local storage',
-        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com and wedding.awense.com, so one sign-in covers both. We do not use advertising or tracking cookies.',
-        p2: 'Your browser storage also keeps your settings (theme, language) and your house planner layout on your own device. Browser storage is separate for each address, so what is saved on awense.com is not carried over to wedding.awense.com, or the other way round. You can clear this at any time in your browser settings.',
+        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com, budget.awense.com and wedding.awense.com, so one sign-in covers all three. We do not use advertising or tracking cookies.',
+        p2: 'Your browser storage also keeps your settings (theme, language) and your house planner layout on your own device. If you create a Siri Shortcuts API key, a copy of it is also kept in that browser. Browser storage is separate for each address, so what is saved on one of awense.com, budget.awense.com and wedding.awense.com is not carried over to the others. You can clear this at any time in your browser settings.',
       },
       content: {
         title: 'What you save',

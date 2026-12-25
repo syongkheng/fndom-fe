@@ -32,10 +32,10 @@ const tip = computed(() => {
   return t(`dashboard.workbench.tip${(day % TIP_COUNT) + 1}`)
 })
 
-// One card for each site. Budget and House are still pages here until they become sites of their own.
+// One card for each site. House is still a page here until it becomes a site of its own.
 const SITES: { key: string; icon: string; tint: string; to?: string; href?: string }[] = [
   { key: 'wedding', icon: 'book', tint: 'var(--color-accent)', href: 'https://wedding.awense.com' },
-  { key: 'budget', icon: 'card', tint: '#7A5AF8', to: '/apple-pay' },
+  { key: 'budget', icon: 'card', tint: '#7A5AF8', href: 'https://budget.awense.com' },
   { key: 'house', icon: 'home', tint: '#E8452C', to: '/house' },
 ]
 </script>

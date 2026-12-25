@@ -16,6 +16,12 @@ export const useApplePayStore = defineStore('applepay', () => {
   const transactions = ref<ApplePayTransaction[]>([])
   const isLoading = ref(false)
 
+  // Signing out: nothing of this account stays in memory for the next one.
+  function reset() {
+    transactions.value = []
+    isLoading.value = false
+  }
+
   async function fetchTransactions() {
     isLoading.value = true
     const res = await HttpClient.get(ApiRoute.APPLEPAY.GET_ALL).catch(() => null)
@@ -77,6 +83,7 @@ export const useApplePayStore = defineStore('applepay', () => {
   return {
     transactions,
     isLoading,
+    reset,
     fetchTransactions,
     addTransaction,
     deleteTransaction,

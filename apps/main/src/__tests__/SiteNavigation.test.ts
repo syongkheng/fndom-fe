@@ -77,7 +77,7 @@ describe('navigation on the main site', () => {
   it('adds the account tools once signed in, and analytics only with a dashboard to show', async () => {
     signIn()
     await textOf(TopNavigation)
-    const tools = [t('nav.workbench'), t('nav.house'), t('nav.applePay'), t('nav.camera')]
+    const tools = [t('nav.workbench'), t('nav.house'), t('nav.budget'), t('nav.camera')]
     expect(header()).toEqual(tools)
 
     useAnalyticsStore().systems = [{ key: 'fnd', name: 'Fnd' } as never]
@@ -100,7 +100,7 @@ describe('navigation on the main site', () => {
 
     expect(footer()).toEqual([
       t('nav.house'),
-      t('nav.applePay'),
+      t('nav.budget'),
       t('footer.links.home'),
       t('footer.links.profile'),
       t('footer.links.privacy'),
@@ -131,7 +131,7 @@ describe('navigation on the main site', () => {
     expect(cards.map((card) => card.get('.tile-title').text())).toEqual(titles)
     expect(cards.map((card) => card.attributes('href'))).toEqual([
       'https://wedding.awense.com',
-      '/apple-pay',
+      'https://budget.awense.com',
       '/house',
     ])
   })

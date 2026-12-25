@@ -10,8 +10,6 @@ describe('routes', () => {
         '/',
         '/house',
         '/house/view/:token',
-        '/apple-pay',
-        '/ss-key',
         '/camera',
         '/analytics',
         '/admin',
@@ -20,6 +18,11 @@ describe('routes', () => {
         '/404',
       ]),
     )
+  })
+
+  it('leaves expense tracking to the budget site', () => {
+    expect(paths).not.toContain('/apple-pay')
+    expect(paths).not.toContain('/ss-key')
   })
 
   it('leaves the guestbook to the wedding site', () => {

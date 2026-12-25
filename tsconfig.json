@@ -11,6 +11,9 @@
       "path": "./apps/wedding"
     },
     {
+      "path": "./apps/budget"
+    },
+    {
       "path": "./packages/shared"
     }
   ]

@@ -2,12 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createI18n } from 'vue-i18n'
 import ElementPlus from 'element-plus'
+import { i18n } from '@/i18n'
 import en from '@/locales/en'
 import zh from '@/locales/zh'
-import sharedEn from '@shared/locales/en'
-import sharedZh from '@shared/locales/zh'
 import type { ApplePayTransaction } from '@/interfaces/ApplePayTransaction.model'
 import { NOW, at, tx, money, plainNumber, newestFirst } from './fixtures'
 
@@ -16,7 +14,7 @@ vi.mock('@shared/interceptors/HttpClient', () => ({ default: http }))
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  useRoute: () => ({ path: '/apple-pay', query: {}, params: {} }),
+  useRoute: () => ({ path: '/', query: {}, params: {} }),
 }))
 
 // Chart.js can't render in jsdom; the stub exposes the props it would draw.
@@ -52,13 +50,11 @@ function mockApi(rows: ApplePayTransaction[]) {
 
 async function mountView(rows: ApplePayTransaction[]) {
   mockApi(newestFirst(rows))
-  const messages = { en: { ...sharedEn, ...en }, zh: { ...sharedZh, ...zh } }
-  const i18n = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages })
   const wrapper = mount(ApplePayDashboardView, {
     attachTo: document.body,
     global: {
       plugins: [i18n, ElementPlus],
-      stubs: { PageBackButton: true, transition: false },
+      stubs: { transition: false },
     },
   })
   await flushPromises()

@@ -33,12 +33,22 @@ test('the home page has one card for each site', async ({ page }) => {
   await expect(page).toHaveURL('/house')
 })
 
-test('the Budget card asks a signed-out visitor to sign in', async ({ page }) => {
-  await page.route(`${API}/**`, (route) => route.abort())
+test('the Budget card leads to the budget site', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: /^Budget/ }).click()
-  await expect(page.getByRole('dialog').filter({ hasText: 'Login' }).last()).toBeVisible()
-  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('link', { name: /^Budget/ })).toHaveAttribute(
+    'href',
+    'https://budget.awense.com',
+  )
+})
+
+test('the header’s Budget link leaves for the budget site', async ({ page }) => {
+  await signIn(page, [])
+  await page.goto('/')
+  const link = page.locator('.primary-link', { hasText: 'Budget' })
+  // the request is enough: the fixtures let nothing out
+  const request = page.waitForRequest('https://budget.awense.com/')
+  await link.click()
+  await request
 })
 
 test('the cards stack on a phone', async ({ page }) => {

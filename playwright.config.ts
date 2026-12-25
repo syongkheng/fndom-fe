@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
 const sites = [
   { name: 'main', port: 4174 },
   { name: 'wedding', port: 4175 },
+  { name: 'budget', port: 4176 },
 ]
 
 export default defineConfig({

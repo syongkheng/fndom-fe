@@ -24,7 +24,7 @@ let wrapper: VueWrapper | undefined
 async function openMenu(signedIn: boolean, path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/', '/house', '/apple-pay', '/camera', '/profile'].map((p) => ({
+    routes: ['/', '/house', '/camera', '/profile'].map((p) => ({
       path: p,
       component: Page,
     })),
@@ -78,11 +78,19 @@ describe('MobileNavigation', () => {
   it('navigates from a link and closes the menu', async () => {
     const router = await openMenu(true)
 
-    byText('a.menu-item', t('nav.applePay'))!.click()
+    byText('a.menu-item', t('nav.house'))!.click()
     await flushPromises()
 
-    expect(router.currentRoute.value.path).toBe('/apple-pay')
+    expect(router.currentRoute.value.path).toBe('/house')
     expect(useLayoutStateStore().mobileNavMenu.isVisible).toBe(false)
+  })
+
+  it('links to the budget site by its full address', async () => {
+    await openMenu(true)
+
+    const budget = byText('a.menu-item', t('nav.budget'))!
+    expect(budget.getAttribute('href')).toBe('https://budget.awense.com')
+    expect(budget.hasAttribute('aria-current')).toBe(false)
   })
 
   it('opens the login dialog only after the menu has closed', async () => {

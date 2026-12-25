@@ -68,8 +68,9 @@
   }
 }
 
-/* wedding.awense.com has no tab bar (class set in apps/wedding/index.html) */
-html.site-wedding {
+/* The sites without a tab bar (class set in their index.html) */
+html.site-wedding,
+html.site-budget {
   --tabbar-h: 0px;
 }
 

@@ -2,7 +2,8 @@ import { useRouteGuards } from '@shared/hooks/useRouteGuards'
 import { sharedRoutes } from '@shared/router/sharedRoutes'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-// awense.com. The guestbook is its own site (apps/wedding); vercel.json sends its old addresses there.
+// awense.com. The guestbook and expense tracking are sites of their own (apps/wedding, apps/budget);
+// vercel.json sends their old addresses there.
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -49,18 +50,6 @@ export const routes: RouteRecordRaw[] = [
     name: 'flat',
     component: () => import('../components/views/flat/HomeView.vue'),
     beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    path: '/ss-key',
-    name: 'ss-key',
-    component: () => import('../components/views/ss-key/SsApiKeyView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-  },
-  {
-    path: '/apple-pay',
-    name: 'apple-pay',
-    component: () => import('../components/views/applepay/ApplePayDashboardView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
   },
   {
     path: '/admin',

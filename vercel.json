@@ -3,6 +3,42 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/apple-pay",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://budget.awense.com/",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
+      "source": "/ss-key",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://budget.awense.com/ss-key",
+      "permanent": false
+    },
+    {
       "source": "/g/:token",
       "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
       "destination": "https://wedding.awense.com/g/:token",
@@ -62,6 +98,11 @@
       "source": "/(.*)",
       "has": [{ "type": "host", "value": { "eq": "wedding.awense.com" } }],
       "destination": "/sites/wedding.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "budget.awense.com" } }],
+      "destination": "/sites/budget.html"
     },
     { "source": "/(.*)", "destination": "/sites/main.html" }
   ]
