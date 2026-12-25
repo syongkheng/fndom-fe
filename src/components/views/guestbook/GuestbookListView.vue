@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
 import PageBackButton from '@/components/common/PageBackButton.vue'
+import SignInPrompt from '@/components/views/dashboard/SignInPrompt.vue'
 import { useToast } from '@/composables/useToast'
 import { MAX_TABLE_COUNT, TITLE_MAX_LENGTH } from '@/constants/Guestbook'
+import { IS_WEDDING } from '@/constants/Site'
+import { useAuthenticationStore } from '@/stores/authentication'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
@@ -14,10 +18,14 @@ const { t } = useI18n()
 const router = useRouter()
 const toast = useToast()
 const store = useGuestbookAdminStore()
+// wedding.awense.com shows this page to signed-out visitors too
+const { isAuthenticated } = storeToRefs(useAuthenticationStore())
+
+const DEFAULT_TABLE_COUNT = 10
 
 const state = ref<'loading' | 'ready' | 'error'>('loading')
 const title = ref('')
-const tableCount = ref(10)
+const tableCount = ref(DEFAULT_TABLE_COUNT)
 const creating = ref(false)
 
 const atLimit = computed(
@@ -61,13 +69,23 @@ async function create() {
   }
 }
 
-onMounted(load)
+// signing in here loads the list; signing out takes it, and any half-typed title, off the screen
+watch(
+  isAuthenticated,
+  (authed) => {
+    if (authed) return load()
+    store.clearList()
+    title.value = ''
+    tableCount.value = DEFAULT_TABLE_COUNT
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="guestbook-page">
     <header class="head">
-      <PageBackButton to="/" />
+      <PageBackButton v-if="!IS_WEDDING" to="/" />
       <h1>{{ t('guestbook.name') }}</h1>
     </header>
     <div class="intro">
@@ -75,7 +93,10 @@ onMounted(load)
       <p class="intro-more">{{ t('guestbook.admin.introMore') }}</p>
     </div>
 
-    <p v-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
+    <section v-if="!isAuthenticated" class="bp-panel signin">
+      <SignInPrompt :message="t('guestbook.admin.signIn')" />
+    </section>
+    <p v-else-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
     <div v-else-if="state === 'error'" class="bp-panel failed">
       <p>{{ t('guestbook.admin.loadFailed') }}</p>
       <button type="button" class="bp-btn retry" @click="load">
@@ -256,6 +277,20 @@ h2 {
 .new-field:first-child {
   flex: 1;
   min-width: 220px;
+}
+
+.signin {
+  padding: 16px;
+}
+
+/* the page's main action here: full contrast, and tall enough for a finger */
+.signin :deep(.signin-msg) {
+  opacity: 1;
+}
+
+.signin :deep(.el-button) {
+  min-height: 44px;
+  padding: 0 24px;
 }
 
 .privacy {

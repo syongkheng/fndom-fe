@@ -48,7 +48,6 @@ const tip = computed(() => {
 const TILES = [
   { key: 'house', icon: 'home', path: '/house', tint: '#E8452C' },
   { key: 'pay', icon: 'card', path: '/apple-pay', tint: '#7A5AF8' },
-  { key: 'guestbook', icon: 'book', path: '/guestbook', tint: '#0E8F7E' },
 ] as const
 
 // "Surprise me" drops people into a random module — nudges exploring.
@@ -420,7 +419,7 @@ onBeforeUnmount(() => {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-top: 18px;
 }
@@ -514,6 +513,10 @@ onBeforeUnmount(() => {
   }
   .tile {
     padding: 14px;
+  }
+  /* two tiles a row, and this one closes the grid */
+  .tile--surprise {
+    grid-column: 1 / -1;
   }
 }
 

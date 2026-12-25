@@ -10,6 +10,9 @@ export default {
       cta: 'Explore →',
     },
   },
+  wedding: {
+    name: 'Awense Wedding',
+  },
   nav: {
     login: 'Login',
     profile: 'Profile',
@@ -18,7 +21,6 @@ export default {
     applePay: 'Apple Pay',
     ssKey: 'Siri Shortcuts',
     house: 'House',
-    guestbook: 'Guestbook',
     workbench: 'Workbench',
     camera: 'Cameras',
     admin: 'Admin',
@@ -951,6 +953,7 @@ export default {
       ],
     },
     admin: {
+      signIn: 'Sign in to make a guestbook for your day, or to open one you already have.',
       intro: 'A live guestbook for your celebration.',
       introMore: 'Guests scan a code, make a little character and leave you a message.',
       yours: 'Your guestbooks',
@@ -1098,7 +1101,6 @@ export default {
       tiles: {
         house: { title: 'Flat plan', desc: 'Arrange furniture in 3D' },
         pay: { title: 'Payments', desc: 'Your card spending' },
-        guestbook: { title: 'Guestbook', desc: 'A live wall for your big day' },
       },
       surprise: { title: 'Surprise me', desc: 'Jump into something' },
       panels: 'Your day at a glance',
@@ -1329,7 +1331,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 24 December 2026',
+    lastUpdated: 'Last updated: 25 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
@@ -1337,7 +1339,7 @@ export default {
       i3: 'We do not sell your data, show ads, or use third-party tracking scripts.',
     },
     intro:
-      'Awense (awense.com) is a small personal project for planning your home and budget. This page explains what personal data the site collects, why, and what we do with it.',
+      'Awense (awense.com) is a small personal project for planning your home and budget. Awense Wedding (wedding.awense.com) is its digital wedding guestbook. This page covers both addresses: what personal data they collect, why, and what we do with it.',
     contactForm: {
       reveal: 'Question not answered above? Open the contact form',
       gateBody:
@@ -1386,8 +1388,8 @@ export default {
       },
       cookies: {
         title: 'Cookies and local storage',
-        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. We do not use advertising or tracking cookies.',
-        p2: 'Your browser storage also keeps your settings (theme, language), your dashboard layout and your house planner layout on your own device. You can clear this at any time in your browser settings.',
+        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com and wedding.awense.com, so one sign-in covers both. We do not use advertising or tracking cookies.',
+        p2: 'Your browser storage also keeps your settings (theme, language), your dashboard layout and your house planner layout on your own device. Browser storage is separate for each address, so what is saved on awense.com is not carried over to wedding.awense.com, or the other way round. You can clear this at any time in your browser settings.',
       },
       content: {
         title: 'What you save',

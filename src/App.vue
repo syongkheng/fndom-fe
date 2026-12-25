@@ -15,6 +15,7 @@ import ToastHost from './components/common/ToastHost.vue'
 import { useLocale } from './composables/useLocale'
 import { usePageTracking } from './composables/usePageTracking'
 import { useKeyboardViewport } from './composables/useKeyboardViewport'
+import { IS_WEDDING } from './constants/Site'
 
 const route = useRoute()
 const bare = useBareRoute()
@@ -54,7 +55,7 @@ watch(() => route.query.showLogin, (newVal) => {
         </footer>
       </main>
     </div>
-    <BottomTabBar />
+    <BottomTabBar v-if="!IS_WEDDING" />
     <LoginView />
     <LoadingDialog :is-open="layoutStore.loadingDialog.isVisible" />
     <ToastHost />

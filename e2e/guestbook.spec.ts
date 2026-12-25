@@ -906,15 +906,18 @@ test.describe('owner', () => {
     ['user', []],
     ['admin', ['SYSTEM_R5']],
   ] as const) {
-    test(`is in the navigation and workbench for a signed-in ${name}`, async ({ page }) => {
+    test(`is left out of the main site, whose header fits a signed-in ${name}`, async ({
+      page,
+    }) => {
       await stubOwner(page, 1, [...roles])
       for (const width of [1280, 1024, 961, 820]) {
         await page.setViewportSize({ width, height: 800 })
         await page.goto('/')
         // below 961px the links are in the menu
-        const link = page.locator('.primary-link', { hasText: 'Guestbook' })
+        const link = page.locator('.primary-link', { hasText: 'Workbench' })
         await expect(link).toBeVisible({ visible: width > 960 })
-        await expect(page.locator('.tile', { hasText: 'Guestbook' })).toBeVisible()
+        await expect(page.locator('.tile', { hasText: 'Flat plan' })).toBeVisible()
+        await expect(page.getByText(/guestbook/i)).toHaveCount(0)
         await shot(page, `workbench-${name}-${width}`)
         const overflow = await page.evaluate(() => {
           const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
@@ -933,17 +936,10 @@ test.describe('owner', () => {
     })
   }
 
-  test('is offered to a signed-out visitor, who is asked to sign in', async ({ page }) => {
+  // vercel.json redirects the live address to the wedding site; on localhost the page stays
+  test('still asks a signed-out visitor to sign in at /guestbook', async ({ page }) => {
     await page.route(`${API}/**`, (route) => route.abort())
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
-    await shot(page, 'workbench-phone', true)
-    await expect(page.locator('.tabbar .tab')).toHaveCount(2)
-    await page.getByRole('button', { name: 'Open menu' }).click()
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'Guestbook' })).toBeVisible()
-    await page.waitForTimeout(500) // let the menu finish fading in
-    await shot(page, 'menu-phone')
-    await page.getByRole('dialog').getByRole('link', { name: 'Guestbook' }).click()
+    await page.goto('/guestbook')
     await expect(page.getByRole('dialog').filter({ hasText: 'Login' }).last()).toBeVisible()
   })
 })

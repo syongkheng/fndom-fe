@@ -21,6 +21,7 @@ import './assets/typography.css'
 import 'leaflet/dist/leaflet.css'
 
 import { i18n } from './i18n'
+import { IS_WEDDING } from './constants/Site'
 
 const app = createApp(App)
 
@@ -29,4 +30,10 @@ app.use(router)
 app.use(i18n)
 
 app.use(ElementPlus)
+
+// index.html is shared with awense.com
+if (IS_WEDDING) {
+  document.title = i18n.global.t('wedding.name')
+  document.documentElement.classList.add('site-wedding')
+}
 app.mount('#app')

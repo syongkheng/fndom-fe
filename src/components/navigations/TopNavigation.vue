@@ -13,6 +13,7 @@ import { usePermission } from '@/composables/usePermission'
 import { useAnalyticsStore } from '@/stores/analytics'
 import { isActivePath } from '@/utilities/RouteUtils'
 import StableWidth from '@/components/common/StableWidth.vue'
+import { IS_WEDDING } from '@/constants/Site'
 
 const { redirectTo, redirectToProfile } = useNav()
 const themeStore = useThemeStore()
@@ -32,10 +33,10 @@ const route = useRoute()
 
 // Primary navigation — the two hero modules first, then account-level tools.
 // (position:sticky works here now that main.css uses overflow-x:clip.)
-const links = computed(() => [
+// wedding.awense.com has no other modules to link to.
+const links = computed(() => IS_WEDDING ? [] : [
   { key: 'workbench', label: t('nav.workbench'), path: '/', show: true },
   { key: 'house', label: t('nav.house'), path: '/house', show: true },
-  { key: 'guestbook', label: t('nav.guestbook'), path: '/guestbook', show: true },
   { key: 'applePay', label: t('nav.applePay'), path: '/apple-pay', show: isAuthenticated.value },
   { key: 'camera', label: t('nav.camera'), path: '/camera', show: isAuthenticated.value },
   { key: 'analytics', label: t('nav.analytics'), path: '/analytics', show: isAuthenticated.value && analyticsSystems.value.length > 0 },
@@ -54,7 +55,8 @@ const isActive = (path: string) => isActivePath(route.path, path)
           <path d="M8 16.2 16 9l8 7.2V23a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 8 23z" fill="#fff" />
           <circle cx="16" cy="18" r="2.6" fill="var(--color-accent)" />
         </svg>
-        <span class="brand-name">AWENSE</span>
+        <span v-if="IS_WEDDING" class="brand-name brand-name--wedding">{{ t('wedding.name') }}</span>
+        <span v-else class="brand-name">AWENSE</span>
       </div>
 
       <div class="primary-links">
@@ -157,6 +159,15 @@ const isActive = (path: string) => isActivePath(route.path, path)
   font-size: 1.15rem;
   letter-spacing: 0.04em;
   color: var(--color-heading);
+}
+
+/* Phones: the longer wedding name takes two lines, so the header still fits */
+@media (max-width: 480px) {
+  .brand-name--wedding {
+    width: min-content;
+    font-size: 0.95rem;
+    line-height: 1.15;
+  }
 }
 
 /* Primary links */

@@ -45,7 +45,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── ROUTER (src/router/index.ts)  — 25 active routes
+├── TWO SITES, ONE BUILD (one repo, one Vercel project)
+│   ├── constants/Site.ts: IS_WEDDING = hostname starts with `wedding.` (or `VITE_SITE=wedding` in local dev:
+│   │     `VITE_SITE=wedding npx vite`; http://wedding.localhost:<port> works too). Everything else is the main site.
+│   ├── wedding.awense.com ("Awense Wedding"): guestbook only. Routes `/` (GuestbookListView), the guestbook
+│   │     pages (/g/:token, /guestbook/wall, /guestbook/:id, /guestbook/privacy), /profile, /privacy, /404;
+│   │     /guestbook and every other path redirect to `/`. `/` MUST stay unguarded (the guards send signed-out
+│   │     visitors to /?showLogin=true). Header/menu/footer: brand, language, theme, login/profile, privacy.
+│   │     No tab bar (`html.site-wedding` → --tabbar-h 0), tab title set in main.ts (index.html is shared).
+│   ├── awense.com: no guestbook in menus or home. Its guestbook routes remain for localhost/previews;
+│   │     vercel.json `redirects` (host-matched: awense.com, www, fndom-fe.vercel.app) send /g/:token,
+│   │     /guestbook and /guestbook/* to the same path on wedding.awense.com (no fragment in the
+│   │     destination, so the wall's #key survives). Host match is exact: never add one that matches wedding.*.
+│   └── Sign-in cookie is on .awense.com (both sites); localStorage is per address. Backend allow-lists
+│         (CORS, analytics system origins) need both addresses.
+│
+├── ROUTER (src/router/index.ts)  — routesFor(wedding): main table or wedding table + shared routes
 │   │
 │   ├── PUBLIC (no auth)
 │   │   ├── /                      home → dashboard/DashboardView — the Awense workbench. PUBLIC, no
@@ -81,8 +96,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
 │   │     Contract: qindom/docs/guestbook-protocol.md.
-│   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — any signed-in user (authGuard):
-│   │     own guestbooks + create (cap 5). Nav: Top/Mobile/Footer + workbench tile, shown to everyone.
+│   ├── /guestbook             guestbook-list → guestbook/GuestbookListView — own guestbooks + create (cap 5).
+│   │     Main table: authGuard, no nav entry. Wedding table: it is the public `/`; signed out it shows the intro
+│   │     + SignInPrompt (no popup), loads once signed in and clears on sign-out; no back button there.
 │   ├── /guestbook/:id         guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue), ModerationList (incl. secret notes, CSV;
@@ -458,12 +474,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │   │         instead of ElMessage or a bespoke per-feature toast component
 │   ├── navigations/
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (Workbench, House, Guestbook, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
+│   │   │     links (none on the wedding site; Workbench, House, Apple Pay when authed, Admin when SYSTEM_R5), EN/中 toggle,
 │   │   │     SVG theme toggle, login/profile, hamburger (≤960px; tab bar stays ≤800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   │     The home-route fixed-overlay / hide-on-scroll hack was removed (App.vue no longer
 │   │   │     listens to scroll).
-│   │   ├── FooterNavigation.vue   — modules (House/Guestbook/Apple Pay/Admin) + general links; hidden on meta.hideFooter routes
+│   │   ├── FooterNavigation.vue   — modules (House/Apple Pay/Admin) + general links (wedding site: Profile + Privacy only); hidden on meta.hideFooter routes
 │   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): RouterLinks for the header's pages +
 │   │   │     Profile, buttons for Login/Logout (login dialog opens on the menu's @closed, so focus returns to
 │   │   │     the menu button). At ≤359px the header hides the language toggle + theme button and this menu
@@ -592,5 +608,5 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 ## Workbench (2026-11-02, route '/')
 DashboardView widgets: `transactions` (RecentTransactionsCard, span 2), `housePlan` (HousePlanCard: SVG thumbnail of the saved layout from the housePlan
 store),
-`adminPanel` (SYSTEM_R5). Quick-entry tiles (`TILES`): House, Payments, Guestbook, plus Surprise me. Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
+`adminPanel` (SYSTEM_R5). Quick-entry tiles (`TILES`): House, Payments, plus Surprise me (spans the row at <=560px). Shared `SignInPrompt.vue` is the signed-out state. Header strip uses
 `dashboard.workbench.*` keys. At <=500px every slot is forced to span 1 (a span-2 in a 1-col grid would add a column).
