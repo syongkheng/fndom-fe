@@ -511,8 +511,6 @@ export default {
     usageBodyLabel: '请求体：',
   },
   dashboard: {
-    dragHandle: '拖动以调整顺序',
-    resizeHandle: '拖动以调整大小',
     workbench: {
       greetMorning: '早上好',
       greetAfternoon: '下午好',
@@ -521,39 +519,11 @@ export default {
       tipLabel: '每日小贴士',
       tip1: '五房式组屋约 110 平方米，买家具前先在户型图里摆一摆沙发和餐桌。',
       tip2: '家具之间至少留 90 厘米过道，户型规划会提醒你哪里重叠了。',
-      tiles: {
-        house: { title: '户型规划', desc: '3D 摆放家具' },
-        pay: { title: '消费', desc: '你的刷卡记录' },
+      sites: {
+        wedding: { title: '婚礼', desc: '为喜庆时刻准备的互动留言册' },
+        budget: { title: '预算', desc: '你的刷卡记录' },
+        house: { title: '房屋', desc: '3D 摆放家具' },
       },
-      surprise: { title: '随机逛逛', desc: '来点惊喜' },
-      panels: '今日一览',
-    },
-    expenseTracker: {
-      signIn: '登录后查看你最近的刷卡消费。',
-      eyebrow: '消费记录',
-      title: '你的银行卡消费',
-      viewAll: '查看全部交易',
-      spentIn: '{month}支出',
-      paymentCount: '{n} 笔消费',
-      recent: '最近消费',
-      setupTitle: '自动记录每一笔刷卡消费',
-      setupDesc: '只需设置一次 iPhone 捷径，每次 Apple Pay 付款或银行短信提醒都会自动记录到这里，无需手动输入。',
-      setupAction: '开始设置',
-      waitingTitle: '等待第一笔消费',
-      waitingDesc: '你的密钥已就绪。进行一笔消费，一两分钟内就会显示在这里。',
-      waitingAction: '查看设置',
-    },
-    housePlan: {
-      title: '户型规划',
-      descEmpty: '用真实尺寸的家具布置你的住宅。',
-      descItems: '{n} 件家具 | {n} 件家具',
-      overlaps: '{n} 件重叠',
-      open: '打开 →',
-    },
-    adminPanel: {
-      title: '管理面板',
-      desc: '用户、角色与系统设置。',
-      open: '打开 →',
     },
   },
   applepay: {

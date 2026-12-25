@@ -264,7 +264,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 25 December 2026',
+    lastUpdated: 'Last updated: 26 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
@@ -322,7 +322,7 @@ export default {
       cookies: {
         title: 'Cookies and local storage',
         p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com and wedding.awense.com, so one sign-in covers both. We do not use advertising or tracking cookies.',
-        p2: 'Your browser storage also keeps your settings (theme, language), your dashboard layout and your house planner layout on your own device. Browser storage is separate for each address, so what is saved on awense.com is not carried over to wedding.awense.com, or the other way round. You can clear this at any time in your browser settings.',
+        p2: 'Your browser storage also keeps your settings (theme, language) and your house planner layout on your own device. Browser storage is separate for each address, so what is saved on awense.com is not carried over to wedding.awense.com, or the other way round. You can clear this at any time in your browser settings.',
       },
       content: {
         title: 'What you save',

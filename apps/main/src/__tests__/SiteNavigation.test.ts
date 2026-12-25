@@ -16,7 +16,7 @@ import { SITE } from '@shared/site'
 import { ApiRoute } from '@shared/constants/ApiRoute'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useLayoutStateStore } from '@shared/stores/layoutState'
-import DashboardView from '@/components/views/dashboard/DashboardView.vue'
+import HomeView from '@/components/views/home/HomeView.vue'
 import { mainSite } from '@/site'
 import { useAnalyticsStore } from '@/stores/analytics'
 
@@ -120,13 +120,20 @@ describe('navigation on the main site', () => {
     expect(text).not.toMatch(/guestbook|wedding/i)
   })
 
-  it('has no guestbook tile on the home page', () => {
-    wrapper = mount(DashboardView, {
-      shallow: true,
-      global: { plugins: [i18n, router(), ElementPlus] },
-    })
-    const tiles = wrapper.findAll('.tile-title').map((tile) => tile.text())
-    expect(tiles).toEqual(['Flat plan', 'Payments', 'Surprise me'])
+  it.each([
+    ['en', ['Wedding', 'Budget', 'House']],
+    ['zh', ['婚礼', '预算', '房屋']],
+  ] as const)('links to each site from the home page (%s)', async (locale, titles) => {
+    i18n.global.locale.value = locale
+    await textOf(HomeView)
+
+    const cards = wrapper!.findAll('a.tile')
+    expect(cards.map((card) => card.get('.tile-title').text())).toEqual(titles)
+    expect(cards.map((card) => card.attributes('href'))).toEqual([
+      'https://wedding.awense.com',
+      '/apple-pay',
+      '/house',
+    ])
   })
 
   it('loads the analytics dashboards on sign-in and forgets them on sign-out', async () => {

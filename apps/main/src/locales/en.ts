@@ -512,8 +512,6 @@ export default {
     usageBodyLabel: 'Body:',
   },
   dashboard: {
-    dragHandle: 'Drag to reorder',
-    resizeHandle: 'Drag to resize',
     workbench: {
       greetMorning: 'Good morning',
       greetAfternoon: 'Good afternoon',
@@ -522,39 +520,11 @@ export default {
       tipLabel: 'Tip of the day',
       tip1: 'A 5-room HDB is about 110 sqm. Try laying out your sofa and dining set before you buy.',
       tip2: 'Leave at least 90 cm of walkway between furniture. The Flat plan warns you about overlaps.',
-      tiles: {
-        house: { title: 'Flat plan', desc: 'Arrange furniture in 3D' },
-        pay: { title: 'Payments', desc: 'Your card spending' },
+      sites: {
+        wedding: { title: 'Wedding', desc: 'A live guestbook for your celebration' },
+        budget: { title: 'Budget', desc: 'Your card spending' },
+        house: { title: 'House', desc: 'Arrange furniture in 3D' },
       },
-      surprise: { title: 'Surprise me', desc: 'Jump into something' },
-      panels: 'Your day at a glance',
-    },
-    expenseTracker: {
-      signIn: 'Sign in to see your latest card payments.',
-      eyebrow: 'Expense tracker',
-      title: 'Your card payments',
-      viewAll: 'View all transactions',
-      spentIn: 'Spent in {month}',
-      paymentCount: '{n} payment | {n} payments',
-      recent: 'Latest payments',
-      setupTitle: 'Track every card payment automatically',
-      setupDesc: 'Connect an iPhone Shortcut once and each Apple Pay tap or bank SMS alert is logged here — no manual entry.',
-      setupAction: 'Set up tracking',
-      waitingTitle: 'Waiting for your first payment',
-      waitingDesc: 'Your key is ready. Make a purchase and it should show up here within a minute or two.',
-      waitingAction: 'Review setup',
-    },
-    housePlan: {
-      title: 'Flat plan',
-      descEmpty: 'Lay out your flat with real-size furniture.',
-      descItems: '{n} piece | {n} pieces',
-      overlaps: '{n} overlapping',
-      open: 'Open →',
-    },
-    adminPanel: {
-      title: 'Admin',
-      desc: 'Users, roles, and system settings.',
-      open: 'Open →',
     },
   },
   applepay: {

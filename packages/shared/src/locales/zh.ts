@@ -264,7 +264,7 @@ export default {
   },
   privacy: {
     title: '隐私政策',
-    lastUpdated: '最后更新：2026 年 12 月 25 日',
+    lastUpdated: '最后更新：2026 年 12 月 26 日',
     summary: {
       title: '简要说明',
       i1: '我们会记录你的 IP 地址（以及基本的浏览器信息），用于统计分析、安全防护和问题排查。',
@@ -321,7 +321,7 @@ export default {
       cookies: {
         title: 'Cookie 与本地存储',
         p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com 和 wedding.awense.com 共用，所以登录一次，两个网址都可使用。我们不使用广告或追踪类 Cookie。',
-        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）、工作台布局和住房规划布局。每个网址的浏览器存储是分开的，因此保存在 awense.com 的内容不会带到 wedding.awense.com，反之亦然。你可以随时在浏览器设置中清除这些数据。',
+        p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）和住房规划布局。每个网址的浏览器存储是分开的，因此保存在 awense.com 的内容不会带到 wedding.awense.com，反之亦然。你可以随时在浏览器设置中清除这些数据。',
       },
       content: {
         title: '你保存的内容',

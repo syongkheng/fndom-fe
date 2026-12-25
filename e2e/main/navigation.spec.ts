@@ -22,10 +22,36 @@ async function signIn(page: Page, roles: string[]) {
   })
 }
 
-test('the main home page has no guestbook entry', async ({ page }) => {
+test('the home page has one card for each site', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile-title')).toHaveText(['Flat plan', 'Payments', 'Surprise me'])
-  await expect(page.getByText(/guestbook/i)).toHaveCount(0)
+  await expect(page.locator('.tile-title')).toHaveText(['Wedding', 'Budget', 'House'])
+  await expect(page.getByRole('link', { name: /^Wedding/ })).toHaveAttribute(
+    'href',
+    'https://wedding.awense.com',
+  )
+  await page.getByRole('link', { name: /^House/ }).click()
+  await expect(page).toHaveURL('/house')
+})
+
+test('the Budget card asks a signed-out visitor to sign in', async ({ page }) => {
+  await page.route(`${API}/**`, (route) => route.abort())
+  await page.goto('/')
+  await page.getByRole('link', { name: /^Budget/ }).click()
+  await expect(page.getByRole('dialog').filter({ hasText: 'Login' }).last()).toBeVisible()
+  await expect(page).toHaveURL('/')
+})
+
+test('the cards stack on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.locator('.tile')).toHaveCount(3)
+  const boxes = await page.locator('.tile').evaluateAll((cards) =>
+    cards.map((card) => {
+      const { left, width } = card.getBoundingClientRect()
+      return { left: Math.round(left), width: Math.round(width) }
+    }),
+  )
+  expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(1)
 })
 
 for (const [name, roles] of [
@@ -40,8 +66,7 @@ for (const [name, roles] of [
       // below 961px the links are in the menu
       const link = page.locator('.primary-link', { hasText: 'Workbench' })
       await expect(link).toBeVisible({ visible: width > 960 })
-      await expect(page.locator('.tile', { hasText: 'Flat plan' })).toBeVisible()
-      await expect(page.getByText(/guestbook/i)).toHaveCount(0)
+      await expect(page.locator('.tile', { hasText: 'House' })).toBeVisible()
       const overflow = await page.evaluate(() => {
         const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
         return {

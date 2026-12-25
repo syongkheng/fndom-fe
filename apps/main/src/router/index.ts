@@ -7,9 +7,9 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    // Workbench home for everyone: signed-out visitors see the same layout and each
-    // panel shows its own sign-in state, so there is no auth guard here.
-    component: () => import('../components/views/dashboard/DashboardView.vue'),
+    // The front page: a card for each site. Public, because the guards send signed-out visitors
+    // here with ?showLogin=true.
+    component: () => import('../components/views/home/HomeView.vue'),
   },
   {
     // Local-only planner (layout lives in localStorage), so no auth guard.
