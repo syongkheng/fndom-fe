@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
-> **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `packages/shared/src/components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones on awense.com get `BottomTabBar.vue` (fixed; `--tabbar-h` var offsets main + /house height). Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Layout (2026-12-26): one npm-workspaces repo with three sites, `apps/main` (awense.com), `apps/wedding` (wedding.awense.com) and `apps/budget` (budget.awense.com: Apple Pay expense tracking and its API key), plus `packages/shared`. `/` on awense.com is a front page: greeting banner and one card per site. The house planner is still inside `apps/main`. The old budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed). Flat/Bus remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `packages/shared/src/components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones on awense.com get `BottomTabBar.vue` (fixed; `--tabbar-h` var offsets the page). Older notes below that say "blueprint/drafting grid/mono" are historical.
+> Layout (2026-12-26): one npm-workspaces repo with four sites, `apps/main` (awense.com), `apps/house` (house.awense.com: the house planner and its shared 3D views), `apps/wedding` (wedding.awense.com) and `apps/budget` (budget.awense.com: Apple Pay expense tracking and its API key), plus `packages/shared`. `/` on awense.com is a front page: greeting banner and one card per site. The old budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed). Flat/Bus remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 ```
 fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
@@ -13,18 +13,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── UI Kit: Element Plus v2.9.4
 │   ├── Maps: Leaflet (main only)
 │   ├── Charts: Chart.js (main's analytics, budget's statistics)
-│   ├── 3D: Three.js 0.187 (house planner only; separate vendor-three chunk)
+│   ├── 3D: Three.js 0.187 (apps/house only; separate vendor-three chunk)
 │   ├── HTTP: Axios (auto-attaches JWT from localStorage)
-│   ├── Deploy: one Vercel project serves every site, by host name (see THREE SITES)
-│   ├── Tests: Vitest (`npm test`; root vitest.config.ts with projects main / wedding / budget / shared
+│   ├── Deploy: one Vercel project serves every site, by host name (see FOUR SITES)
+│   ├── Tests: Vitest (`npm test`; root vitest.config.ts with projects main / house / wedding / budget / shared
 │   │     (<workspace>/src/**/__tests__) and repo (scripts/__tests__); never reads .env) · Playwright (`npm run test:e2e`; e2e/main,
-│   │     e2e/wedding and e2e/budget, own dev servers on :4174, :4175 and :4176; import `test` from e2e/fixtures.ts, which
+│   │     e2e/house, e2e/wedding and e2e/budget, own dev servers on :4174, :4177, :4175 and :4176; import `test` from e2e/fixtures.ts, which
 │   │     blocks all non-local requests)
 │   └── Path aliases: @/ → that app's src · @shared/ → packages/shared/src
 │
 ├── REPO LAYOUT (npm workspaces; the root package.json holds only devDependencies and the scripts)
 │   ├── apps/main        (@fndom/main)    awense.com: index.html, src/{main.ts, i18n.ts, site.ts,
-│   │     router/, components/, stores/, constants/, interfaces/, three/, utilities/, locales/, assets/}
+│   │     router/, components/, stores/, constants/, interfaces/, locales/, assets/}
+│   ├── apps/house       (@fndom/house)   house.awense.com: index.html, src/{main.ts, i18n.ts, site.ts, router/,
+│   │     components/{views/house, house/}, stores/{housePlan,houseLayouts,houseShares}, three/house/,
+│   │     utilities/{houseGeometry,furniturePartsGeometry,housePrint}, constants/houseplan/,
+│   │     interfaces/House.model, locales/, assets/planner.css}
 │   ├── apps/wedding     (@fndom/wedding) wedding.awense.com: index.html, src/{main.ts, i18n.ts,
 │   │     site.ts, router/, components/views/guestbook/, stores/, constants/, interfaces/,
 │   │     utilities/guestbook/, locales/}
@@ -41,7 +45,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │         VITE_SERVER_BASE_URL is empty.
 │
 ├── BOOT SEQUENCE (apps/<site>/src/main.ts → shared App.vue → AppInitializer.vue)
-│   ├── createApp → Pinia → Router → i18n → ElementPlus → provide(SITE, mainSite | weddingSite | budgetSite) → mount
+│   ├── createApp → Pinia → Router → i18n → ElementPlus → provide(SITE, mainSite | houseSite | weddingSite | budgetSite) → mount
 │   └── AppInitializer: verify JWT → render app; calls the site's onAuthChange when sign-in changes
 │
 ├── STYLING (packages/shared/src/assets; styles.ts lists the CSS in load order) — Blueprint / CAD (redesign)
@@ -50,8 +54,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     .bp-btn and Element Plus, never hardcode #fff on a primary background),
 │   │     --font-sans IBM Plex Sans, --font-mono JetBrains Mono, --radius 2px, --grid-minor/major);
 │   │     body paints an 8px/64px drafting grid. Light = drafting paper + blue ink, Dark = navy + cyan.
-│   ├── main.css: .bp-label / .bp-panel (corner ticks) / .bp-dim / .bp-btn utilities; global
-│   │     .room-marker + .measure-label (Three.js CSS2D elements); Element Plus overrides under
+│   ├── main.css: .bp-label / .bp-panel (corner ticks) / .bp-dim / .bp-btn utilities (the planner's global
+│   │     .room-marker / .measure-label etc. are in apps/house/src/assets/planner.css); Element Plus overrides under
 │   │     `:root, html.dark` (2px radius, no shadows, --el-bg/fill/border/text mapped to --color-*)
 │   ├── typography.css: headings in mono (no longer re-imports base/main)
 │   ├── Fonts: self-hosted via @fontsource (Nunito, Noto Sans SC imported in assets/styles.ts).
@@ -62,10 +66,18 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │         FurnitureBuilder 1600 < Element Plus overlays (2000+) < ToastHost / HouseContextMenu 3000.
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
-├── THREE SITES, THREE APPS, ONE DEPLOY
+├── FOUR SITES, FOUR APPS, ONE DEPLOY
 │   ├── What differs is each app's site.ts (`SiteConfig` from @shared/site: brand name, tagline, header and
 │   │     footer links, menu, phone tabs, onAuthChange). The shared header, menu, footer, tab bar and App.vue
 │   │     read it with useSite(), so nothing checks the hostname. Each app has its own locales, routes, index.html.
+│   ├── house.awense.com ("Awense House", apps/house): the house planner. Routes `/` (views/house/HousePlannerView,
+│   │     public), /house/view/:token (HouseSharedView, public; same path as before the move so old links work),
+│   │     /profile (authGuard), /privacy, /404; every other path, /house included, redirects to `/`. `/` MUST stay
+│   │     unguarded. New share links are on this address (houseShares.urlFor = the page's origin). Header/menu:
+│   │     brand, language, theme, login/profile; the menu (privacy, awense.com) is on wide screens too
+│   │     (SiteConfig.menuAlways, since the planner hides the footer). No tab bar (`html.site-house`). The same
+│   │     localStorage keys as before (`fndom-house-*`), but per address: layouts saved only in the browser on
+│   │     awense.com are not carried over (the user's decision); saved layouts on the account are.
 │   ├── wedding.awense.com ("Awense Wedding", apps/wedding): guestbook only. Routes `/` (GuestbookListView), the
 │   │     guestbook pages (/g/:token, /guestbook/wall, /guestbook/:id, /guestbook/privacy), /profile, /privacy,
 │   │     /404; /guestbook and every other path redirect to `/`. `/` MUST stay unguarded (the guards send
@@ -79,14 +91,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── awense.com (apps/main): no guestbook pages at all. vercel.json `redirects` (host-matched: awense.com,
 │   │     www, fndom-fe.vercel.app) send /g/:token, /guestbook and /guestbook/* to the same path on
 │   │     wedding.awense.com (no fragment in the destination, so the wall's #key survives), and /apple-pay and /ss-key
-│   │     to budget.awense.com (/ and /ss-key). Host match is exact: never add one that matches a subdomain. Its Budget
+│   │     to budget.awense.com (/ and /ss-key), and /house and /house/view/:token to house.awense.com (/ and the
+│   │     same path). Host match is exact: never add one that matches a subdomain. Its House and Budget
 │   │     links are the full address: a SiteLink path may be another site's (RouteUtils.isExternalPath; the phone menu
 │   │     then renders a plain <a>, since RouterLink can't leave the app).
 │   ├── DEPLOY: one Vercel project (fndom-fe) serves every host. `npm run build` builds each app (bundles in
 │   │     assets/<app>/), then scripts/assemble-dist.mjs joins them into one dist/: assets/<app>/,
 │   │     sites/<app>.html, the public files once, and NO dist/index.html (Vercel serves a file before a
 │   │     rewrite, so it would win on every host). The root vercel.json picks the page by host name; every host
-│   │     without a rule (awense.com, fndom-fe.vercel.app, previews, house. for now) gets main.
+│   │     without a rule (awense.com, fndom-fe.vercel.app, previews) gets main.
 │   │     A new app = apps/<name> with a vite.config.ts that calls appConfig, plus a rewrite for its host
 │   │     (the test fails until every app has one). VITE_SERVER_BASE_URL is set once, on that project.
 │   └── Sign-in cookie is on .awense.com (all sites); localStorage is per address. Backend allow-lists
@@ -94,16 +107,18 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
 ├── ROUTER (apps/<site>/src/router/index.ts + packages/shared/src/router/sharedRoutes.ts: /profile, /privacy, /404)
 │   │
-│   ├── PUBLIC (no auth) — awense.com unless marked (wedding)
+│   ├── PUBLIC (no auth) — awense.com unless marked (house), (wedding) or (budget)
 │   │   ├── /                      home → views/home/HomeView — greeting banner (daily tip) and one card per
-│   │   │     site: Wedding (https://wedding.awense.com), Budget (https://budget.awense.com), House (/house). PUBLIC, no guard:
+│   │   │     site: Wedding (https://wedding.awense.com), Budget (https://budget.awense.com), House
+│   │   │     (https://house.awense.com). PUBLIC, no guard:
 │   │   │     the guards send signed-out visitors to /?showLogin=true. /dashboard redirects here (useNav
 │   │   │     redirectToDashboard and PageBackButton's default also go to '/').
-│   │   ├── /house                 house → house/HousePlannerView — 3D HDB floor plan +
-│   │   │     furniture planner. PUBLIC (no guard; layout is localStorage-only).
+│   │   ├── /                      (house) house → house/HousePlannerView — 3D HDB floor plan +
+│   │   │     furniture planner. PUBLIC (no guard; the draft is in localStorage).
 │   │   │     meta: { fullbleed: true, hideFooter: true } — App.vue reads route.meta.fullbleed
 │   │   │     (edge-to-edge, overflow hidden) and route.meta.hideFooter. Lazy chunk; three.js
 │   │   │     is its own manualChunk (vendor-three).
+│   │   ├── /house/view/:token     (house) house-view → house/HouseSharedView — PUBLIC, read-only shared house.
 │   │   ├── /camera                camera → camera/CameraDashboardView — live previews + remote start/stop for
 │   │     phones running the fndom-react-native recorder app. AUTH REQUIRED (authGuard). "Add phone" claims the
 │   │     6-digit code shown on the phone (ApiRoute.CAMERA.CLAIM, rate-limited server-side), grid of
@@ -228,7 +243,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         live[deviceId] {online,status,statusAt}; binary frames ([1B len][deviceId][JPEG]) go to per-tile
 │   │         onFrame listeners (outside reactivity) + frameAge(); sendCommand(start|stop|set_quality, id|'all');
 │   │         lastStart acks → startOffsetMs. Types in interfaces/Camera.model.ts.
-│   ├── housePlan.ts        — house planner: items, selection, mode (arrange|3d), camera preset,
+│   ├── housePlan.ts        — (house) house planner: items, selection, mode (arrange|3d), camera preset,
 │   │         measure state, undo/redo (100), localStorage `fndom-house-layout-v1`, import/export JSON,
 │   │         custom catalogue items, conflicts (wall/item overlap via utilities/houseGeometry.ts);
 │   │         toasts via useToast + i18n.global.t; displayName() localises catalogue names
@@ -237,8 +252,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         on generate — not that the frontend actually sends it anywhere itself,
 │   │         Shortcuts calls the API directly; this is just for the reveal-once UI)
 │   ├── analytics.ts        — dashboards this user can see (see ANALYTICS)
-│   ├── houseLayouts.ts     — saved house layouts (see HOUSE PLANNER)
-│   └── houseShares.ts      — share links for a layout (see HOUSE PLANNER)
+│   ├── houseLayouts.ts     — (house) saved house layouts (see HOUSE PLANNER)
+│   └── houseShares.ts      — (house) share links for a layout (see HOUSE PLANNER)
 │
 ├── MODULES (pages / views; awense.com, paths under apps/main/src unless said)
 │   │
@@ -250,7 +265,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   ├── LoginView.vue  (packages/shared/src/components/views, like ProfileView)
 │   │   └── ProfileView.vue  (/profile, auth required)
 │   │
-│   ├── HOUSE PLANNER  /house  — public, localStorage
+│   ├── HOUSE PLANNER  (house.awense.com `/`; under apps/house/src) — public, localStorage
 │   │   ├── views/house/HousePlannerView.vue — layout (toolbar / canvas+legend / info bar) + keyboard
 │   │   │     shortcuts (arrows nudge 5cm, Shift 1cm, R, Del, Ctrl+Z / Shift+Z / Y, Esc) + PNG download
 │   │   ├── components/house/{PlannerCanvas,Toolbar,FurniturePicker,RoomLegend,InfoBar}.vue
@@ -265,7 +280,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     button), Ctrl/Cmd+D = duplicate.
 │   │   ├── WALL SNAP + LABELS (2026-11-09): dragging a piece within 15 cm of a wall face (and running alongside it) snaps it flush —
 │   │   │     houseGeometry.snapFlush (flush to walls AND other pieces' footprints, plus edge-alignment with touching neighbours; 15 cm) -> housePlan.snapDrag -> interaction onMove (Alt held = off); uses the edited walls
-│   │   │     (wallBoxes). Labels (quiet style, 2026-11-10): the selected piece always shows a chip with name + "W × D × H cm" (W/D swapped when turned 90/270); the toolbar "Labels" toggle (store.showLabels, localStorage `fndom-house-labels`, default on) adds faint name-only text on pieces >= 0.9 m long. furnitureMesh adds a CSS2DObject per labelled piece (PieceLabel); `.item-label` / `.is-selected` in main.css; PlannerCanvas.labelOf builds it, re-syncs on locale change.
+│   │   │     (wallBoxes). Labels (quiet style, 2026-11-10): the selected piece always shows a chip with name + "W × D × H cm" (W/D swapped when turned 90/270); the toolbar "Labels" toggle (store.showLabels, localStorage `fndom-house-labels`, default on) adds faint name-only text on pieces >= 0.9 m long. furnitureMesh adds a CSS2DObject per labelled piece (PieceLabel); `.item-label` / `.is-selected` in assets/planner.css; PlannerCanvas.labelOf builds it, re-syncs on locale change.
 │   │   ├── CORNER RESIZE (2026-11-10): the selected piece (arrange mode, no measure/wall tool) shows 4 corner handles — CSS2D `.resize-handle`
 │   │   │     elements in overlayGroup (constant screen size, own pointer events, 20 px touch hit area). interaction.ts: pointerdown on a
 │   │   │     handle starts a `resize` (opposite corner = anchor, 5 cm grid), hooks resizable/onResizeStart/onResize ->
@@ -410,11 +425,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         raw ElMessage lines up with this). This is the app's single
 │   │         standardised toast surface — call useToast() from anywhere
 │   │         instead of ElMessage or a bespoke per-feature toast component
-│   ├── navigations/  — what each one links to comes from the site's config (see THREE SITES)
+│   ├── navigations/  — what each one links to comes from the site's config (see FOUR SITES)
 │   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
-│   │   │     links (none on the wedding and budget sites; Workbench, House, then Budget + Camera when signed in,
+│   │   │     links (none on the house, wedding and budget sites; Workbench, House, then Budget + Camera when signed in,
 │   │   │     Analytics when there is a dashboard, Admin when SYSTEM_R5), EN/中 toggle,
-│   │   │     SVG theme toggle, login/profile, hamburger (≤960px; tab bar stays ≤800px) → MobileNavigation. Sticky now
+│   │   │     SVG theme toggle, login/profile, hamburger (≤960px, every width with menuAlways; tab bar stays
+│   │   │     ≤800px) → MobileNavigation. Sticky now
 │   │   │     works: main.css uses overflow-x:clip (was hidden, which made #app a scroll container).
 │   │   ├── FooterNavigation.vue   — modules + general links; hidden on meta.hideFooter routes
 │   │   ├── MobileNavigation.vue   — numbered drawing-index menu (dialog): links for the header's pages +
@@ -426,7 +442,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── privacy/ContactForm.vue
 │   ├── views/ — LoginView, PrivacyPolicyView, UnauthorizedView, authenticated/ProfileView
 │   └── (apps/main/src/components) cards/flat/{FlatAnalysisCard, BusstopInformationComponent, ResalePriceSection},
-│         map/FlatMapComponent.vue (Leaflet map), house/ (see HOUSE PLANNER)
+│         map/FlatMapComponent.vue (Leaflet map) · (apps/house/src/components) house/ (see HOUSE PLANNER)
 │
 ├── ANALYTICS (packages/shared/src/analytics/)
 │   ├── index.ts               — track() core; fetch POST to VITE_SERVER_BASE_URL/analytics/collect (contract v1: v, screen.{width,height,breakpoint S|M|CALENDAR|L, size small|medium|large}); system='fndom'
@@ -477,19 +493,21 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── UTILITIES
 │   ├── shared  — RouteUtils (isActivePath, used by the Top/Mobile/BottomTab navigation; isExternalPath), StorageUtils
 │   │     (localStorage wrapper; getVisitorSessionId() used by analytics), FileUtils, PasswordUtils, redact
-│   ├── main    — houseGeometry, furniturePartsGeometry, housePrint
+│   ├── house   — houseGeometry, furniturePartsGeometry, housePrint
 │   └── wedding — guestbook/ (see GUESTBOOK LOGIC)
 │
 ├── INTERFACES
 │   ├── main    — ResaleTransaction, BusstopInformation, BusRouteInformation, MrtStationInformation,
-│   │     BusArrivalTiming, OneMapResult, Camera, House, analytics (.model.ts)
+│   │     BusArrivalTiming, OneMapResult, Camera, analytics (.model.ts)
+│   ├── house   — House.model.ts
 │   ├── wedding — Guestbook.model.ts
 │   ├── budget  — ApplePayTransaction.model.ts
 │   └── shared  — forms/LoginForm.model.tsx
 │
 ├── CONSTANTS
 │   ├── shared  — ApiRoute, Breakpoint (S/M/L/CALENDAR), ContactLimits, Country (197 countries), Regex
-│   ├── main    — Roles (role definitions + GRANTABLE_ROLES), houseplan/
+│   ├── main    — Roles (role definitions + GRANTABLE_ROLES)
+│   ├── house   — houseplan/
 │   ├── budget  — ApplePayCategories
 │   └── wedding — Guestbook
 │
@@ -505,9 +523,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── Checked via the usePermission composable
 │
 └── ENVIRONMENTS (all from the repo root)
-    ├── Dev: npm run dev (awense.com) · npm run dev:wedding · npm run dev:budget
+    ├── Dev: npm run dev (awense.com) · npm run dev:house · npm run dev:wedding · npm run dev:budget
     ├── Build: npm run build (type check + vite build for each app, then one dist/) · npm run preview (main only)
-    └── Deploy: one Vercel project, root vercel.json (see THREE SITES)
+    └── Deploy: one Vercel project, root vercel.json (see FOUR SITES)
 ```
 
 ## Front page (route '/' on awense.com)
