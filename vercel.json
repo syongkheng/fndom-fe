@@ -1,4 +1,6 @@
 {
+  "buildCommand": "npm run build -w @fndom/main",
+  "outputDirectory": "apps/main/dist",
   "redirects": [
     {
       "source": "/g/:token",

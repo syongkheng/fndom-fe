@@ -1,0 +1,370 @@
+export default {
+  nav: {
+    login: 'Login',
+    profile: 'Profile',
+    home: 'Home',
+    logout: 'Logout',
+    applePay: 'Apple Pay',
+    ssKey: 'Siri Shortcuts',
+    house: 'House',
+    workbench: 'Workbench',
+    camera: 'Cameras',
+    admin: 'Admin',
+    analytics: 'Analytics',
+    toggleTheme: 'Toggle light / dark theme',
+    menu: 'Open menu',
+    menuTitle: 'Menu',
+    language: 'Language',
+  },
+  footer: {
+    tagline: 'Plan your home. Budget your life.',
+    allRights: 'All rights reserved',
+    betaBadge: 'Beta',
+    sections: {
+      modules: 'Modules',
+      personal: 'Personal',
+      plan: 'Plan',
+      general: 'General',
+    },
+    links: {
+      home: 'Home',
+      profile: 'Profile',
+      workbench: 'Workbench',
+      privacy: 'Privacy Policy',
+    },
+  },
+  profile: {
+    title: 'My Profile',
+    subtitle: 'Manage your personal information and account security',
+
+    avatar: {
+      change: 'Change photo',
+      hint: 'Click photo to upload',
+      updated: 'Profile photo updated.',
+      uploadFailed: 'Failed to upload photo.',
+    },
+
+    username: {
+      label: 'Username',
+      edit: 'Edit',
+      save: 'Save',
+      cancel: 'Cancel',
+      placeholder: 'Display name',
+      updated: 'Username updated.',
+      tooShort: 'Username must be at least 3 characters.',
+      taken: 'This username is already taken.',
+      failed: 'Failed to update username.',
+    },
+
+    country: {
+      label: 'Country',
+      select: 'Select country',
+      update: 'Update',
+      updated: 'Country updated.',
+      failed: 'Failed to update country.',
+    },
+
+    password: {
+      title: 'Change Password',
+      desc: 'Verify your current password before setting a new one.',
+      current: 'Current Password',
+      new: 'New Password',
+      confirm: 'Confirm Password',
+      verify: 'Verify',
+      verified: 'Verified',
+      incorrect: 'Incorrect password.',
+      verifyFailed: 'Could not verify password.',
+      mismatch: 'Passwords do not match.',
+      updated: 'Password changed.',
+      failed: 'Failed to change password.',
+    },
+
+    logout: {
+      title: 'Danger Zone',
+      button: 'Log out',
+      confirm: 'Are you sure you want to log out?',
+      cancel: 'Cancel',
+    },
+  },
+  auth: {
+    stepTitles: {
+      email: 'Login / Register',
+      register: 'Create account',
+      login: 'Welcome back',
+      verify: 'Verify your email',
+    },
+
+    eyebrow: {
+      email: 'Sign in or create account',
+      register: 'New account',
+      login: 'Welcome back',
+      verify: 'Verify your email',
+    },
+
+    emailChipChange: 'Change',
+    forgotPassword: 'Forgot password?',
+    forgotPasswordMessage: 'Password reset is not yet available. Please contact support.',
+
+    email: {
+      placeholder: 'Email address',
+    },
+
+    username: {
+      placeholder: 'Display name',
+    },
+
+    password: {
+      placeholder: 'Password',
+      requirements: {
+        length: 'At least 8 characters',
+        lowercase: 'One lowercase letter',
+        uppercase: 'One uppercase letter',
+        number: 'One number',
+        special: 'One special character',
+      },
+    },
+
+    verify: {
+      hint: 'A 6-digit code was sent to',
+      spamHint: "Don't see it? Check your spam or junk folder.",
+      resend: "Didn't receive it?",
+      resendAction: 'Resend code',
+      devHint: 'Dev mode: no email was sent. Enter 111111 to verify.',
+    },
+
+    back: {
+      useDifferentEmail: '← Use a different email',
+    },
+
+    buttons: {
+      continue: 'Continue',
+      checking: 'Checking...',
+      create: 'Create account',
+      creating: 'Creating account...',
+      login: 'Log in',
+      loggingIn: 'Logging in...',
+      verify: 'Verify',
+      verifying: 'Verifying...',
+    },
+
+    terms: {
+      email: 'By continuing, you agree to our',
+      register: 'By registering, you agree to our',
+      login: 'By logging in, you agree to our',
+      suffix: 'Terms and Conditions.',
+    },
+
+    errors: {
+      network: 'No internet connection. Please check your network.',
+      invalid_login_credentials: 'Incorrect email or password.',
+      email_not_verified: 'Please verify your email before logging in.',
+      email_already_registered: 'This email is already registered.',
+      username_already_taken: 'This username is already taken.',
+      weak_password: 'Password is too weak. Use at least 8 characters with uppercase, lowercase, a number, and a special character.',
+      registration_failed: 'Registration failed. Please try again.',
+      code_expired: "Your code has expired. Click 'Resend code' to get a new one.",
+      too_many_attempts: 'Too many attempts. Please try again later.',
+      max_verify_attempts: "Too many incorrect attempts. Click 'Resend code' for a new code.",
+      invalid_request_email: 'Please enter a valid email address.',
+      invalid_request_password: 'Password does not meet the requirements.',
+      invalid_request_username: 'Username is not valid.',
+      invalid_request_generic: 'One or more fields are invalid. Please review your input.',
+      unknown: 'Something went wrong. Please try again.',
+      login_failed: 'Login failed. Please try again.',
+      verify_failed: 'Verification failed. Please try again.',
+      resend_failed: 'Could not resend the code. Please try again.',
+      terms_required: 'You must agree to the terms and conditions.',
+      invalid_email_format: 'Please enter a valid email address.',
+      invalid_otp_format: 'Please enter the 6-digit code from your email.',
+    },
+
+    validation: {
+      password_required: 'Please input password',
+      password_requirements: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character',
+      identity_required: 'Please input username or email',
+      identity_min: 'Username must be at least 3 characters',
+      email_required: 'Please input email address',
+      email_invalid: 'Please input correct email address',
+      confirm_password_required: 'Please confirm password',
+      confirm_password_mismatch: 'Passwords do not match',
+      username_required: 'Please input username',
+      username_min: 'Username must be at least 3 characters',
+      terms_required: 'You must agree with the terms and conditions!',
+    },
+
+    success: {
+      login: 'Login successful',
+      register: 'Account created! Check your email for the verification code.',
+      verified: 'Email verified! Welcome.',
+      resent: 'A new code has been sent to your email.',
+      logged_out: 'Logged out successfully.',
+    },
+  },
+
+  common: {
+    confirm: 'Confirm',
+    save: 'Save',
+    delete: 'Delete',
+    loading: 'Loading…',
+    comingSoon: 'Page coming soon.',
+    cancel: 'Cancel',
+    back: 'Back',
+  },
+
+  toast: {
+    logoutSuccess: 'Logged out successfully.',
+    sessionExpired: 'Your session has expired. Please log in again.',
+
+    notLoggedIn: 'You are not logged in. Please log in.',
+    loginRequired: 'You must be logged in.',
+    accessDenied: 'Access denied.',
+
+
+    apiKeyCopied: 'API key copied to clipboard.',
+    apiKeyCopyFailed: 'Copy failed — please copy manually.',
+    apiKeyRotated: 'API key rotated. Save your new key.',
+    apiKeyRotateFailed: 'Failed to rotate API key.',
+
+    walletSelectAmount: 'Please select or enter an amount.',
+    walletTopupSuccess: 'Topped up {amount} successfully.',
+    walletTopupFailed: 'Top-up failed. Please try again.',
+
+    chatCopied: 'Copied.',
+    chatCopyFailed: 'Copy failed.',
+    chatSessionDeleted: 'Session deleted.',
+    chatFulfilled: 'Request fulfilled in {ms}ms',
+
+    adminTgUserAdded: 'User {userId} added.',
+    adminTgAddFailed: 'Failed to add admin.',
+    adminTgRemoved: 'Admin removed.',
+    adminTgRemoveFailed: 'Failed to remove admin.',
+    adminUsersLoadFailed: 'Failed to load users.',
+    adminRolesUpdated: 'Roles updated.',
+    adminRolesFailed: 'Failed to update roles.',
+
+    tgCopied: 'Copied: {text}',
+    tgTokenFailed: 'Failed to generate token.',
+    tgUploadSuccess: 'Uploaded — file sent to your Telegram DM.',
+    tgBotNotStarted: 'Open a private chat with the bot and send /start first, then retry.',
+    tgLinkFirst: 'Link your Telegram account first.',
+    tgLoadFailed: 'Failed to load media.',
+    tgNotFound: 'File not found or access denied.',
+    tgDownloadFailed: 'Failed to download.',
+    tgInvalidExpiry: 'Enter a valid number of days (0 = never).',
+    tgExpiryUpdated: 'Expiry updated.',
+    tgExpiryFailed: 'Failed to update expiry.',
+    tgDeleteSuccess: 'Deleted {id}.',
+    tgDeleteFailed: 'Failed to delete.',
+
+    ssKeyCopied: 'API key copied.',
+    ssKeyWarning: 'Save this key now — it will not be shown again.',
+    ssKeyFailed: 'Failed to generate API key.',
+    ssKeyRevoked: 'API key revoked.',
+
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    lastUpdated: 'Last updated: 25 December 2026',
+    summary: {
+      title: 'The short version',
+      i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
+      i2: 'We use your email address to verify your account and send security notices. No marketing.',
+      i3: 'We do not sell your data, show ads, or use third-party tracking scripts.',
+    },
+    intro:
+      'Awense (awense.com) is a small personal project for planning your home and budget. Awense Wedding (wedding.awense.com) is its digital wedding guestbook. This page covers both addresses: what personal data they collect, why, and what we do with it.',
+    contactForm: {
+      reveal: 'Question not answered above? Open the contact form',
+      gateBody:
+        'Most questions are answered in the sections above. Please check them first; we read every message ourselves, so replies can take several days.',
+      gateConfirm: 'I have read this policy and it does not answer my question',
+      emailLabel: 'Your email (for our reply)',
+      emailPlaceholder: "you{'@'}example.com",
+      messageLabel: 'Message',
+      messagePlaceholder: 'How can we help?',
+      honeypotLabel: 'Leave this field empty',
+      note: 'We only use your email address to reply to this message.',
+      send: 'Send message',
+      sending: 'Sending...',
+      sentTitle: 'Message sent',
+      sentBody: 'Thanks. We will reply to {email}.',
+      errors: {
+        emailRequired: 'Please enter your email so we can reply.',
+        emailInvalid: 'Please enter a valid email address.',
+        messageRequired: 'Please enter a message.',
+        messageTooShort: 'Please describe your request in at least {min} characters.',
+        tooMany: 'Too many messages. Please try again in 15 minutes.',
+        network: 'No internet connection. Please check your network.',
+        failed: 'Your message could not be sent. Please try again later.',
+      },
+    },
+    sections: {
+      analytics: {
+        title: 'IP address and analytics',
+        p1: 'When you use Awense, your browser sends small usage events to our server: page views, signing in, registering, verifying your email, signing out, opening a feature and some button clicks. Each event can include:',
+        i1: 'The page you are on and the page that referred you',
+        i2: 'Your screen size (to check the layout works on phones, tablets and desktops)',
+        i3: 'A random session ID created in your browser tab. It is kept in session storage and disappears when you close the tab.',
+        i4: 'Your IP address and browser user agent, added by our server from the request',
+        i5: 'Your username, if you are signed in',
+        p3: 'We use this to understand which features are used, count visitors and fix problems. Your IP address is also used to rate-limit requests (for example, too many login attempts) and appears in our server logs, which we use to investigate errors and abuse. Those logs record the address of each request without its query string, never the contents of what you send, and email addresses and phone numbers that appear in error messages are masked.',
+        p4: 'We do not use your IP address to build an advertising profile, and we do not sell or share it with anyone for marketing.',
+      },
+      email: {
+        title: 'Email address for verification',
+        p1: 'To create an account you give us an email address, a username and a password. We use your email address only to:',
+        i1: 'Send a 6-digit verification code when you register. The code expires after 15 minutes.',
+        i2: 'Sign you in to your account',
+        i3: 'Tell you when your password has been changed, so you can act if it was not you',
+        p2: 'We do not send newsletters or marketing emails, and we do not share your email address. Passwords and verification codes are stored only as one-way hashes, and email addresses are masked in our server logs.',
+        p3: 'Our emails are sent through Google Gmail, so Google processes each message in order to deliver it.',
+      },
+      cookies: {
+        title: 'Cookies and local storage',
+        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com and wedding.awense.com, so one sign-in covers both. We do not use advertising or tracking cookies.',
+        p2: 'Your browser storage also keeps your settings (theme, language), your dashboard layout and your house planner layout on your own device. Browser storage is separate for each address, so what is saved on awense.com is not carried over to wedding.awense.com, or the other way round. You can clear this at any time in your browser settings.',
+      },
+      content: {
+        title: 'What you save',
+        p1: 'Transactions and house plans you save are stored on our server, tied to your account. Only you can see them, unless you create a share link yourself.',
+      },
+      guestbook: {
+        title: 'Wedding digital guestbook',
+        p1: 'If you join a wedding guestbook by scanning its QR code or opening its link, you do not need an account. We store:',
+        i1: 'the nickname you choose, and your avatar (its styles and colours);',
+        i2: 'the messages you write for the screen; and',
+        i3: 'any note you write secretly for the couple.',
+        p2: 'The selfie is optional. It is read on your phone to suggest colours and is never uploaded or stored by us.',
+        p3: 'Your nickname, avatar and screen messages are shown on a large screen that people at the event can see. The person who created the guestbook (the organiser) can read, download and remove everything you send, including secret notes, which are never shown on the screen. As the site operator, we can also access everything that is stored.',
+        p4: 'We keep this until the organiser deletes it; there is no automatic deletion. A deleted entry is removed from the screen, the organiser page and downloads, but stays in our database until it is erased by hand. To have something removed, ask the organiser. Your phone keeps a key in its browser storage, one for each guestbook you join, so that you return to the same avatar.',
+        p5: 'If you create a guestbook, we also store its title, number of tables and settings, linked to your account.',
+      },
+      thirdParty: {
+        title: 'Third-party services',
+        p1: 'A few services receive data because your browser or our server talks to them directly. Our fonts are served from our own website, not from a font provider.',
+        i1: 'Vercel hosts this website, and Amazon Web Services hosts our server.',
+        i2: 'OpenStreetMap supplies the map tiles on map pages.',
+        i3: 'Telegram delivers messages sent through the contact form below to us.',
+        i4: 'Google Gmail delivers our emails.',
+      },
+      retention: {
+        title: 'How long we keep data',
+        p1: 'Your account details are kept while your account exists. Analytics events are kept only as long as they are useful for the purposes above. Server logs are kept for 7 days and then deleted automatically.',
+        p2: 'If you register but never verify your email, the unverified sign-up is released once the code expires, so the address can be registered again.',
+      },
+      choices: {
+        title: 'Your choices',
+        p1: 'You can ask us for a copy of your personal data, ask us to correct it, or ask us to delete your account and the data tied to it.',
+        p2: 'If you block analytics requests (for example, with a browser extension), the site keeps working normally.',
+      },
+      changes: {
+        title: 'Changes to this policy',
+        p1: 'If we change how we handle your data, we will update this page and the date at the top.',
+      },
+      contact: {
+        title: 'Contact',
+        p1: 'For any privacy question or request, first check the sections above. If your question is still not answered, use the contact form below and leave the email address you would like us to reply to. Your message is passed to us through Telegram and is not stored on our server; your email address is used only to reply to you.',
+      },
+    },
+  },
+}

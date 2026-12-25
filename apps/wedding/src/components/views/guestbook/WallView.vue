@@ -1,0 +1,472 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { ApiRoute } from '@shared/constants/ApiRoute'
+import { MOMENTS } from '@/constants/Guestbook'
+import type {
+  GuestbookCue,
+  GuestbookMoment,
+  GuestbookWallServerMessage,
+} from '@/interfaces/Guestbook.model'
+import { createDemo } from '@/utilities/guestbook/demo'
+import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
+import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
+import { WallModel } from '@/utilities/guestbook/wallModel'
+import {
+  aisle,
+  floorSpots,
+  frontRow,
+  layoutWorld,
+  type WorldLayout,
+  walls,
+} from '@/utilities/guestbook/world'
+
+const FRAME_MS = 1000 / 30
+const CONTROLS_MS = 3000
+
+/** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
+type Command = GuestbookCue | 'all'
+/** The bar's two rows, each with its keys: the day in order, then the screen's own controls. */
+const ROWS: { command: Command; key: string }[][] = [
+  MOMENTS.map((command, i) => ({ command, key: String(i + 1) })),
+  [
+    { command: 'lights', key: '0' },
+    { command: 'all', key: 'P' },
+    { command: 'stop', key: 'S' },
+  ],
+]
+const COMMANDS = ROWS.flat()
+const ALSO: Record<string, Command> = { l: 'lights', escape: 'stop' }
+
+const route = useRoute()
+const { t, tm, rt } = useI18n()
+
+const canvas = ref<HTMLCanvasElement | null>(null)
+const status = ref<SocketStatus>('connecting')
+const refused = ref(false)
+const ready = ref(false)
+const paused = ref(false)
+const controls = ref(true)
+const playing = ref<GuestbookMoment | null>(null)
+const evening = ref(false)
+
+const demo = computed(() => route.query.demo !== undefined)
+const key = computed(() => route.hash.slice(1))
+const problem = computed(() => {
+  if (demo.value) return ''
+  if (!key.value || refused.value) return t('guestbook.wall.badLink')
+  if (status.value !== 'open') {
+    return t(ready.value ? 'guestbook.wall.reconnecting' : 'guestbook.wall.connecting')
+  }
+  return ''
+})
+
+let model = new WallModel()
+let layout: WorldLayout | null = null
+let backdrop: HTMLCanvasElement | null = null
+let size = { width: 0, height: 0 }
+let ratio = 1
+let frame = 0
+let last = 0
+let demoTimer: ReturnType<typeof setInterval> | undefined
+let resizeTimer: ReturnType<typeof setTimeout> | undefined
+let controlsTimer: ReturnType<typeof setTimeout> | undefined
+let wakeLock: WakeLockSentinel | null = null
+let gone = false
+
+/** Chinese fonts arrive in slices, only when asked for by the characters that need them. */
+function loadFonts(text: string) {
+  void document.fonts?.load(`700 20px ${FONT}`, text).catch(() => {})
+}
+
+function receive(message: GuestbookWallServerMessage) {
+  model.apply(message)
+  if (message.type === 'snapshot') {
+    ready.value = true
+    loadFonts(
+      [
+        message.title,
+        ...message.guests.map((g) => g.nickname),
+        ...message.messages.map((m) => m.publicText),
+      ].join(''),
+    )
+  } else if (message.type === 'guest_joined' || message.type === 'guest_updated') {
+    loadFonts(message.guest.nickname)
+  } else if (message.type === 'message_added') {
+    loadFonts(message.message.publicText)
+  }
+  paused.value = model.state.isPaused
+  sync()
+  // a snapshot may be the first one for a new model (the link changed), which needs the layout too
+  if (layout && (message.type === 'snapshot' || layout.cells.length !== model.state.tableCount)) {
+    relayout()
+  }
+}
+
+const socket = createGuestbookSocket<GuestbookWallServerMessage>({
+  path: ApiRoute.GUESTBOOK.WS_WALL,
+  auth: () => ({ type: 'auth', key: key.value }),
+  onMessage: receive,
+  onStatus: (s) => (status.value = s),
+  onRefused: () => (refused.value = true),
+})
+
+function relayout() {
+  const el = canvas.value
+  if (!el) return
+  size = { width: el.clientWidth, height: el.clientHeight }
+  ratio = Math.min(window.devicePixelRatio || 1, 2)
+  el.width = Math.round(size.width * ratio)
+  el.height = Math.round(size.height * ratio)
+  layout = layoutWorld(model.state.tableCount, size.width, size.height)
+  model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
+  // the still parts are drawn once per size
+  backdrop = document.createElement('canvas')
+  backdrop.width = el.width
+  backdrop.height = el.height
+  const ctx = backdrop.getContext('2d')
+  if (!ctx) return
+  ctx.scale(ratio, ratio)
+  drawBackdrop(ctx, layout, size.width, size.height)
+}
+
+/** The scenery is repainted once a dragged window settles; until then the canvas just stretches. */
+function onResize() {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(relayout, 150)
+}
+
+function loop(now: number) {
+  frame = requestAnimationFrame(loop)
+  const elapsed = now - last
+  if (elapsed < FRAME_MS - 2) return
+  last = now
+  const ctx = canvas.value?.getContext('2d')
+  if (!ctx || !layout || !backdrop) return
+  // a hidden tab stops the loop; do not let the first frame back skip every bubble
+  model.tick(Math.min(elapsed, 250))
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(backdrop, 0, 0)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+  ctx.imageSmoothingEnabled = false
+  sync()
+  drawFrame(ctx, model, layout, size, now, {
+    welcome: t('guestbook.wall.welcome'),
+    hi: t('guestbook.wall.hi'),
+    say: (key, params) => t(`guestbook.wall.banner.${key}`, params ?? {}),
+  })
+}
+
+/** What the buttons and the screen reader say about the model, which is not reactive itself. */
+function sync() {
+  playing.value = model.director.moment
+  evening.value = model.director.evening
+}
+
+/** Picked here at the screen: it stays on this screen and nothing is sent. */
+function run(command: Command) {
+  if (command === 'all') model.playAll()
+  else model.play(command)
+  sync()
+}
+
+/** A tap that brought the hidden bar up: nobody meant whichever button turned out to be under it. */
+let revealing = false
+
+function onPointerDown() {
+  revealing = !controls.value
+  showControls()
+}
+
+/** A click must not leave the bar held open over the wall; keyboard focus keeps it. */
+function release(event: MouseEvent) {
+  if (event.detail) (event.currentTarget as HTMLElement).blur()
+}
+
+function press(event: MouseEvent, command: Command) {
+  release(event)
+  if (event.detail && revealing) return
+  run(command)
+  // the bar lies over the couple's way in, so it goes at once when a moment is picked by hand
+  if (event.detail && command !== 'lights' && command !== 'stop') hideControls()
+}
+
+function onFullscreen(event: MouseEvent) {
+  release(event)
+  if (event.detail && revealing) return
+  toggleFullscreen()
+}
+
+function onKey(event: KeyboardEvent) {
+  const pressed = event.key.toLowerCase()
+  const command =
+    event.metaKey || event.ctrlKey || event.altKey
+      ? undefined
+      : (ALSO[pressed] ?? COMMANDS.find(({ key }) => key.toLowerCase() === pressed)?.command)
+  // a shortcut plays without bringing the bar up over the wall; any other key brings it
+  if (!command) showControls()
+  else if (!event.repeat) run(command)
+}
+
+function start() {
+  socket.close()
+  clearInterval(demoTimer)
+  model = new WallModel()
+  refused.value = false
+  ready.value = false
+  if (demo.value) {
+    const list = (path: string) => (tm(path) as string[]).map((entry) => rt(entry))
+    const tables = Number(route.query.tables) || 12
+    const count = Math.min(50, Math.max(1, Math.round(tables)))
+    const guests = Number(route.query.guests)
+    const party = createDemo(
+      {
+        title: t('guestbook.demo.title'),
+        names: list('guestbook.demo.names'),
+        messages: list('guestbook.demo.messages'),
+      },
+      count,
+      Math.random,
+      guests > 0 ? Math.min(500, Math.round(guests)) : undefined,
+    )
+    status.value = 'open'
+    receive(party.snapshot)
+    // ?demo&show plays the whole day; ?demo&show=cake plays one moment of it
+    const show = route.query.show
+    if (show !== undefined) {
+      run(COMMANDS.find(({ command }) => command === show)?.command ?? 'all')
+    }
+    demoTimer = setInterval(() => receive(party.next()), 700)
+  } else if (key.value) {
+    socket.connect()
+  }
+}
+
+async function keepAwake() {
+  if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return
+  try {
+    wakeLock = await navigator.wakeLock.request('screen')
+  } catch {
+    // low battery or not allowed: the organiser can turn off sleep in the system settings
+  }
+}
+
+function showControls() {
+  controls.value = true
+  clearTimeout(controlsTimer)
+  controlsTimer = setTimeout(hideControls, CONTROLS_MS)
+}
+
+function hideControls() {
+  clearTimeout(controlsTimer)
+  controls.value = false
+}
+
+function toggleFullscreen() {
+  const change = document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen()
+  void change?.catch(() => {})
+}
+
+watch(
+  () => [route.hash, route.query.demo, route.query.tables, route.query.guests, route.query.show],
+  start,
+)
+
+onMounted(async () => {
+  window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', onKey)
+  document.addEventListener('visibilitychange', keepAwake)
+  void keepAwake()
+  showControls()
+  start()
+  await document.fonts?.ready
+  if (gone) return
+  relayout()
+  frame = requestAnimationFrame(loop)
+})
+
+onUnmounted(() => {
+  gone = true
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('keydown', onKey)
+  document.removeEventListener('visibilitychange', keepAwake)
+  cancelAnimationFrame(frame)
+  clearInterval(demoTimer)
+  clearTimeout(resizeTimer)
+  clearTimeout(controlsTimer)
+  socket.close()
+  void wakeLock?.release().catch(() => {})
+})
+</script>
+
+<template>
+  <div
+    class="wall"
+    :class="{ 'wall--idle': !controls }"
+    @pointermove="showControls"
+    @pointerdown="onPointerDown"
+  >
+    <canvas ref="canvas" class="wall-canvas" role="img" :aria-label="t('guestbook.name')" />
+    <p
+      v-if="problem"
+      class="wall-problem"
+      :class="{ 'wall-problem--small': ready && !refused }"
+      role="status"
+    >
+      {{ problem }}
+    </p>
+    <p v-if="paused" class="wall-paused" role="status">{{ t('guestbook.wall.paused') }}</p>
+    <p class="sr-only" aria-live="polite">
+      {{ playing ? t(`guestbook.moments.name.${playing}`) : '' }}
+    </p>
+    <div class="wall-bar" role="toolbar" :aria-label="t('guestbook.moments.heading')">
+      <div v-for="(row, index) in ROWS" :key="index" class="wall-row">
+        <button
+          v-for="{ command, key: shortcut } in row"
+          :key="command"
+          type="button"
+          class="wall-cue"
+          :aria-keyshortcuts="shortcut"
+          :aria-current="command === playing ? 'true' : undefined"
+          :aria-pressed="command === 'lights' ? evening : undefined"
+          @click="press($event, command)"
+        >
+          <kbd aria-hidden="true">{{ shortcut }}</kbd>
+          {{ t(`guestbook.moments.name.${command}`) }}
+        </button>
+        <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
+          {{ t('guestbook.wall.fullscreen') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.wall {
+  position: fixed;
+  inset: 0;
+  background: #161426;
+  overflow: hidden;
+}
+
+.wall--idle {
+  cursor: none;
+}
+
+.wall-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wall-problem,
+.wall-paused {
+  position: absolute;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 8, 20, 0.82);
+  color: #fbefe3;
+  font-weight: 700;
+}
+
+.wall-problem {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80vw;
+  text-align: center;
+}
+
+/* a short drop-out must not cover the party */
+.wall-problem--small {
+  top: 16px;
+  left: auto;
+  right: 16px;
+  transform: none;
+  font-size: 0.8rem;
+}
+
+.wall-paused {
+  top: 16px;
+  left: 16px;
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
+.wall-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 8, 20, 0.82);
+  transition: opacity 0.4s;
+}
+
+.wall-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wall--idle .wall-bar:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wall-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 239, 227, 0.1);
+  color: #fbefe3;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wall-cue:hover {
+  background: rgba(251, 239, 227, 0.22);
+}
+
+.wall-cue[aria-current],
+.wall-cue[aria-pressed='true'] {
+  background: #fbefe3;
+  color: #161426;
+}
+
+.wall-cue kbd {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>

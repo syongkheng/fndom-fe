@@ -1,0 +1,43 @@
+import { inject, type ComputedRef, type InjectionKey } from 'vue'
+
+export interface SiteLink {
+  key: string
+  labelKey: string
+  path: string
+}
+
+export interface SiteTab extends SiteLink {
+  icon: string
+}
+
+/**
+ * What one site puts into the shared shell: its name, and the links in the header, menu, tab bar and
+ * footer. Each app provides its own in main.ts.
+ */
+export interface SiteConfig {
+  /** Locale key of the site's name. Without one the header and footer show the AWENSE wordmark. */
+  nameKey?: string
+  /** Locale key of the line under the footer's brand. */
+  taglineKey?: string
+  /**
+   * What this visitor can see: the `header` links (also the numbered phone-menu entries) and the
+   * footer's "modules" column. Called from setup(), so it may use stores and composables.
+   */
+  useLinks: () => ComputedRef<{ header: SiteLink[]; modules: SiteLink[] }>
+  /** Unnumbered entries added to the phone menu. */
+  menu: SiteLink[]
+  /** Phone tab bar; an empty list hides it. */
+  tabs: SiteTab[]
+  /** Links above Profile and Privacy in the footer's "general" column. */
+  general: SiteLink[]
+  /** Runs when someone signs in or out. */
+  onAuthChange?: (signedIn: boolean) => void
+}
+
+export const SITE: InjectionKey<SiteConfig> = Symbol('site')
+
+export function useSite(): SiteConfig {
+  const site = inject(SITE)
+  if (!site) throw new Error('No site config: the app has to provide(SITE, ...) in its main.ts')
+  return site
+}
