@@ -14,7 +14,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── Maps: Leaflet (main only)
 │   ├── Charts: Chart.js (main's analytics, budget's statistics)
 │   ├── 3D: Three.js 0.187 (apps/house only; separate vendor-three chunk)
-│   ├── HTTP: Axios (auto-attaches JWT from localStorage)
+│   ├── HTTP: Axios (sends the httpOnly session cookie; adds the CSRF header on writes)
 │   ├── Deploy: one Vercel project serves every site, by host name (see FOUR SITES)
 │   ├── Tests: Vitest (`npm test`; root vitest.config.ts with projects main / house / wedding / budget / shared
 │   │     (<workspace>/src/**/__tests__) and repo (scripts/__tests__); never reads .env) · Playwright (`npm run test:e2e`; e2e/main,
@@ -46,7 +46,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
 ├── BOOT SEQUENCE (apps/<site>/src/main.ts → shared App.vue → AppInitializer.vue)
 │   ├── createApp → Pinia → Router → i18n → ElementPlus → provide(SITE, mainSite | houseSite | weddingSite | budgetSite) → mount
-│   └── AppInitializer: verify JWT → render app; calls the site's onAuthChange when sign-in changes
+│   └── AppInitializer: check the session cookie → render app; calls the site's onAuthChange when sign-in changes
 │
 ├── STYLING (packages/shared/src/assets; styles.ts lists the CSS in load order) — Blueprint / CAD (redesign)
 │   ├── base.css: palette (--vt-c-* → semantic --color-*, plus --color-primary/accent/danger/success,
@@ -192,7 +192,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       └── /flat                  flat → flat/HomeView
 │
 ├── ROUTE GUARDS (packages/shared/src/hooks/useRouteGuards.ts)
-│   ├── authGuard            — check JWT token present
+│   ├── authGuard            — ask the server if the session cookie is valid
 │   ├── systemR5Guard        — SYSTEM_R5 role required
 │   └── landingGuard         — unused
 │
@@ -229,7 +229,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
 │   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
 │   │         rotate links, CSV export built by the server).
-│   ├── authentication.ts   — (shared) login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
+│   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)
 │   ├── applepay.ts         — (budget) fetch/list Apple Pay transactions + updateCategory; reset() on sign-out
@@ -272,7 +272,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     Toolbar layout: one primary row (Arrange hammer / View eye mode toggle, picker, Rotate/Duplicate/Delete only while a piece is selected, undo/redo, save chip, Layouts, More); "More" is a popover (outside-click / Esc closes) grouped Tools / Plan / File + Shortcuts; view controls (mode-dependent: Arrange shows Fit/Zoom/Labels/Clearance/Measure, View shows 3D/Top/Eye presets + Fit/Zoom/Labels; Fit, Zoom, Labels, Clearance, Measure) live in components/house/ViewPanel.vue, an always-visible top-left stage overlay (no toggle; wraps into a strip on phones); wall-tool row appears below when active. Touch: one finger = drag/orbit, two fingers = pan OR pinch-zoom (scene.ts twoFingerLock locks to whichever the fingers do more of). Phones (<760px): ViewPanel collapses behind a "View" toggle (top-left, matchMedia), RoomLegend top-right, FurnitureMenu bottom-right (36vh max); all start collapsed.
 │   │   ├── SHARE LINKS + FURNITURE MENU (2026-11-09): public route `/house/view/:token` (name `house-view`, no guard) -> views/house/HouseSharedView.vue: fetches ApiRoute.HOUSE_SHARE.VIEW (qindom /house/view/:token, public), `store.viewShared(data)` shows it read-only in View (3D) mode (housePlan.readOnly: save() skipped, user's draft held in memory and restored by `leaveShared()` on unmount; houseLayouts autosave/updateCurrent are blocked while readOnly). "Share" toolbar button -> stores/houseShares.ts + components/house/ShareDialog.vue (login required; snapshot of layoutData() -> link; copy / list / revoke; ApiRoute.HOUSE_SHARE.*). components/house/FurnitureMenu.vue = bottom-right collapsible list of pieces grouped by room with W × D × H cm (same figures as the print sheet; click = select + zoom), mounted in BOTH HousePlannerView and HouseSharedView.
 │   │   ├── SAVED LAYOUTS (2026-11-04): stores/houseLayouts.ts + components/house/LayoutsDialog.vue ("Layouts" toolbar button)
-│   │   │     against ApiRoute.HOUSE_LAYOUT.* (qindom /house-layout, JWT). Save as new / update current / load (one undo step via
+│   │   │     against ApiRoute.HOUSE_LAYOUT.* (qindom /house-layout, signed in). Save as new / update current / load (one undo step via
 │   │   │     housePlan.applyLayout) / delete (inline confirm). Payload = housePlan.layoutData() (same as Export JSON). Logged out:
 │   │   │     dialog shows sign-in prompt; planner still uses localStorage. Cleared on sign-out.
 │   │   ├── QoL (2026-11-09): double-click / double-tap a piece (interaction.ts `registerTap`, 350 ms / 24 px, works for mouse + touch + after
@@ -477,11 +477,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── HOOKS (packages/shared/src/hooks/)
 │   ├── useRouteGuards.ts      — authGuard, systemR5Guard, landingGuard
 │   ├── useNav.ts              — redirectTo*, navigation helpers
-│   ├── useTokenVerification.ts — JWT validation on app init
+│   ├── useTokenVerification.ts — session check on app init
 │   └── useProfileManager.ts   — user profile management
 │
 ├── HTTP / API (packages/shared/src/interceptors/ + packages/shared/src/constants/ApiRoute.ts)
-│   ├── HttpClient.ts          — Axios + auto JWT Bearer header injection
+│   ├── HttpClient.ts          — Axios with the session cookie + CSRF header
 │   └── ApiRoute.ts            — all endpoint constants, in groups: AUTHENTICATE, PROFILE, LTA, ADMIN, CONTACT,
 │         ANALYTICS, TELEGRAM_LOG_SUBSCRIPTION, HOUSE_LAYOUT, HOUSE_SHARE, CAMERA, GUESTBOOK, APPLEPAY, TG_IMG,
 │         SS_KEY, DATA_GOV_SG
