@@ -1,6 +1,6 @@
 {
-  "buildCommand": "npm run build -w @fndom/main",
-  "outputDirectory": "apps/main/dist",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "redirects": [
     {
       "source": "/g/:token",
@@ -57,5 +57,12 @@
       "permanent": false
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "wedding.awense.com" } }],
+      "destination": "/sites/wedding.html"
+    },
+    { "source": "/(.*)", "destination": "/sites/main.html" }
+  ]
 }

@@ -10,11 +10,11 @@
   "scripts": {
     "dev": "code . && npm run dev -w @fndom/main --",
     "dev:wedding": "npm run dev -w @fndom/wedding --",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present && node scripts/assemble-dist.mjs",
     "preview": "npm run preview -w @fndom/main --",
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix",
-    "format": "prettier --write apps/*/src packages/*/src",
+    "format": "prettier --write apps/*/src packages/*/src scripts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

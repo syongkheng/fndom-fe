@@ -34,6 +34,8 @@ export default defineConfig({
       project('main', 'apps/main', { '@': here('./apps/main/src') }),
       project('wedding', 'apps/wedding', { '@': here('./apps/wedding/src') }),
       project('shared', 'packages/shared'),
+      // the deploy setup, vercel.json and the script that assembles dist/: plain Node, no app config
+      { test: { name: 'repo', environment: 'node', include: ['scripts/__tests__/**/*.test.ts'] } },
     ],
   },
 })

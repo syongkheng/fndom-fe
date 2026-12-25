@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv } from 'vite'
@@ -15,6 +16,9 @@ const repoRoot = here('../../')
  * `manualChunks` names the libraries that app ships, so an app never pulls in another's.
  */
 export function appConfig(appUrl: string, manualChunks: Record<string, string[]>) {
+  // the app's folder name ('main', 'wedding'): see build.assetsDir
+  const app = basename(fileURLToPath(new URL('.', appUrl)))
+
   return defineConfig(({ command, mode }) => {
     // Without it the site builds but cannot reach the API, so stop the deploy here.
     if (command === 'build' && !loadEnv(mode, repoRoot).VITE_SERVER_BASE_URL) {
@@ -36,6 +40,8 @@ export function appConfig(appUrl: string, manualChunks: Record<string, string[]>
       envDir: repoRoot,
       publicDir: here('./public'),
       build: {
+        // one folder per app, so the builds can share one dist/ (scripts/assemble-dist.mjs)
+        assetsDir: `assets/${app}`,
         chunkSizeWarningLimit: 1000,
         rollupOptions: { output: { manualChunks } },
       },
