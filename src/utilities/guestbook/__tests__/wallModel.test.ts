@@ -3,8 +3,8 @@ import { MOMENT_MS } from '@/constants/Guestbook'
 import { bubbleProgress } from '../bubbles'
 import { character } from '../cast'
 import { MARCH_FROM } from '../moments'
-import { WallModel } from '../wallModel'
-import { aisle, floorSpots, frontRow, inside, layoutWorld, walls } from '../world'
+import { WallModel, type WallActor } from '../wallModel'
+import { aisle, floorSpots, frontRow, inside, layoutWorld, stepsApart, walls } from '../world'
 
 const guest = (id: number) => ({
   id,
@@ -33,12 +33,12 @@ function loaded() {
 }
 
 describe('while the couple walk in', () => {
-  /** A wall this size with 60 guests, a few of them standing on the carpet. */
-  function party(width: number, height: number) {
+  /** A wall this size with this many guests, a dozen of them standing on the carpet. */
+  function party(width: number, height: number, count = 60) {
     const layout = layoutWorld(12, width, height)
     const model = new WallModel()
     model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
-    const guests = Array.from({ length: 60 }, (_, i) => guest(i + 1))
+    const guests = Array.from({ length: count }, (_, i) => guest(i + 1))
     model.apply({ type: 'snapshot', ...state, guests, messages: [] })
     for (let id = 1; id <= 12; id++) {
       model.actors.get(id)!.walkedTo = { x: 0.47 + id * 0.005, y: id * 0.08 }
@@ -97,15 +97,49 @@ describe('while the couple walk in', () => {
     expect(model.welcomed?.guest.id).toBe(99)
   })
 
+  // they all stood within a few steps, and would hide one another if sent to its edge
+  it.each([
+    [1512, 982, 60],
+    [1080, 1920, 60],
+    [1920, 1080, 200],
+    [320, 568, 60],
+  ])(
+    'has whoever was on it go where they can be seen (%i×%i, %i guests)',
+    (width, height, count) => {
+      const { model, onIt } = party(width, height, count)
+      const moved = onIt()
+      expect(moved.length).toBeGreaterThan(5)
+      model.apply({ type: 'cue', cue: 'march' })
+      play(model, MARCH_FROM)
+      // at least as far from anyone as people are who never moved
+      const room = (actor: WallActor) =>
+        Math.min(
+          ...[...model.actors.values()]
+            .filter((other) => other !== actor)
+            .map((other) => stepsApart(actor.position, other.position)),
+        )
+      const usual = Math.min(
+        ...[...model.actors.values()].filter((a) => !moved.includes(a)).map(room),
+      )
+      for (const actor of moved) {
+        expect(room(actor), `guest ${actor.guest.id}`).toBeGreaterThan(Math.min(1.4, usual * 0.9))
+        // with an arrow to find themselves by
+        expect(actor.pointRemaining).toBeGreaterThan(0)
+      }
+    },
+  )
+
   it('gives the carpet back afterwards', () => {
     const { model, onIt } = party(1512, 982)
     model.apply({ type: 'cue', cue: 'march' })
     play(model, MOMENT_MS.march)
     expect([model.director.moment, onIt()]).toEqual([null, []])
-    // whoever was moved off it is beside it, and can walk straight back
+    // nobody was sent far, and they can walk straight back
     const way = model.actors.get(1)!.position.x < 0.5 ? 'right' : 'left'
-    for (let i = 0; i < 3; i++) model.apply({ type: 'action', guestId: 1, action: way })
-    play(model, 1000)
+    for (let i = 0; i < 6 && !onIt().length; i++) {
+      model.apply({ type: 'action', guestId: 1, action: way })
+      play(model, 1000)
+    }
     expect(onIt().map(({ guest: who }) => who.id)).toEqual([1])
   })
 })

@@ -11,10 +11,7 @@ import PixelIcon from './PixelIcon.vue'
  * One card is chosen, and that is what is sent. It is a wish to begin with, so that one tap sends it;
  * writing something is for those who want to.
  */
-const emit = defineEmits<{ done: [wasSecret: boolean] }>()
-/** What they have written so far, which outlives this screen. */
-const own = defineModel<string>('own', { required: true })
-const secret = defineModel<string>('secret', { required: true })
+const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const store = useGuestbookGuestStore()
 
@@ -30,25 +27,36 @@ type Choice = (typeof WISHES)[number] | 'own' | 'secret'
 
 /** Whatever they had begun to write, or else a wish they have not sent yet. */
 function firstChoice(): Choice {
-  if (!isBlank(own.value)) return 'own'
-  if (!isBlank(secret.value)) return 'secret'
+  if (!isBlank(store.drafts.own)) return 'own'
+  if (!isBlank(store.drafts.secret)) return 'secret'
   const sent = store.me?.messages.map((m) => m.publicText)
   return ready.value.find(({ text }) => !sent?.includes(text))?.icon ?? 'own'
 }
 const choice = ref<Choice>(firstChoice())
 const isSecret = computed(() => choice.value === 'secret')
-const isWriting = computed(() => isSecret.value || choice.value === 'own')
+/** What they write themselves, if that is what they have chosen. */
+const written = computed(() =>
+  choice.value === 'own' || choice.value === 'secret' ? choice.value : null,
+)
 const draft = computed({
-  get: () => (isSecret.value ? secret : own).value,
-  set: (text) => ((isSecret.value ? secret : own).value = text),
+  get: () => (written.value ? store.drafts[written.value] : ''),
+  set: (text) => written.value && (store.drafts[written.value] = text),
 })
 const words = computed(() =>
   (ready.value.find(({ icon }) => icon === choice.value)?.text ?? draft.value).trim(),
 )
 
 const problem = ref<'empty' | 'long' | 'failed' | ''>('')
-const sending = ref(false)
-watch([choice, own, secret], () => (problem.value = ''))
+watch([choice, draft], () => (problem.value = ''))
+// the answer may be to a message sent from here before they left and came back
+watch(
+  () => store.outcome,
+  (outcome) => {
+    if (outcome === 'failed') problem.value = 'failed'
+    // on the next screen the character says what became of it
+    else if (outcome) emit('done')
+  },
+)
 
 const field = ref<{ focus: () => void } | null>(null)
 /** A tap goes straight on to writing; the arrow keys may only be passing by. */
@@ -72,25 +80,15 @@ const shut = computed(() => {
 })
 
 async function send() {
-  if (sending.value) return
+  if (store.sending) return
   if (isBlank(words.value) || left.value < 0) {
     problem.value = left.value < 0 ? 'long' : 'empty'
     return field.value?.focus()
   }
-  const written = isWriting.value && (isSecret.value ? secret : own)
-  const wasSecret = isSecret.value
-  sending.value = true
-  try {
-    // not sent if it turns out that they have been removed, and are starting over
-    if (!(await store.sendMessage(words.value, wasSecret))) return
-    if (written) written.value = ''
-    // on the next screen the character says what became of it
-    emit('done', wasSecret)
-  } catch {
-    problem.value = 'failed'
-  } finally {
-    sending.value = false
-  }
+  problem.value = ''
+  const draftSent = written.value
+  const sent = await store.sendMessage(words.value, isSecret.value)
+  if (sent && draftSent) store.drafts[draftSent] = ''
 }
 </script>
 
@@ -106,7 +104,7 @@ async function send() {
 
     <template v-if="shut">
       <p class="step-note" role="status" tabindex="-1" data-focus>{{ shut }}</p>
-      <button type="button" class="bp-btn bp-btn--primary" @click="emit('done', false)">
+      <button type="button" class="bp-btn bp-btn--primary" @click="emit('done')">
         {{ t('guestbook.wish.back') }}
       </button>
     </template>
@@ -128,12 +126,19 @@ async function send() {
         </label>
       </fieldset>
 
-      <label v-if="isWriting" class="wish-field">
+      <label v-if="written" class="wish-field">
         <span class="wish-label">
           {{ t(isSecret ? 'guestbook.wish.secretLabel' : 'guestbook.wish.ownLabel') }}
           <small :class="{ 'is-over': left < 0 }">{{ count }}</small>
         </span>
-        <el-input ref="field" v-model="draft" type="textarea" :rows="3" @focus="bringUp" />
+        <el-input
+          ref="field"
+          v-model="draft"
+          type="textarea"
+          :rows="3"
+          :readonly="store.sending"
+          @focus="bringUp"
+        />
       </label>
 
       <div class="step-bar">
@@ -141,11 +146,13 @@ async function send() {
           {{ problem && t(`guestbook.wish.${problem}`) }}
         </p>
         <div class="wish-end">
-          <button type="button" class="bp-btn" @click="emit('done', false)">
+          <button type="button" class="bp-btn" @click="emit('done')">
             {{ t('guestbook.wish.later') }}
           </button>
           <button type="submit" class="bp-btn bp-btn--primary">
-            {{ t(`guestbook.wish.${sending ? 'sending' : isSecret ? 'sendSecret' : 'send'}`) }}
+            {{
+              t(`guestbook.wish.${store.sending ? 'sending' : isSecret ? 'sendSecret' : 'send'}`)
+            }}
           </button>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import HttpClient from '@/interceptors/HttpClient'
 import { ApiRoute } from '@/constants/ApiRoute'
@@ -55,6 +55,13 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** What is playing on the wall, so a guest knows to look up. */
   const moment = ref<GuestbookMoment | null>(null)
   let momentTimer: ReturnType<typeof setTimeout> | undefined
+  /** What they have begun to write to the couple, until it is sent. */
+  const drafts = reactive({ own: '', secret: '' })
+  /** A message is on its way, whether or not they have left its form meanwhile. */
+  const sending = ref(false)
+  /** What became of it: up on the wall, kept as a secret, or not sent after all. */
+  const outcome = ref<'shown' | 'kept' | 'failed' | null>(null)
+  let outcomeTimer: ReturnType<typeof setTimeout> | undefined
 
   let joinToken = ''
   let guestbookId: number | null = null
@@ -125,9 +132,22 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     momentTimer = setTimeout(clearMoment, MOMENT_MS[cue])
   }
 
-  function forget() {
+  function settle(value: typeof outcome.value) {
+    clearTimeout(outcomeTimer)
+    outcome.value = value
+    // said for as long as a wish would be up
+    if (value === 'kept') outcomeTimer = setTimeout(() => settle(null), BUBBLE_MS)
+  }
+
+  /** There is nothing left to wait for or to say. */
+  function quiet() {
     clearGreetWait()
     clearMoment()
+    settle(null)
+  }
+
+  function forget() {
+    quiet()
     socket.close()
     guestToken = null
     me.value = null
@@ -179,8 +199,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   async function load(token: string) {
     socket.close()
     clearTimeout(retryTimer)
-    clearGreetWait()
-    clearMoment()
+    quiet()
     joinToken = token
     guestbookId = null
     guestToken = null
@@ -248,8 +267,11 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     }
   }
 
-  /** Whether it was sent; it is not if they had been removed, and have to start over. */
+  /** Whether it was sent. One at a time: they have only a few, and a second tap must not cost one. */
   async function sendMessage(text: string, isSecret: boolean): Promise<boolean> {
+    if (sending.value) return false
+    sending.value = true
+    settle(null)
     try {
       const res = await HttpClient.post(
         ApiRoute.GUESTBOOK.MESSAGES,
@@ -261,16 +283,22 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       if (me.value) me.value.messagesRemaining = data.messagesRemaining
       // it goes straight up on the wall, which ignores a greeting while it shows
       if (!isSecret) holdGreeting(BUBBLE_MS)
+      settle(isSecret ? 'kept' : 'shown')
       return true
     } catch (error) {
-      if (!(await handleRemoved(error))) throw error
+      // unless they had been removed, and are starting over
+      if (!(await handleRemoved(error))) settle('failed')
       return false
+    } finally {
+      sending.value = false
     }
   }
 
   function act(action: GuestbookAction) {
     socket.send({ type: 'action', action })
-    if (action === 'say_greeting') holdGreeting(GREET_COOLDOWN_MS)
+    if (action !== 'say_greeting') return
+    holdGreeting(GREET_COOLDOWN_MS)
+    settle(null)
   }
 
   function takeOver() {
@@ -288,8 +316,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   function disconnect() {
     left = true
     clearTimeout(retryTimer)
-    clearGreetWait()
-    clearMoment()
+    quiet()
+    drafts.own = drafts.secret = ''
     socket.close()
   }
 
@@ -302,6 +330,9 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     replaced,
     greetWait,
     moment,
+    drafts,
+    sending,
+    outcome,
     load,
     join,
     resumeStored,

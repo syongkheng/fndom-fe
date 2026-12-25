@@ -12,7 +12,16 @@ import type {
 import { HI_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
 import { Director } from './moments'
-import { crosses, doorSpot, inside, walkFloor, wayTo, type Area, type Point } from './world'
+import {
+  crosses,
+  doorSpot,
+  inside,
+  stepsApart,
+  walkFloor,
+  wayTo,
+  type Area,
+  type Point,
+} from './world'
 
 /** How long a name is sure to show after its guest moved, waved or spoke. */
 const NAME_MS = 6000
@@ -26,6 +35,8 @@ const HURRY_MS = 1500
 const STROLL = { x: 0.00012, y: 0.00025 }
 /** Well past the longest walk. */
 const GIVE_UP_MS = 40_000
+/** People this many steps from everyone else can be seen, if not in full. */
+const ELBOW_ROOM = 1.5
 
 export interface WallActor {
   guest: GuestbookGuest
@@ -203,16 +214,25 @@ export class WallModel {
     }
   }
 
-  /** Here come the couple: whoever is on the carpet steps off it, and nobody else sets out over it. */
+  /**
+   * Here come the couple: whoever is on the carpet goes to the nearest place with nobody about, or in a
+   * crowd to the one with the most room, so as not to be lost behind someone. An arrow shows them where.
+   */
   private makeWay(actor: WallActor): void {
     actor.strolling = false
-    const { x, y } = this.target(actor)
-    if (!this.aisle || !inside({ x, y }, this.aisle)) return
-    const { x: left, width } = this.aisle
-    const beside = { x: x < left + width / 2 ? left : left + width, y }
-    // there is a pond either side of the arch: up onto its bank
-    const pond = this.walls.find((wall) => inside(beside, wall))
-    actor.walkedTo = pond ? { x: beside.x, y: pond.y } : beside
+    const from = this.target(actor)
+    if (!this.aisle || !inside(from, this.aisle)) return
+    const others = [...this.actors.values()].filter((other) => other !== actor)
+    const taken = others.map((other) => this.target(other))
+    const [best] = this.spots
+      .map((spot) => ({
+        spot,
+        room: taken.reduce((room, place) => Math.min(room, stepsApart(spot, place)), ELBOW_ROOM),
+        away: stepsApart(from, spot),
+      }))
+      .sort((a, b) => b.room - a.room || a.away - b.away)
+    actor.walkedTo = best?.spot ?? null
+    actor.pointRemaining = POINT_MS
   }
 
   /** The arch's sign: each arrival in turn, leaving out whoever has been removed since. */

@@ -155,7 +155,7 @@ const clashes = (a: Box, b: Box) =>
 
 /** Places to try, in bubble widths and heights from straight above the speaker. */
 const SHIFTS_X = [0, -0.4, 0.4, -0.7, 0.7]
-const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2]
+const SHIFTS_Y = [0, -0.5, -1, -1.5, -2, 0.5, 1, 2, 3, 4]
 
 /** Where a bubble's tail sets out for its speaker, near enough to tell what it runs across. */
 const tailFrom = (box: Box, speaker: Point): Point => ({

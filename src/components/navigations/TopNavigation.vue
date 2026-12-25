@@ -174,6 +174,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
   border: none;
   border-radius: 999px;
   color: var(--color-text-secondary);
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }

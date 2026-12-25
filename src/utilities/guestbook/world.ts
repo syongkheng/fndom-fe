@@ -352,6 +352,10 @@ export function floorSpots(layout: WorldLayout): Point[] {
 
 const STEP = { x: 0.03, y: 0.045 }
 
+/** How many steps `b` is from `a`. */
+export const stepsApart = (a: Point, b: Point) =>
+  Math.sqrt(((a.x - b.x) / STEP.x) ** 2 + ((a.y - b.y) / STEP.y) ** 2)
+
 /** One step from `from` across the floor; `top` keeps a guest off the stage. */
 export function walkFloor(
   from: Point,

@@ -164,7 +164,7 @@ test.describe('guest phone', () => {
     const arrow = page.getByRole('button', { name: 'Move left' })
     const before = await arrow.boundingBox()
     tell({ type: 'cue', cue: 'march' })
-    await expect(page.getByText('The newlyweds are walking in.')).toBeVisible()
+    await expect(page.getByText('The newlyweds are here!')).toBeVisible()
     // nothing under a thumb moves to make room for the line
     expect(await arrow.boundingBox()).toEqual(before)
     await shot(page, 'guest-moment-march')
@@ -268,7 +268,7 @@ test.describe('guest phone', () => {
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await expect(page.getByRole('button', { name: 'Say hi' })).toBeEnabled()
     tell({ type: 'cue', cue: 'march' })
-    await expect(page.getByText('The newlyweds are walking in.')).toBeVisible()
+    await expect(page.getByText('The newlyweds are here!')).toBeVisible()
     await whole('play')
   })
 
@@ -404,6 +404,94 @@ test.describe('guest phone', () => {
     await arrive()
     await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
     expect(sent.filter((r) => r.path.endsWith('/messages'))).toHaveLength(1)
+  })
+
+  test('sends a message once, wherever they have got to when the answer comes', async ({
+    page,
+  }) => {
+    const { sent } = await stubApi(page)
+    /** What to do with the next message, once it is time. */
+    let answer: ((how: 'fallback' | 'abort') => void) | undefined
+    await page.route(`${API}/guestbook/me/messages`, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const how = await new Promise<'fallback' | 'abort'>((resolve) => (answer = resolve))
+      answer = undefined
+      return route[how]()
+    })
+    const settle = async (how: 'fallback' | 'abort') => {
+      await expect.poll(() => !!answer).toBe(true)
+      answer!(how)
+    }
+    const messages = () => sent.filter((r) => r.path.endsWith('/messages')).length
+    const says = page.getByRole('status')
+    await page.goto(`/g/${TOKEN}`)
+    await join(page, 'May')
+
+    // they leave while it is on its way, and hear about it where they are
+    await page.getByText('Secret note', { exact: true }).click()
+    await page.getByLabel('My secret note').fill('Love you lots')
+    await page.getByRole('button', { name: 'Send to the couple' }).click()
+    await page.getByRole('button', { name: 'Later' }).click()
+    await expect(says).toContainText('Walk me around!')
+    await settle('fallback')
+    await expect(says).toContainText('Your secret note is saved for the couple.')
+
+    // or come back before it has got there: they cannot send it again, and are taken on when it has
+    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await expect(page.getByLabel('My secret note')).toHaveCount(0)
+    await page.getByText('Write my own').click()
+    await page.getByLabel('My wish').fill('Be happy')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await page.goBack()
+    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await expect(page.getByLabel('My wish')).toHaveValue('Be happy')
+    await page.getByRole('button', { name: 'Sending…' }).click()
+    await settle('fallback')
+    await expect(says).toContainText('Your wish will pop up on the big screen')
+    expect(messages()).toBe(2)
+
+    // and if it never gets there, they are told, and nothing they wrote is lost
+    await page.getByRole('button', { name: 'New wish' }).click()
+    await page.getByText('Write my own').click()
+    await expect(page.getByLabel('My wish')).toHaveValue('')
+    await page.getByLabel('My wish').fill('Come and visit us')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await page.getByRole('button', { name: 'Later' }).click()
+    await settle('abort')
+    await expect(says).toContainText('That was not sent.')
+    await page.getByRole('button', { name: 'New wish' }).click()
+    await expect(page.getByLabel('My wish')).toHaveValue('Come and visit us')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await settle('abort')
+    await expect(page.getByRole('alert')).toHaveText('That was not sent. Please try again.')
+  })
+
+  test('stays on the page if the answer comes just as they leave the form', async ({ page }) => {
+    await stubApi(page)
+    // a phone that takes its time to go back
+    await page.addInitScript(() => {
+      const go = history.go.bind(history)
+      history.go = (by) => void setTimeout(() => go(by), 600)
+    })
+    let answer = () => {}
+    await page.route(`${API}/guestbook/me/messages`, async (route) => {
+      if (route.request().method() === 'POST') await new Promise<void>((ok) => (answer = ok))
+      return route.fallback()
+    })
+    await page.goto(`/g/${TOKEN}`)
+    await join(page, 'May')
+    const request = page.waitForRequest((r) => r.url().endsWith('/me/messages'))
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await request
+    await page.getByRole('button', { name: 'Later' }).click()
+    const answered = page.waitForResponse((r) => r.url().endsWith('/me/messages'))
+    answer()
+    await answered
+    await expect(page.getByRole('status')).toContainText('Your wish will pop up')
+    // long enough for a second step back
+    await page.waitForTimeout(900)
+    await expect(page).toHaveURL(`/g/${TOKEN}`)
+    await expect(page.getByRole('button', { name: 'New wish' })).toBeVisible()
   })
 
   test('a selfie fills in colours without being uploaded', async ({ page }) => {

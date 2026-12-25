@@ -117,7 +117,6 @@ watch(
   line-height: 1.3;
   /* the wording says where a new line starts */
   white-space: pre-line;
-  text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 

@@ -156,7 +156,7 @@ function pair(at: Point, gap: number, pose: Partial<Pose> = {}): Couple {
 
 /** The walk in: a moment for the guests to clear the carpet first, and an arrival to hold at the end. */
 export const MARCH_FROM = 1200
-export const MARCH_MS = MOMENT_MS.march - MARCH_FROM - 2400
+const MARCH_MS = MOMENT_MS.march - MARCH_FROM - 2400
 
 /** Hand in hand up the middle of the carpet, the whole way. */
 function march(t: number, m: Marks): Couple {

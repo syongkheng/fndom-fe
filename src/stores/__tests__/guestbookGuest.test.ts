@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, type AxiosResponse } from 'axios'
-import { MOMENT_MS } from '@/constants/Guestbook'
+import { BUBBLE_MS, MOMENT_MS } from '@/constants/Guestbook'
 
 const { get, post, connect, wire } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -155,27 +155,67 @@ describe('guestbook guest store', () => {
     expect(await store.sendMessage('Between us', true)).toBe(true)
     expect(post.mock.calls[0][1]).toEqual({ publicText: '', privateText: 'Between us' })
     // there is nothing of theirs on the screen to wait for
-    expect(store.greetWait).toBe(0)
+    expect([store.outcome, store.greetWait]).toEqual(['kept', 0])
 
     post.mockReturnValueOnce(reply(2))
     expect(await store.sendMessage('Be happy', false)).toBe(true)
     expect(post.mock.calls[1][1]).toEqual({ publicText: 'Be happy', privateText: '' })
+    expect(store.outcome).toBe('shown')
     expect(store.greetWait).toBeGreaterThan(0)
     expect([store.me?.messages.length, store.me?.messagesRemaining]).toEqual([2, 1])
     store.disconnect()
   })
 
-  it('does not say a message was sent if its guest had been removed', async () => {
+  it('says that a secret note is kept for a while, or until they show their wish', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    post.mockImplementation(() => ok({ message: { id: 1 }, messagesRemaining: 2 }))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    await store.sendMessage('Between us', true)
+    vi.advanceTimersByTime(BUBBLE_MS - 1)
+    expect(store.outcome).toBe('kept')
+    vi.advanceTimersByTime(1)
+    expect(store.outcome).toBeNull()
+    await store.sendMessage('Between us', true)
+    store.act('say_hi')
+    expect(store.outcome).toBe('kept')
+    store.act('say_greeting')
+    expect(store.outcome).toBeNull()
+    store.disconnect()
+    vi.useRealTimers()
+  })
+
+  it('sends one message at a time, however often it is asked to', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    let answer = (_: unknown) => {}
+    post.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const first = store.sendMessage('Be happy', false)
+    expect(store.sending).toBe(true)
+    expect(await store.sendMessage('Be happy', false)).toBe(false)
+    expect(post).toHaveBeenCalledTimes(1)
+    answer({ data: { data: { message: { id: 1 }, messagesRemaining: 2 } } })
+    expect(await first).toBe(true)
+    expect([store.sending, store.outcome]).toEqual([false, 'shown'])
+    store.disconnect()
+  })
+
+  it('knows that a message was not sent, unless its guest had been removed', async () => {
     store_({ 5: session('tok') })
     get.mockReturnValueOnce(ok(me())).mockReturnValueOnce(ok(info))
     const store = useGuestbookGuestStore()
     await store.load('join')
+    post.mockRejectedValueOnce(failure(500))
+    expect(await store.sendMessage('Hello?', false)).toBe(false)
+    expect([store.sending, store.outcome]).toEqual([false, 'failed'])
+    // these are starting over
     post.mockRejectedValueOnce(failure(401))
     expect(await store.sendMessage('Hello?', false)).toBe(false)
-    expect(store.phase).toBe('join')
-    // anything else that goes wrong is for the form to tell
-    post.mockRejectedValueOnce(failure(500))
-    await expect(store.sendMessage('Hello?', false)).rejects.toThrow()
+    expect([store.phase, store.outcome]).toEqual(['join', null])
   })
 
   it('says what is playing on the screen, for as long as it plays', async () => {

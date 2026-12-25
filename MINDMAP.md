@@ -206,7 +206,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │     4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
-│     wheeled over). Both are unit-tested.
+│     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
+│     whoever is on it goes to the nearest free place, and newcomers appear in theirs. All unit-tested.
 │   Wall art (all original, code-drawn): painted in ART PIXELS (garden.pixel screen px each) and blown up
 │     unsmoothed, so keep to whole squares via paint.brush — no canvas arcs/ellipses in scenery.
 │     palette (colour ramps), flora (foliage, roses, cypresses, hedges), stonework (balustrades, urns, steps,
@@ -218,12 +219,13 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus)
 │     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
 │     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
 │     Notes are put away for the march-in, first dance and photo (director.holdsNotes); in other moments they keep
-│     off one fixed area (moments.coupleArea, a `firm` obstacle: it also moves notes already up). Guests walk
-│     aside at a set pace (festivities.sidle). Screens under ~430px high (~570px past 24 tables) paint at 1x.
+│     off one fixed area (moments.coupleArea, a `firm` obstacle: it also moves notes already up).
+│     Screens under ~430px high (~570px past 24 tables) paint at 1x.
 │
 ├── STORES (src/stores/)  — 11 Pinia stores
 │   ├── guestbookGuest.ts   — guest phone: phases (join/live/closed/invalid), one stored session
-│   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone.
+│   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
+│   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
 │   ├── guestbookAdmin.ts   — owner: own guestbook list, create/delete, the one on screen (guests, messages,
 │   │         rotate links, CSV export built by the server).
 │   ├── authentication.ts   — login, register, OTP verify, logout, JWT; exposes rules + registerRules (computed, locale-reactive)
