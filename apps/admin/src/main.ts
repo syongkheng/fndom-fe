@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 
 import App from '@shared/App.vue'
 import router from './router'
+import { installStepUp } from './interceptors/stepUp'
 import ElementPlus from 'element-plus'
 import '@shared/assets/styles'
 
@@ -17,6 +18,7 @@ disableAnalytics()
 const app = createApp(App)
 
 app.use(createPinia())
+installStepUp(router)
 app.use(router)
 app.use(i18n)
 

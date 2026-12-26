@@ -28,6 +28,9 @@ export const ApiRoute = {
     UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
     REQUEST_LOGS: `/auth/admin/request-logs`,
     REQUEST_LOG_SUMMARY: `/auth/admin/request-logs/summary`,
+    /** The emailed code before any owner page: ask for it, then trade it for a token. */
+    STEP_UP_REQUEST: `/auth/admin/step-up/request`,
+    STEP_UP_VERIFY: `/auth/admin/step-up/verify`,
     /** GET lists, POST adds. */
     DOMAINS: `/domains`,
     DELETE_DOMAIN: (name: string) => `/domains/${encodeURIComponent(name)}/delete`,

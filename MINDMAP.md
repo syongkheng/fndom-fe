@@ -36,8 +36,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     components/{views/{home,applepay,ss-key}, applepay/SetupGuide.vue}, stores/{applepay,ssApiKey},
 │   │     constants/ApplePayCategories, interfaces/ApplePayTransaction, locales/, assets/applepay-setup/}
 │   ├── apps/admin       (@fndom/admin)   admin.awense.com: index.html (noindex), src/{main.ts, i18n.ts, site.ts,
-│   │     router/, components/views/{home,logs,users,analytics,tools}/, composables/useOwner, stores/analytics,
-│   │     constants/Roles, interfaces/{analytics,requestLog,user}.model, locales/}
+│   │     router/, components/views/{home,unlock,logs,users,domains,analytics,tools}/, composables/useOwner,
+│   │     stores/{analytics,stepUp}, interceptors/stepUp, utilities/redirect, constants/Roles,
+│   │     interfaces/{analytics,domain,requestLog,user}.model, locales/}
 │   ├── packages/shared  (@fndom/shared)  vite.base.ts, public/ (favicon, logo, map marker), src/{App.vue,
 │   │     AppInitializer.vue, i18n.ts, site.ts, router/sharedRoutes.ts, components/, composables/, hooks/,
 │   │     interceptors/, analytics/, stores/, constants/, utilities/, validations/, interfaces/, assets/, locales/}
@@ -98,6 +99,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Sends no analytics (main.ts disableAnalytics()), noindex, no tab bar (`html.site-admin`). Signing in by
 │   │     dialog brings no roles, so site.ts onAuthChange calls composables/useOwner.loadRoles(); signing out
 │   │     empties the analytics store and leaves an owner page. The server checks the role on every request.
+│   │     STEP-UP: owner pages also need an emailed 6-digit code. Their guard sends the owner to
+│   │     `/unlock?redirect=` (views/unlock/UnlockView, same-app paths only) before any admin request. The token
+│   │     (stores/stepUp) is in memory only, so a reload or new tab asks again; interceptors/stepUp.ts adds
+│   │     `X-Admin-Step-Up` to API requests only and returns to /unlock on 403 `admin_step_up_required`.
+│   │     Sign-out drops it. Code by button press only (POST /auth/admin/step-up/request, then /verify).
 │   │     awense.com's old /admin and /analytics addresses redirect here (/admin and /admin/users → /users).
 │   ├── awense.com (apps/main): no guestbook pages at all. vercel.json `redirects` (host-matched: awense.com,
 │   │     www, fndom-fe.vercel.app) send /g/:token, /guestbook and /guestbook/* to the same path on
@@ -197,6 +203,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       ├── /workbench             workbench → WorkbenchView
 │       ├── /flat                  flat → flat/HomeView
 │       └── (admin) /logs, /users, /domains, /analytics[/:systemKey], /analytics-access, /tg-image, /telegram-log-subscriptions
+│           (admin also needs the emailed-code unlock at /unlock, see BOOT SEQUENCE)
 │
 ├── ROUTE GUARDS (packages/shared/src/hooks/useRouteGuards.ts)
 │   ├── authGuard            — ask the server if the session cookie is valid
@@ -531,7 +538,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 └── ENVIRONMENTS (all from the repo root)
     ├── Dev: npm run dev (awense.com) · npm run dev:house · npm run dev:wedding · npm run dev:budget · npm run dev:admin
     ├── Build: npm run build (type check + vite build for each app, then one dist/) · npm run preview (main only)
-    └── Deploy: one Vercel project, root vercel.json (see FIVE SITES)
+    └── Deploy: one Vercel project, root vercel.json (see FIVE SITES). Every response carries
+        `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`
 ```
 
 ## Front page (route '/' on awense.com)
