@@ -5,8 +5,8 @@
  */
 import { MOMENT_MS } from '@/constants/Guestbook'
 import { cakeArt, TOWER_RIM } from './banquet'
-import { HAND as COUPLE_HAND, KNIFE_HAND } from './couple'
-import { ribbon, sign, STATIONERY, TITLE_FONT } from './lettering'
+import { COUPLE_WIDTH, HAND as COUPLE_HAND, KNIFE_HAND } from './couple'
+import { ribbon, sign, signWidth, STATIONERY, TITLE_FONT } from './lettering'
 import {
   cakeAt,
   cutting,
@@ -698,6 +698,21 @@ export interface Words {
   catcherName: string | null
 }
 
+/** The type size of what is counted down and held up. */
+const bigType = ({ width, height }: Show['size']) =>
+  Math.round(Math.max(20, Math.min(height * 0.048, width * 0.05)))
+
+export const vowSize = (size: Show['size']) => Math.round(bigType(size) * 0.62)
+
+/**
+ * The middle of a partner's "I do!", `width` screen pixels wide: out to their side and level with
+ * their body, so it is over neither their faces nor the ribbon.
+ */
+export const vowAt = (partner: Point, side: -1 | 1, u: number, width: number): Point => ({
+  x: (partner.x + side * (COUPLE_WIDTH / 2 + 2)) * u + (side * width) / 2,
+  y: (partner.y - 22) * u,
+})
+
 /**
  * The group photo's flash and print, the countdown, the ribbon and the vows. There is one ribbon, at
  * `at`: it says the moment's headline, and the couple's names when there is none.
@@ -706,7 +721,7 @@ export function drawHeadline(show: Show, words: Words, at: { y: number; size: nu
   const { ctx, u, size, director, couple, still } = show
   const { moment, elapsed: t } = director
   if (!moment) print = null
-  const big = Math.round(Math.max(20, Math.min(size.height * 0.048, size.width * 0.05)))
+  const big = bigType(size)
   const pop = (x: number, y: number, since: number, draw: () => void) => {
     const share = still ? 1 : ramp(since, 0, 260)
     ctx.save()
@@ -753,15 +768,17 @@ export function drawHeadline(show: Show, words: Words, at: { y: number; size: nu
   pop(size.width / 2, at.y, line ? t - line.from : Infinity, draw)
 
   if (moment === 'rings') {
-    const small = Math.round(big * 0.62)
+    const small = vowSize(size)
+    const lines = [words.say('iDo')]
+    const widest = size.width * 0.3
+    const width = signWidth(ctx, lines, small, widest)
     for (const [partner, side, from] of [
       [couple.bride, -1, 5000],
       [couple.groom, 1, 6300],
     ] as const) {
       if (t < from || t > MOMENT_MS.rings - 700) continue
-      pop((partner.x + side * 27) * u, (partner.y - 50) * u, t - from, () =>
-        sign(ctx, [words.say('iDo')], 0, 0, small, size.width * 0.3),
-      )
+      const { x, y } = vowAt(partner, side, u, width)
+      pop(x, y, t - from, () => sign(ctx, lines, 0, 0, small, widest))
     }
   }
 }

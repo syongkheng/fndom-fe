@@ -70,6 +70,18 @@ export function ribbon(
   ctx.fillText(text, x, y + 1, maxWidth)
 }
 
+/** Sets the type for a sign's rows, and gives its width. */
+export function signWidth(
+  ctx: CanvasRenderingContext2D,
+  lines: string[],
+  size: number,
+  maxWidth: number,
+): number {
+  ctx.font = `700 ${size}px ${TITLE_FONT}`
+  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width))
+  return Math.min(maxWidth, widest) + size * 1.2
+}
+
 /** A small cream sign with a gilt edge, a row for each of `lines`, centred on (`x`, `y`). */
 export function sign(
   ctx: CanvasRenderingContext2D,
@@ -79,11 +91,9 @@ export function sign(
   size: number,
   maxWidth: number,
 ): void {
-  ctx.font = `700 ${size}px ${TITLE_FONT}`
+  const width = signWidth(ctx, lines, size, maxWidth)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width))
-  const width = Math.min(maxWidth, widest) + size * 1.2
   const height = size * (1.45 + (lines.length - 1) * 1.2)
   ctx.fillStyle = STATIONERY.gilt
   roundBox(ctx, { x: x - width / 2, y: y - height / 2, width, height }, size * 0.35)

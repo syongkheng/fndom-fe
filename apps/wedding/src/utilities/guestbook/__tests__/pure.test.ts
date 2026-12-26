@@ -20,13 +20,14 @@ import {
   uncrowdedNames,
 } from '../bubbles'
 import { character, characters, EVERYONE } from '../cast'
-import { COUPLE_HEIGHT } from '../couple'
+import { COUPLE_HEIGHT, COUPLE_WIDTH } from '../couple'
 import { createDemo } from '../demo'
 import { archBox, paintEntrance } from '../entrance'
 import { paintGarden, pavilionBox, pixel } from '../garden'
 import { ICON_SIZE, iconPixels, type IconName } from '../icons'
+import { vowAt, vowSize } from '../festivities'
 import { joinLink, wallLink } from '../links'
-import { marks } from '../moments'
+import { coupleAt, marks } from '../moments'
 import { brush, noise } from '../paint'
 import { redactPath } from '@shared/utilities/redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
@@ -371,6 +372,34 @@ describe('standing places', () => {
     expect(y - size * 0.75).toBe(layout.stage.y)
     // its tails hang a little lower than its face
     expect(y + size * 1.09).toBeLessThan((marks(layout).home.y - COUPLE_HEIGHT) * u)
+  })
+
+  it.each([
+    [1920, 1080],
+    [1512, 982],
+    [3840, 2160],
+    [2560, 720],
+    [1280, 720],
+    [1280, 360],
+    [844, 390],
+    [568, 320],
+  ])('holds up "I do!" below the ribbon and beside the couple (%i×%i)', (width, height) => {
+    const layout = layoutWorld(12, width, height)
+    const u = pixel(layout)
+    const { y, size } = namesRibbon(layout)
+    const { bride, groom } = coupleAt('rings', 6500, marks(layout))
+    const small = vowSize(layout)
+    const wide = small * 4
+    for (const [partner, side] of [
+      [bride, -1],
+      [groom, 1],
+    ] as const) {
+      const at = vowAt(partner, side, u, wide)
+      // a one-row sign is 1.45 times its type high
+      expect(at.y - small * 0.725).toBeGreaterThan(y + size * 1.09)
+      const inner = at.x - (side * wide) / 2
+      expect(side * (inner - partner.x * u)).toBeGreaterThan((COUPLE_WIDTH / 2) * u)
+    }
   })
 
   it('spreads the first guests across the whole floor', () => {
