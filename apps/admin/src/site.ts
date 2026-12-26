@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import type { SiteConfig, SiteLink } from '@shared/site'
 import { loadRoles, useOwner } from '@/composables/useOwner'
 import { useAnalyticsStore } from '@/stores/analytics'
+import { useStepUpStore } from '@/stores/stepUp'
 import router from '@/router'
 
 const LOGS: SiteLink = { key: 'logs', labelKey: 'nav.logs', path: '/logs' }
@@ -28,6 +29,7 @@ export const adminSite: SiteConfig = {
     }
     // nothing of the owner's stays on screen or in memory after signing out
     useAnalyticsStore().reset()
+    useStepUpStore().clear()
     if (router.currentRoute.value.meta.ownerOnly) void router.replace('/')
   },
 }

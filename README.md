@@ -23,6 +23,12 @@ One Vercel project serves every site, and a merge to `master` deploys it. The ro
 every other host awense.com. The old `/admin` and `/analytics` pages on awense.com redirect there. Old house
 planner, guestbook, Apple Pay and API key links on awense.com redirect to their new sites.
 
+The admin tools also ask for a 6-digit code emailed to the owner's account, again after a reload, in a new tab or
+after 12 hours. The API enforces it (qindom `src/auth/README.md`); in development no email is sent and `111111`
+works. There is no bypass: if the server can't send email, the tools stay shut until that is fixed.
+
+No page of any site may be shown in a frame on another page (`headers` in `vercel.json`).
+
 The admin site's Domains page adds and removes awense.com subdomains on Vercel and Cloudflare for you. A new one
 shows awense.com until `vercel.json` gets a rewrite for it.
 
