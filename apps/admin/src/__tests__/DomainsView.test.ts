@@ -188,11 +188,8 @@ describe('DomainsView', () => {
     data: { data: { name: 'couple', hostname: 'couple.awense.com', vercel, cloudflare } },
   })
 
-  it('finishes a half-done removal by removing, even after a reload', async () => {
-    http.post.mockResolvedValue(answer('failed', 'done'))
-    await open()
-    await wrapper!.find('.remove').trigger('click')
-    await flushPromises()
+  /** Types the name into the open dialog, waits out the pause and confirms. */
+  const confirmRemoval = async () => {
     const input = document.body.querySelector<HTMLInputElement>('.confirm-remove input')!
     input.value = 'couple'
     input.dispatchEvent(new Event('input'))
@@ -200,6 +197,14 @@ describe('DomainsView', () => {
     await flushPromises()
     button(t('admin.domains.confirmRemove')).click()
     await flushPromises()
+  }
+
+  it('finishes a half-done removal by removing, even after a reload', async () => {
+    http.post.mockResolvedValue(answer('failed', 'done'))
+    await open()
+    await wrapper!.find('.remove').trigger('click')
+    await flushPromises()
+    await confirmRemoval()
 
     wrapper!.unmount()
     document.body.innerHTML = ''
@@ -211,6 +216,9 @@ describe('DomainsView', () => {
     http.post.mockResolvedValue(answer('done', 'done'))
     await wrapper!.find('.finish').trigger('click')
     await flushPromises()
+    // the same typed confirmation as any other removal
+    expect(http.post).not.toHaveBeenCalled()
+    await confirmRemoval()
     expect(http.post).toHaveBeenCalledExactlyOnceWith(ApiRoute.ADMIN.DELETE_DOMAIN('couple'), {})
     expect(wrapper!.find('.finish').text()).toBe(t('admin.domains.finish.add'))
   })

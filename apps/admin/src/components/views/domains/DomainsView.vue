@@ -142,6 +142,12 @@ function unfinished(domain: Domain): Action | null {
   return domain.vercel === 'missing' || domain.cloudflare === 'missing' ? 'add' : null
 }
 
+/** Finishing a removal takes a site down, so it asks for the name like any other removal. */
+function finish(domain: Domain) {
+  if (unfinished(domain) === 'remove') askToRemove(domain)
+  else void change('add', domain.name)
+}
+
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(armTimer))
 </script>
@@ -248,7 +254,7 @@ onBeforeUnmount(() => clearTimeout(armTimer))
               v-if="unfinished(domain)"
               class="finish"
               :disabled="!!busy"
-              @click="change(unfinished(domain)!, domain.name)"
+              @click="finish(domain)"
             >
               {{ t(`admin.domains.finish.${unfinished(domain)}`) }}
             </el-button>
