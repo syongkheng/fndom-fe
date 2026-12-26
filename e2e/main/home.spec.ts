@@ -29,6 +29,15 @@ test('a signed-out visitor is told what the three sites are', async ({ page }) =
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+test('the footer opens the privacy policy at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/')
+  await page.locator('footer').getByRole('button', { name: 'Privacy Policy' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('a signed-in visitor gets their sites, not the explanation', async ({ page }) => {
   await page.route('http://api.test.invalid/**', (route) => {
     const headers = {
