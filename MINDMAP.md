@@ -217,7 +217,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     table with chairs, one cached image each), ambient (petals, butterflies/fireflies, lights; off for reduced motion).
 │   The couple and the day: couple (bride/groom sprites by pose), banquet (cake, champagne tower, lanterns),
 │     festivities (what each moment draws: props, effects, guests' cheers, headlines, photo print), night (the
-│     evening overlay with lamp pools), lettering (ribbon and signs). A new moment = MOMENTS/MOMENT_MS, a case
+│     evening overlay with lamp pools), lettering (ribbon and signs; one ribbon at the top of the screen says the
+│     couple's names, or a moment's headline in their place). A new moment = MOMENTS/MOMENT_MS, a case
 │     in moments.coupleAt + festivities, a locale name/phone line, and the same id in qindom's GUESTBOOK_CUES.
 │     Notes are put away for the march-in, first dance and photo (director.holdsNotes); in other moments they keep
 │     off one fixed area (moments.coupleArea, a `firm` obstacle: it also moves notes already up).

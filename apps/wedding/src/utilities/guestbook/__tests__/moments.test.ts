@@ -342,7 +342,7 @@ describe('what each moment paints', () => {
         marks: stage,
         couple: coupleAt(moment, t, stage),
         ground: layout.floor.y / u,
-        namesFoot: 270,
+        coupleFoot: 270,
         still: false,
         timeMs: t,
       }

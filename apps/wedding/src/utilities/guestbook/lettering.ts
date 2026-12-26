@@ -35,12 +35,6 @@ function fitRibbon(
 
 type Ribbon = [text: string, x: number, y: number, size: number, maxWidth: number]
 
-/** The room a ribbon's face takes. */
-export function ribbonBox(ctx: CanvasRenderingContext2D, ...[text, x, y, size, max]: Ribbon): Box {
-  const width = fitRibbon(ctx, text, size, max)
-  return { x: x - width / 2, y: y - size * 0.75, width, height: size * 1.5 }
-}
-
 /** Words on a cream ribbon with forked tails, centred on (`x`, `y`). */
 export function ribbon(
   ctx: CanvasRenderingContext2D,

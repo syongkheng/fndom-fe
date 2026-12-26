@@ -130,11 +130,11 @@ export const pixel = ({ stage }: Pick<WorldLayout, 'stage'>) =>
 /** How far down the screen the couple stand: at the foot of the rotunda. */
 const coupleFeet = (stage: WorldLayout['stage']) => stage.y + stage.height * 0.88
 
-/** The ribbon with the couple's names: just above the floor, or below their feet where that is lower. */
-export function namesRibbon({ stage, floor }: WorldLayout) {
+/** The ribbon with the couple's names, or a moment's headline: at the top of the screen, over them. */
+export function namesRibbon({ stage }: WorldLayout) {
   // type follows the narrower side, so a tall screen is not all lettering
   const size = Math.round(Math.max(18, Math.min(stage.height * 0.12, stage.width * 0.06)))
-  return { size, y: Math.max(floor.y - size * 0.78, coupleFeet(stage) + size * 0.7) }
+  return { size, y: stage.y + size * 0.75 }
 }
 
 /** The type size of a guest's note: compact, to hide little of the room, and still read across it. */
@@ -142,15 +142,13 @@ export const noteSize = ({ width, height }: Pick<WorldLayout, 'width' | 'height'
   Math.round(Math.max(14, Math.min(48, height * 0.021, width * 0.019)))
 
 /**
- * The highest guests may stand, in floor fractions: with room between them and the couple's names for a
+ * The highest guests may stand, in floor fractions: with room between them and the floor's top for a
  * note of one line and its tail, or for the bobbing arrow that points them out.
  */
 export function frontRow(layout: WorldLayout): number {
   const { floor, scale } = layout
-  const names = namesRibbon(layout)
-  const clear = Math.max(floor.y, names.y + names.size * 0.75)
   const above = Math.max(noteSize(layout) * 2.1 + 10, 16 * Math.max(2, scale))
-  return (clear + above + PERSON.tall * scale - floor.y) / floor.height
+  return (above + PERSON.tall * scale) / floor.height
 }
 
 /** From the middle of the carpet to a guest beside it, with room for arms thrown up in a cheer. */

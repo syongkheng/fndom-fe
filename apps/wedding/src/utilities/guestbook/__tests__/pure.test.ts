@@ -20,11 +20,13 @@ import {
   uncrowdedNames,
 } from '../bubbles'
 import { character, characters, EVERYONE } from '../cast'
+import { COUPLE_HEIGHT } from '../couple'
 import { createDemo } from '../demo'
 import { archBox, paintEntrance } from '../entrance'
 import { paintGarden, pavilionBox, pixel } from '../garden'
 import { ICON_SIZE, iconPixels, type IconName } from '../icons'
 import { joinLink, wallLink } from '../links'
+import { marks } from '../moments'
 import { brush, noise } from '../paint'
 import { redactPath } from '@shared/utilities/redact'
 import { averageColor, colorsFromPixels, snapToPalette } from '../selfie'
@@ -345,15 +347,30 @@ describe('standing places', () => {
     [2560, 720],
     [844, 390],
     [320, 568],
-  ])('leaves room for a note between the front row and the names (%i×%i)', (width, height) => {
+  ])(
+    'leaves room for a note between the front row and the top of the floor (%i×%i)',
+    (width, height) => {
+      const layout = layoutWorld(12, width, height)
+      const front = frontRow(layout)
+      expect(Math.min(...floorSpots(layout).map(({ y }) => y))).toBeGreaterThanOrEqual(front)
+      const head = layout.floor.y + front * layout.floor.height - PERSON.tall * layout.scale
+      // a line of words with its padding, and the tail
+      expect(head - layout.floor.y).toBeGreaterThanOrEqual(noteSize(layout) * 2 + 8)
+    },
+  )
+
+  it.each([
+    [1920, 1080],
+    [1512, 982],
+    [3840, 2160],
+    [2560, 720],
+  ])('keeps the ribbon at the top, above the couple (%i×%i)', (width, height) => {
     const layout = layoutWorld(12, width, height)
-    const front = frontRow(layout)
-    expect(Math.min(...floorSpots(layout).map(({ y }) => y))).toBeGreaterThanOrEqual(front)
-    const head = layout.floor.y + front * layout.floor.height - PERSON.tall * layout.scale
     const { y, size } = namesRibbon(layout)
-    // a line of words with its padding, and the tail
-    const note = noteSize(layout) * 2 + 8
-    expect(head - (y + size * 0.75)).toBeGreaterThanOrEqual(note)
+    const u = pixel(layout)
+    expect(y - size * 0.75).toBe(layout.stage.y)
+    // its tails hang a little lower than its face
+    expect(y + size * 1.09).toBeLessThan((marks(layout).home.y - COUPLE_HEIGHT) * u)
   })
 
   it('spreads the first guests across the whole floor', () => {

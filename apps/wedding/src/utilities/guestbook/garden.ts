@@ -20,7 +20,7 @@ export const toArt = ({ x, y, width, height }: Area, u: number): Area => ({
   height: Math.round(height / u),
 })
 
-/** The rotunda stands behind the couple, its dome open to the sky; the title hangs below them. */
+/** The rotunda stands behind the couple, its dome open to the sky; the title hangs above them. */
 export function pavilionBox({ stage }: WorldLayout) {
   const width = Math.min(stage.width * 0.62, stage.height * 2.2)
   const top = stage.y + stage.height * 0.21
