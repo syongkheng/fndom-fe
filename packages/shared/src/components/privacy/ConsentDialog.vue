@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useAuthenticationStore } from '@shared/stores/authentication'
+import { useLayoutStateStore } from '@shared/stores/layoutState'
 import { useNav } from '@shared/hooks/useNav'
 import ConsentCheckbox from './ConsentCheckbox.vue'
 
@@ -15,13 +16,19 @@ const { t } = useI18n()
 const route = useRoute()
 const navigate = useNav()
 const authStore = useAuthenticationStore()
+const layoutStore = useLayoutStateStore()
 const { isAuthenticated, consented } = storeToRefs(authStore)
 
 // Not over the policy itself: it must be readable first, and it holds the contact form. A route with no
-// name yet is one the router is still loading, which may turn out to be the policy.
+// name yet is one the router is still loading, which may turn out to be the policy. It waits for the
+// sign-in dialog to close, which would otherwise take the keyboard focus back from it.
 const visible = computed(
   () =>
-    isAuthenticated.value && consented.value === false && !!route.name && route.name !== 'privacy',
+    isAuthenticated.value &&
+    consented.value === false &&
+    !layoutStore.loginDialog.isVisible &&
+    !!route.name &&
+    route.name !== 'privacy',
 )
 
 const agreed = ref(false)

@@ -19,6 +19,7 @@ import zh from '@shared/locales/zh'
 import { ApiRoute } from '@shared/constants/ApiRoute'
 import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import { useAuthenticationStore } from '@shared/stores/authentication'
+import { useLayoutStateStore } from '@shared/stores/layoutState'
 
 const t = (key: string) => i18n.global.t(key)
 const dialog = () => document.querySelector<HTMLElement>('.consent-dialog')
@@ -74,6 +75,16 @@ describe('ConsentDialog', () => {
     route.name = 'privacy'
     await open(false)
     expect(dialog()).toBeNull()
+  })
+
+  it('waits for the sign-in dialog to close', async () => {
+    useLayoutStateStore().loginDialog.setTrue()
+    await open(false)
+    expect(dialog()).toBeNull()
+
+    useLayoutStateStore().loginDialog.setFalse()
+    await flushPromises()
+    expect(dialog()).not.toBeNull()
   })
 
   it('cannot be closed, and records nothing until ticked', async () => {

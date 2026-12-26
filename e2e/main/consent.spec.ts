@@ -9,7 +9,7 @@ const shot = async (page: Page, name: string) => {
 }
 
 /** Just enough backend. `session` is what the session check answers; records what is posted. */
-async function stubApi(page: Page, session: object) {
+async function stubApi(page: Page, session: object, answers: Record<string, unknown> = {}) {
   const posted: { path: string; body: Record<string, unknown> }[] = []
   await page.route(`${API}/**`, (route) => {
     const request = route.request()
@@ -24,6 +24,7 @@ async function stubApi(page: Page, session: object) {
     const data: Record<string, unknown> = {
       '/auth/verification': session,
       '/auth/preflight': { exist: false },
+      ...answers,
     }
     return route.fulfill({ headers, json: { data: data[pathname] ?? {} } })
   })
@@ -49,6 +50,30 @@ for (const [size, width, height] of [
 ] as const) {
   test.describe(`consent, ${size}`, () => {
     test.use({ viewport: { width, height } })
+
+    test('holds the keyboard when asked right after signing in', async ({ page }) => {
+      await stubApi(page, signedOut, {
+        '/auth/preflight': { exist: true },
+        '/auth/login': { ...account, consented: false },
+      })
+      await page.goto('/?showLogin=true')
+      const login = page.getByRole('dialog')
+      await login.getByPlaceholder('Email address').fill('old@example.com')
+      await login.getByRole('button', { name: 'Continue' }).click()
+      await login.getByPlaceholder('Password').fill('Str0ng!pass')
+      await login.getByRole('button', { name: 'Log in' }).click()
+
+      const dialog = page.getByRole('dialog', { name: 'One thing before you carry on' })
+      await expect(dialog).toBeVisible()
+      const inside = () => page.evaluate(() => !!document.activeElement?.closest('.consent-dialog'))
+      // the login dialog, closing, must not take the focus back
+      await expect.poll(inside).toBe(true)
+      await page.waitForTimeout(500)
+      for (let i = 0; i < 8; i++) {
+        expect(await inside()).toBe(true)
+        await page.keyboard.press('Tab')
+      }
+    })
 
     test('is needed to register', async ({ page }) => {
       const api = await stubApi(page, signedOut)
