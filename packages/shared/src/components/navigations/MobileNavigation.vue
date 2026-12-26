@@ -32,6 +32,9 @@ const handleMenuClick = (action: () => void) => {
   closeMenu()
 }
 
+// The menu opens from anywhere on a long page, so its other pages open as the footer's do
+const openFromMenu = (path: string) => handleMenuClick(() => void navigate.redirectToTop(path))
+
 // The login dialog opens only once the menu has fully closed, so focus is back on the
 // menu button by then and closing the login dialog returns it there.
 const loginRequested = ref(false)
@@ -94,17 +97,16 @@ const items = computed(() => siteLinks.value.header)
         <span class="menu-label">{{ t(item.labelKey) }}</span>
       </component>
 
-      <component
-        :is="linkTag(item.path)"
+      <a
         v-for="item in site.menu"
         :key="item.key"
-        v-bind="linkTarget(item.path)"
+        :href="item.path"
         class="menu-item"
         :aria-current="isActive(item.path) ? 'page' : undefined"
-        @click="closeMenu"
+        @click.exact.prevent="openFromMenu(item.path)"
       >
         <span class="menu-label">{{ t(item.labelKey) }}</span>
-      </component>
+      </a>
 
       <template v-if="isAuthenticated">
         <el-divider class="menu-divider" />

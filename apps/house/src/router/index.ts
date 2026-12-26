@@ -1,15 +1,23 @@
 import { sharedRoutes } from '@shared/router/sharedRoutes'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-// house.awense.com: the floor planner. '/' is the planner itself and must stay public, because the guards
-// send signed-out visitors there with ?showLogin=true, so sign-in opens over the planner.
+// house.awense.com: the floor planner. '/' must stay public, because the guards send signed-out visitors
+// there with ?showLogin=true, so sign-in opens over the planner.
 export const routes: RouteRecordRaw[] = [
   {
-    // Public: without an account the layout lives in this browser (localStorage).
+    // Public: without an account the layout lives in this browser (localStorage). A first visit is told
+    // what the planner is before it gets it.
     // fullbleed: fills the viewport under the header; hideFooter: the canvas owns the scroll gestures.
     path: '/',
     name: 'house',
-    component: () => import('../components/views/house/HousePlannerView.vue'),
+    component: () => import('../components/views/house/HouseHomeView.vue'),
+    meta: { fullbleed: true, hideFooter: true },
+  },
+  {
+    // What the planner is, whether or not this browser has used it.
+    path: '/about',
+    name: 'about',
+    component: () => import('../components/views/house/HouseHomeView.vue'),
     meta: { fullbleed: true, hideFooter: true },
   },
   {

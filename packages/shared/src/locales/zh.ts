@@ -5,6 +5,7 @@ export default {
     home: '首页',
     logout: '退出',
     budget: '预算',
+    wedding: '婚礼',
     ssKey: 'Siri 捷径',
     house: '房屋',
     workbench: '工作台',
@@ -15,7 +16,7 @@ export default {
     language: '语言',
   },
   footer: {
-    tagline: '规划家，管好钱。',
+    tagline: '办婚礼、记开销、布置家。',
     allRights: '保留所有权利',
     betaBadge: 'Beta',
     sections: {
@@ -146,13 +147,6 @@ export default {
       verifying: '验证中...',
     },
 
-    terms: {
-      email: '继续即表示您同意我们的',
-      register: '注册即表示您同意我们的',
-      login: '登录即表示您同意我们的',
-      suffix: '条款与条件。',
-    },
-
     errors: {
       network: '网络连接失败，请检查您的网络。',
       invalid_login_credentials: '邮箱或密码不正确。',
@@ -172,7 +166,6 @@ export default {
       login_failed: '登录失败，请重试。',
       verify_failed: '验证失败，请重试。',
       resend_failed: '无法重新发送验证码，请重试。',
-      terms_required: '您必须同意条款与条件。',
       invalid_email_format: '请输入有效的邮箱地址。',
       invalid_otp_format: '请输入邮件中的 6 位验证码。',
     },
@@ -188,7 +181,6 @@ export default {
       confirm_password_mismatch: '两次密码不一致',
       username_required: '请输入用户名',
       username_min: '用户名至少需要 3 个字符',
-      terms_required: '您必须同意条款与条件！',
     },
 
     success: {
@@ -200,11 +192,33 @@ export default {
     },
   },
 
+  consent: {
+    agree: '我同意 Awense 按照{policy}保存我的个人资料。',
+    contact: '我同意 Awense 按照{policy}使用我的邮箱和留言来回复我。',
+    policy: '《隐私政策》',
+    withdraw: '如需撤回同意，请使用该页面的联系表单。',
+    required: '哎呀，请先勾选这个方框，我们才能继续。',
+    stale: '隐私政策已更新，请刷新页面后再试一次。',
+    dialogTitle: '继续之前，还有一件事',
+    dialogBody: '现在我们会请每位有账号的用户同意我们保存资料的方式。只需要做这一次。',
+    continue: '继续',
+    signOut: '退出登录',
+  },
+
+  landing: {
+    heading: {
+      features: '你可以做什么',
+      steps: '怎么开始',
+      facts: '须知',
+    },
+  },
+
   common: {
     confirm: '确认',
     save: '保存',
     delete: '删除',
     loading: '加载中…',
+    justAMoment: '请稍候…',
     comingSoon: '页面即将上线。',
     cancel: '取消',
     back: '返回',
@@ -248,7 +262,7 @@ export default {
   },
   privacy: {
     title: '隐私政策',
-    lastUpdated: '最后更新：2026 年 12 月 26 日',
+    lastUpdated: '最后更新：2026 年 12 月 27 日',
     summary: {
       title: '简要说明',
       i1: '我们会记录你的 IP 地址（以及基本的浏览器信息），用于统计分析、安全防护和问题排查。',
@@ -266,7 +280,6 @@ export default {
       messageLabel: '留言',
       messagePlaceholder: '有什么可以帮你？',
       honeypotLabel: '请留空此栏',
-      note: '你的邮箱只会用于回复这条留言。',
       send: '发送留言',
       sending: '发送中...',
       sentTitle: '留言已发送',
@@ -339,6 +352,7 @@ export default {
         title: '你的权利',
         p1: '你可以要求我们提供你的个人数据副本、更正数据，或删除你的账号及相关数据。',
         p2: '如果你屏蔽统计请求（例如使用浏览器扩展），网站仍可正常使用。',
+        p3: '在创建账号或加入婚礼留言册之前，我们会请你同意本政策；如果你的账号是在此之前创建的，我们会请你同意一次。我们会记录你同意的日期和时间，以及当时的政策版本。通过联系表单发送消息也需要你的同意，政策版本会随消息一起发送给我们。你可以随时通过联系表单告诉我们撤回同意。',
       },
       changes: {
         title: '政策变更',

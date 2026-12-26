@@ -55,6 +55,20 @@ test.describe('wedding site', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 
+  test('plays a demo of the big screen in a new tab', async ({ page }) => {
+    await stubApi(page, false)
+    await page.goto('/')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your guests’ wishes, live on the big screen' }),
+    ).toBeVisible()
+
+    const popup = page.waitForEvent('popup')
+    await page.getByRole('link', { name: 'Watch a demo' }).click()
+    const wall = await popup
+    await expect(wall).toHaveURL(/\/guestbook\/wall\?demo&show/)
+    await expect(wall.locator('canvas').first()).toBeVisible()
+  })
+
   test('sends other pages home and asks for sign-in on guarded ones', async ({ page }) => {
     await stubApi(page, false)
     await page.goto('/house')
@@ -76,6 +90,20 @@ test.describe('wedding site', () => {
     await shot(page, 'wedding-list')
   })
 
+  for (const width of [320, 360]) {
+    test(`keeps the two wishes on the big screen apart at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 })
+      await stubApi(page, false)
+      await page.goto('/')
+      await expect(page.locator('.art-bubble')).toHaveCount(2)
+
+      const [first, second] = await page
+        .locator('.art-bubble')
+        .evaluateAll((bubbles) => bubbles.map((b) => b.getBoundingClientRect().toJSON()))
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom)
+    })
+  }
+
   for (const width of [320, 360, 800]) {
     test(`fits a ${width}px screen, with no room kept for a tab bar`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 })
@@ -92,6 +120,10 @@ test.describe('wedding site', () => {
           .map((el) => el.outerHTML.slice(0, 80)),
       )
       expect(outside).toEqual([])
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      )
+      expect(sideways).toBeLessThanOrEqual(0)
       await expect(page.locator('main')).toHaveCSS('padding-bottom', '0px')
       await shot(page, `wedding-${width}`)
 

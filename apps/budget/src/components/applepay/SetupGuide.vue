@@ -72,6 +72,12 @@ const selectedBank = computed(() =>
 </script>
 
 <template>
+  <i18n-t keypath="applepay.setup.consent" tag="p" scope="global" class="setup-consent">
+    <template #policy>
+      <a href="/privacy" target="_blank" rel="noopener noreferrer">{{ t('consent.policy') }}</a>
+    </template>
+  </i18n-t>
+
   <ol class="setup-steps">
     <li>
       <strong>{{ t('applepay.setup.step1Title') }}</strong>
@@ -99,7 +105,7 @@ const selectedBank = computed(() =>
         </div>
         <template v-else-if="selectedBank.images.length">
           <figure v-for="image in selectedBank.images" :key="image.captionKey" class="setup-guide-image">
-            <img :src="image.src" :alt="t(image.captionKey)" />
+            <img :src="image.src" :alt="t(image.captionKey)" loading="lazy" />
             <figcaption>{{ t(image.captionKey) }}</figcaption>
           </figure>
         </template>
@@ -128,7 +134,11 @@ const selectedBank = computed(() =>
       <p class="setup-substep">{{ t('applepay.setup.step3Body') }} <code>{ "smsBody": "..." }</code></p>
 
       <figure class="setup-guide-image">
-        <img :src="apiKeyHeaderImage" :alt="t('applepay.setup.apiKeyImageCaption')" />
+        <img
+          :src="apiKeyHeaderImage"
+          :alt="t('applepay.setup.apiKeyImageCaption')"
+          loading="lazy"
+        />
         <figcaption>{{ t('applepay.setup.apiKeyImageCaption') }}</figcaption>
       </figure>
     </li>
@@ -141,6 +151,19 @@ const selectedBank = computed(() =>
 </template>
 
 <style scoped>
+.setup-consent {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.setup-consent a {
+  color: var(--color-heading);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .setup-steps {
   margin: 0;
   padding-left: 20px;

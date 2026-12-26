@@ -49,10 +49,20 @@ describe('budget home page', () => {
       const page = await open()
 
       for (const key of [
-        'budget.name',
         'budget.intro',
         'budget.introMore',
         'budget.signIn',
+        'budget.landing.setup',
+        'budget.landing.features.listed.title',
+        'budget.landing.features.charts.title',
+        'budget.landing.features.cash.title',
+        'budget.landing.features.export.title',
+        'budget.landing.steps.key.title',
+        'budget.landing.steps.shortcut.title',
+        'budget.landing.steps.alerts.title',
+        'budget.landing.facts.phone',
+        'budget.landing.facts.banks',
+        'budget.landing.facts.saved',
         'applepay.setup.title',
         'applepay.setup.step1Title',
         'applepay.setup.step2Title',
@@ -75,6 +85,17 @@ describe('budget home page', () => {
       expect(useLayoutStateStore().loginDialog.isVisible).toBe(true)
     },
   )
+
+  it('keeps the full guide folded away until the button at the top asks for it', async () => {
+    const page = await open()
+    const guide = page.get('details').element as HTMLDetailsElement
+    expect(guide.open).toBe(false)
+    expect(guide.querySelector('summary')?.textContent).toContain(t('applepay.setup.title'))
+    expect(guide.textContent).toContain('/v2/ss/ap/sms')
+
+    await page.get('button.setup').trigger('click')
+    expect(guide.open).toBe(true)
+  })
 
   it('shows the dashboard once signed in, and the guide again after sign-out', async () => {
     const page = await open()

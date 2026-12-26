@@ -8,6 +8,7 @@ import type { LoginForm } from '@shared/interfaces/forms/LoginForm.model'
 import { getLoginFormRules } from '@shared/validations/LoginFormRules'
 import { getRegisterFormRules } from '@shared/validations/RegisterFormRules'
 import { isPasswordValid } from '@shared/utilities/PasswordUtils'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import type { AxiosError } from 'axios'
 import { i18n } from '@shared/i18n'
 import { Analytics } from '@shared/analytics/events'
@@ -24,6 +25,15 @@ export const useAuthenticationStore = defineStore('authentication', () => {
   const loading = ref(false)
   const registerError = ref('')
   const redirectAfterLogin = ref(true)
+  /** Whether this account has agreed to the privacy policy. null = not known (signed out, or an older server). */
+  const consented = ref<boolean | null>(null)
+  /** Create account was pressed without the tick. */
+  const consentMissing = ref(false)
+
+  /** Takes `consented` from a session answer. */
+  const readConsent = (session?: { consented?: unknown }) => {
+    consented.value = typeof session?.consented === 'boolean' ? session.consented : null
+  }
 
   const userProfile = ref({ username: '', roles: [] as string[] })
 
@@ -36,7 +46,7 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     username: '',
     password: '',
     verifyCode: '',
-    terms: true,
+    consent: false,
   })
 
   const rules = computed(() => getLoginFormRules(t))
@@ -47,6 +57,8 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     form.username = ''
     form.password = ''
     form.verifyCode = ''
+    form.consent = false
+    consentMissing.value = false
     authenticationStep.value = 'email'
     registerError.value = ''
   }
@@ -100,10 +112,6 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     loading.value = true
     registerError.value = ''
     try {
-      if (!form.terms) {
-        registerError.value = t('auth.errors.terms_required')
-        return false
-      }
       const res = await HttpClient.post(ApiRoute.AUTHENTICATE.LOGIN, {
         email: form.email,
         password: form.password,
@@ -127,6 +135,7 @@ export const useAuthenticationStore = defineStore('authentication', () => {
       if (!res) return false
 
       useToast().success(t('auth.success.login'))
+      readConsent(res.data?.data)
       isAuthenticated.value = true
       Analytics.authLogin()
       return true
@@ -143,10 +152,6 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     loading.value = true
     registerError.value = ''
     try {
-      if (!form.terms) {
-        registerError.value = t('auth.errors.terms_required')
-        return false
-      }
       if (form.username.trim().length < 3) {
         registerError.value = t('auth.validation.username_min')
         return false
@@ -155,11 +160,14 @@ export const useAuthenticationStore = defineStore('authentication', () => {
         registerError.value = t('auth.validation.password_requirements')
         return false
       }
+      consentMissing.value = !form.consent
+      if (consentMissing.value) return false
       const res = await HttpClient.post(ApiRoute.AUTHENTICATE.REGISTER, {
         username: form.username.trim(),
         email: form.email,
         password: form.password,
         system: 'fnd',
+        consentVersion: PRIVACY_POLICY_VERSION,
       }).catch((err: AxiosError) => {
         if (isNetworkError(err)) {
           registerError.value = t('auth.errors.network')
@@ -173,6 +181,8 @@ export const useAuthenticationStore = defineStore('authentication', () => {
           registerError.value = t('auth.errors.username_already_taken')
         } else if (code === 'weak_password') {
           registerError.value = t('auth.errors.weak_password')
+        } else if (code === 'consent_required') {
+          registerError.value = t('consent.stale')
         } else if (code === 'registration_failed') {
           registerError.value = t('auth.errors.registration_failed')
         } else if (code?.startsWith('invalid_request_')) {
@@ -236,6 +246,7 @@ export const useAuthenticationStore = defineStore('authentication', () => {
       if (!res) return false
 
       useToast().success(t('auth.success.verified'))
+      readConsent(res.data?.data)
       isAuthenticated.value = true
       Analytics.authVerified()
       return true
@@ -266,6 +277,24 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     }
   }
 
+  // ── Consent (accounts made before it was recorded) ───────────────────────────
+  /** Records it; returns the message key of what went wrong. */
+  const recordConsent = async (): Promise<string | null> => {
+    try {
+      await HttpClient.post(ApiRoute.AUTHENTICATE.CONSENT, {
+        consentVersion: PRIVACY_POLICY_VERSION,
+      })
+      consented.value = true
+      return null
+    } catch (err) {
+      const e = err as AxiosError<{ data?: { code?: string } }>
+      if (isNetworkError(e)) return 'auth.errors.network'
+      return e.response?.data?.data?.code === 'consent_required'
+        ? 'consent.stale'
+        : 'auth.errors.unknown'
+    }
+  }
+
   const updateUsernameInStore = (newUsername: string) => {
     userProfile.value = { ...userProfile.value, username: newUsername }
   }
@@ -273,6 +302,7 @@ export const useAuthenticationStore = defineStore('authentication', () => {
   const handleLogout = () => {
     Analytics.authLogout()
     isAuthenticated.value = false
+    consented.value = null
     userProfile.value = { username: '', roles: [] }
     useToast().success(t('auth.success.logged_out'))
     // Best-effort — clears the httpOnly cookies server-side; local state above already reflects logout
@@ -300,5 +330,9 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     loading,
     setRedirectAfterLogin,
     redirectAfterLogin,
+    consented,
+    consentMissing,
+    readConsent,
+    recordConsent,
   }
 })

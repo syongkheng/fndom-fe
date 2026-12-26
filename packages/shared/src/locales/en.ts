@@ -5,6 +5,7 @@ export default {
     home: 'Home',
     logout: 'Logout',
     budget: 'Budget',
+    wedding: 'Wedding',
     ssKey: 'Siri Shortcuts',
     house: 'House',
     workbench: 'Workbench',
@@ -15,7 +16,7 @@ export default {
     language: 'Language',
   },
   footer: {
-    tagline: 'Plan your home. Budget your life.',
+    tagline: 'For your wedding, money and home.',
     allRights: 'All rights reserved',
     betaBadge: 'Beta',
     sections: {
@@ -146,13 +147,6 @@ export default {
       verifying: 'Verifying...',
     },
 
-    terms: {
-      email: 'By continuing, you agree to our',
-      register: 'By registering, you agree to our',
-      login: 'By logging in, you agree to our',
-      suffix: 'Terms and Conditions.',
-    },
-
     errors: {
       network: 'No internet connection. Please check your network.',
       invalid_login_credentials: 'Incorrect email or password.',
@@ -172,7 +166,6 @@ export default {
       login_failed: 'Login failed. Please try again.',
       verify_failed: 'Verification failed. Please try again.',
       resend_failed: 'Could not resend the code. Please try again.',
-      terms_required: 'You must agree to the terms and conditions.',
       invalid_email_format: 'Please enter a valid email address.',
       invalid_otp_format: 'Please enter the 6-digit code from your email.',
     },
@@ -188,7 +181,6 @@ export default {
       confirm_password_mismatch: 'Passwords do not match',
       username_required: 'Please input username',
       username_min: 'Username must be at least 3 characters',
-      terms_required: 'You must agree with the terms and conditions!',
     },
 
     success: {
@@ -200,11 +192,33 @@ export default {
     },
   },
 
+  consent: {
+    agree: 'I agree that Awense stores my personal data as described in the {policy}.',
+    contact: 'I agree that Awense uses my email and message to reply to me, as described in the {policy}.',
+    policy: 'Privacy Policy',
+    withdraw: 'To withdraw, use the contact form there.',
+    required: 'Oops, please tick the box so we can continue.',
+    stale: 'Our privacy policy has changed. Please reload the page and try again.',
+    dialogTitle: 'One thing before you carry on',
+    dialogBody: 'We now ask everyone with an account to agree to how we store their data. You only need to do this once.',
+    continue: 'Continue',
+    signOut: 'Sign out',
+  },
+
+  landing: {
+    heading: {
+      features: 'What you can do',
+      steps: 'How to start',
+      facts: 'Good to know',
+    },
+  },
+
   common: {
     confirm: 'Confirm',
     save: 'Save',
     delete: 'Delete',
     loading: 'Loading…',
+    justAMoment: 'Just a moment…',
     comingSoon: 'Page coming soon.',
     cancel: 'Cancel',
     back: 'Back',
@@ -248,7 +262,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 26 December 2026',
+    lastUpdated: 'Last updated: 27 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
@@ -267,7 +281,6 @@ export default {
       messageLabel: 'Message',
       messagePlaceholder: 'How can we help?',
       honeypotLabel: 'Leave this field empty',
-      note: 'We only use your email address to reply to this message.',
       send: 'Send message',
       sending: 'Sending...',
       sentTitle: 'Message sent',
@@ -340,6 +353,7 @@ export default {
         title: 'Your choices',
         p1: 'You can ask us for a copy of your personal data, ask us to correct it, or ask us to delete your account and the data tied to it.',
         p2: 'If you block analytics requests (for example, with a browser extension), the site keeps working normally.',
+        p3: 'We ask you to agree to this policy before you create an account or join a wedding guestbook, and once if your account was made before we asked. We record the date and time you agreed and which version of this policy it was. A message sent through the contact form also needs your agreement; the version is included with the message. You can withdraw your agreement at any time by telling us through the contact form.',
       },
       changes: {
         title: 'Changes to this policy',

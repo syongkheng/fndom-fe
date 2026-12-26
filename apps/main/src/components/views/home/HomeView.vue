@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import AppIcon from '@shared/components/common/AppIcon.vue'
+import { useAuthenticationStore } from '@shared/stores/authentication'
+import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import MainLanding from './MainLanding.vue'
+import { SITES } from './sites'
 
 const { t, locale } = useI18n()
+// signed out it is the front page that explains the sites; signed in, the greeting and the cards
+const { isAuthenticated } = storeToRefs(useAuthenticationStore())
 
 const today = computed(() =>
   new Date().toLocaleDateString(locale.value === 'zh' ? 'zh-CN' : 'en-GB', {
@@ -30,17 +36,11 @@ const tip = computed(() => {
   const day = Math.floor(Date.now() / 86_400_000)
   return t(`dashboard.workbench.tip${(day % TIP_COUNT) + 1}`)
 })
-
-// One card for each site.
-const SITES = [
-  { key: 'wedding', icon: 'book', tint: 'var(--color-accent)', href: 'https://wedding.awense.com' },
-  { key: 'budget', icon: 'card', tint: '#7A5AF8', href: 'https://budget.awense.com' },
-  { key: 'house', icon: 'home', tint: '#E8452C', href: 'https://house.awense.com' },
-]
 </script>
 
 <template>
-  <div class="page-container">
+  <MainLanding v-if="!isAuthenticated" />
+  <div v-else class="page-container">
     <section class="hero">
       <div class="hero-text">
         <span class="hero-date">{{ today }}</span>

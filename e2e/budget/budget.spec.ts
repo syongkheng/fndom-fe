@@ -16,8 +16,11 @@ const transaction = {
   createdDt: Date.now(),
 }
 
+/** Enough payments to make the signed-in page a long one. */
+const manyPayments = Array.from({ length: 40 }, (_, i) => ({ ...transaction, id: `tx-${i}` }))
+
 /** Just enough backend; `signedIn` is what the session check answers. */
-async function stubApi(page: Page, signedIn: boolean) {
+async function stubApi(page: Page, signedIn: boolean, answers: Record<string, unknown> = {}) {
   await page.route(`${API}/**`, (route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
@@ -31,6 +34,7 @@ async function stubApi(page: Page, signedIn: boolean) {
       '/auth/verification': { exist: signedIn, roles: [], username: 'demo' },
       '/applepay': [transaction],
       '/ss-key/api-key': { hasKey: true, name: 'Phone', createdDt: Date.now(), keyHint: 'a1b2c' },
+      ...answers,
     }
     return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
   })
@@ -44,8 +48,25 @@ test.describe('budget site', () => {
     await expect(page).toHaveTitle('Awense Budget')
     await expect(page.locator('.header .brand')).toHaveText('Awense Budget')
     await expect(page.getByRole('heading', { name: 'How to set this up' })).toBeVisible()
+    // the guide is folded away until the button at the top asks for it
+    await expect(page.locator('.endpoint-path')).toBeHidden()
+    await page.getByRole('button', { name: 'How to set it up' }).click()
+    await expect(page.locator('.endpoint-path')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'How to set this up' })).toBeInViewport()
     await expect(page.locator('.setup-steps > li')).toHaveCount(4)
     await expect(page.locator('.endpoint-path')).toContainText('/v2/ss/ap/sms')
+    await expect(page.locator('.setup-consent')).toContainText('you agree')
+    await expect(page.locator('.setup-consent a')).toHaveAttribute('href', '/privacy')
+    for (const control of [
+      '.bank-guide-selector .el-radio-button__inner',
+      '.bank-guide-shortcut-link',
+    ]) {
+      const box = await page.locator(control).first().boundingBox()
+      expect(box!.height, control).toBeGreaterThanOrEqual(44)
+    }
+    for (const image of await page.locator('.setup-guide-image img').all()) {
+      await expect(image).toHaveAttribute('loading', 'lazy')
+    }
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('.primary-link, .tabbar, .page-back')).toHaveCount(0)
     await expect(page.locator('footer .footer-link')).toHaveText([
@@ -90,6 +111,68 @@ test.describe('budget site', () => {
     await expect(page).toHaveURL('/ss-key')
     await expect(page.getByRole('heading', { name: 'Siri Shortcuts API Key' })).toBeVisible()
     await expect(page.getByText('ss_a1b2c…')).toBeVisible()
+  })
+
+  test('returns to your place on Back, after the payments have loaded again', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await stubApi(page, true, { '/applepay': manyPayments })
+    await page.goto('/')
+    await expect(page.getByText('Demo Cafe').filter({ visible: true }).first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.waitForTimeout(500)
+    // a place in the middle: at the very bottom the browser can seem to return just by holding the footer
+    await page.evaluate(() => window.scrollTo(0, 2000))
+    expect(await page.evaluate(() => window.scrollY)).toBe(2000)
+
+    // a DOM click: Playwright's own would scroll down to the link first
+    await page
+      .locator('footer')
+      .getByRole('button', { name: 'Privacy Policy' })
+      .evaluate((link: HTMLElement) => link.click())
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+    await page.goBack()
+
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(2000)
+  })
+
+  test('opens at the top after signing in from the bottom of the landing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await stubApi(page, false, {
+      '/applepay': manyPayments,
+      '/auth/preflight': { exist: true },
+      '/auth/login': { exist: true, roles: [], username: 'demo', consented: true },
+    })
+    await page.goto('/')
+    await page.locator('.signin').getByRole('button').click()
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+
+    const dialog = page.getByRole('dialog')
+    await dialog.getByPlaceholder('Email address').fill('old@example.com')
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+    await dialog.getByPlaceholder('Password').fill('Str0ng!pass')
+    await dialog.getByRole('button', { name: 'Log in' }).click()
+
+    await expect(page.getByText('Demo Cafe').filter({ visible: true }).first()).toBeVisible()
+    await expect(dialog).toBeHidden()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('opens the privacy policy at its top from the phone menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await stubApi(page, false)
+    await page.goto('/')
+    await expect(page.locator('.signin')).toBeVisible()
+    await page.locator('footer.footer').scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await page
+      .getByRole('dialog', { name: 'Menu' })
+      .getByRole('link', { name: 'Privacy Policy' })
+      .click()
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   })
 
   test('leads back to awense.com from the footer', async ({ page }) => {

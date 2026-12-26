@@ -46,16 +46,5 @@ export function getRegisterFormRules(form: { password: string }, t: (key: string
       { required: true, message: t('auth.validation.username_required'), trigger: 'blur' },
       { min: 3, message: t('auth.validation.username_min'), trigger: 'blur' },
     ],
-    terms: [
-      { required: true, message: t('auth.validation.terms_required') },
-      {
-        validator: (_, value, callback) => {
-          if (!value) {
-            callback(new Error(t('auth.validation.terms_required')))
-          }
-        },
-        trigger: 'change',
-      },
-    ],
   }
 }

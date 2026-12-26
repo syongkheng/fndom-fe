@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { AxiosError } from 'axios'
@@ -11,6 +11,8 @@ import {
   CONTACT_MESSAGE_MAX_LENGTH,
   CONTACT_MESSAGE_MIN_LENGTH,
 } from '@shared/constants/ContactLimits'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
+import ConsentCheckbox from './ConsentCheckbox.vue'
 
 const TOO_MANY_REQUESTS = 429
 
@@ -27,6 +29,9 @@ const form = reactive({ email: '', message: '', website: '' })
 const sending = ref(false)
 const sent = ref(false)
 const errorKey = ref('')
+const consent = ref(false)
+const consentMissing = ref(false)
+watch(consent, () => (consentMissing.value = false))
 
 const rules: FormRules = {
   email: [
@@ -48,13 +53,17 @@ const rules: FormRules = {
 function errorKeyFor(err: unknown): string {
   const res = (err as AxiosError<{ data?: { code?: string } }>).response
   if (!res) return 'privacy.contactForm.errors.network'
+  if (res.data?.data?.code === 'consent_required') return 'consent.stale'
   if (res.status === TOO_MANY_REQUESTS) return 'privacy.contactForm.errors.tooMany'
   if (res.data?.data?.code === 'invalid_request_email') return 'privacy.contactForm.errors.emailInvalid'
   return 'privacy.contactForm.errors.failed'
 }
 
 async function submit() {
-  if (sending.value || !(await formRef.value?.validate().catch(() => false))) return
+  if (sending.value) return
+  // said at once, beside whatever else the form finds wrong
+  consentMissing.value = !consent.value
+  if (!(await formRef.value?.validate().catch(() => false)) || consentMissing.value) return
   sending.value = true
   errorKey.value = ''
   try {
@@ -62,6 +71,7 @@ async function submit() {
       email: form.email.trim(),
       message: form.message.trim(),
       website: form.website,
+      consentVersion: PRIVACY_POLICY_VERSION,
     })
     sent.value = true
   } catch (err) {
@@ -116,12 +126,19 @@ async function submit() {
         </label>
       </div>
 
-      <p class="contact-note">{{ t('privacy.contactForm.note') }}</p>
       <p v-if="errorKey" class="contact-error" role="alert">{{ t(errorKey) }}</p>
 
-      <el-button type="primary" native-type="submit" :loading="sending">
-        {{ sending ? t('privacy.contactForm.sending') : t('privacy.contactForm.send') }}
-      </el-button>
+      <div class="contact-send">
+        <ConsentCheckbox
+          v-model="consent"
+          keypath="consent.contact"
+          :error="consentMissing"
+          class="contact-consent"
+        />
+        <el-button type="primary" native-type="submit" :loading="sending">
+          {{ sending ? t('privacy.contactForm.sending') : t('privacy.contactForm.send') }}
+        </el-button>
+      </div>
     </el-form>
   </div>
 </template>
@@ -150,10 +167,20 @@ async function submit() {
   margin-top: 12px;
 }
 
-.contact-note {
-  font-size: 0.82rem;
-  color: var(--color-text-tertiary);
-  margin: 0 0 12px;
+.contact-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.contact-consent {
+  flex: 1 1 16rem;
+  font-size: 0.88rem;
+}
+
+.contact-send .el-button {
+  min-height: 44px;
 }
 
 .contact-error {

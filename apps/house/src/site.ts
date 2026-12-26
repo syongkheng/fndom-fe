@@ -8,7 +8,11 @@ export const houseSite: SiteConfig = {
   nameKey: 'house.name',
   useLinks: () => computed(() => ({ header: [], modules: [] })),
   // the planner hides the footer, so the way back to awense.com is in the menu, on every screen
-  menu: [{ key: 'privacy', labelKey: 'footer.links.privacy', path: '/privacy' }, AWENSE],
+  menu: [
+    { key: 'about', labelKey: 'house.landing.menu', path: '/about' },
+    { key: 'privacy', labelKey: 'footer.links.privacy', path: '/privacy' },
+    AWENSE,
+  ],
   menuAlways: true,
   tabs: [],
   general: [AWENSE],

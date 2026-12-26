@@ -88,15 +88,21 @@ describe('navigation on the main site', () => {
     expect(footer()).not.toContain('Admin')
   })
 
-  it('lists the modules and the home link in the footer', async () => {
+  it('lists the three sites and the home link in the footer', async () => {
     await textOf(FooterNavigation)
 
     expect(footer()).toEqual([
+      t('nav.wedding'),
       t('nav.house'),
       t('nav.budget'),
       t('footer.links.home'),
       t('footer.links.profile'),
       t('footer.links.privacy'),
+    ])
+    expect(mainSite.useLinks().value.modules.map((link) => link.path)).toEqual([
+      'https://wedding.awense.com',
+      'https://house.awense.com',
+      'https://budget.awense.com',
     ])
     expect(wrapper!.get('.brand-tagline').text()).toBe(t('footer.tagline'))
   })
@@ -104,7 +110,6 @@ describe('navigation on the main site', () => {
   it.each([
     ['header', TopNavigation],
     ['menu', MobileNavigation],
-    ['footer', FooterNavigation],
   ])('has no way into the guestbook from the %s', async (_, component) => {
     signIn(['SYSTEM_R5'])
     const text = await textOf(component)

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { useTokenVerification } from './hooks/useTokenVerification'
 import { useAuthenticationStore } from './stores/authentication'
 import { useBareRoute } from './composables/useBareRoute'
 import { useSite } from './site'
 
 const { verifyToken, isVerifying } = useTokenVerification()
+const { t } = useI18n()
 
 // what else a site does when someone signs in or out
 const site = useSite()
@@ -24,7 +26,7 @@ onMounted(() => {
 <template>
   <div v-if="isVerifying" class="app-initializing">
     <div class="loading-spinner"></div>
-    <p>Verifying session...</p>
+    <p>{{ t('common.justAMoment') }}</p>
   </div>
 
   <slot v-else />
