@@ -36,7 +36,7 @@ export default {
         },
         look: {
           title: '四处看看',
-          text: '切换到 3D，检查是否合适。',
+          text: '点顶部带眼睛图标的“查看”按钮，用 3D 检查是否合适。',
         },
       },
       facts: {

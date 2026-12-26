@@ -111,9 +111,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     www, fndom-fe.vercel.app) send /g/:token, /guestbook and /guestbook/* to the same path on
 │   │     wedding.awense.com (no fragment in the destination, so the wall's #key survives), and /apple-pay and /ss-key
 │   │     to budget.awense.com (/ and /ss-key), and /house and /house/view/:token to house.awense.com (/ and the
-│   │     same path). Host match is exact: never add one that matches a subdomain. Its House and Budget
-│   │     links are the full address: a SiteLink path may be another site's (RouteUtils.isExternalPath; the phone menu
-│   │     then renders a plain <a>, since RouterLink can't leave the app).
+│   │     same path). Host match is exact: never add one that matches a subdomain. Its Wedding (footer only),
+│   │     House and Budget links are the full address: a SiteLink path may be another site's
+│   │     (RouteUtils.isExternalPath; the phone menu then renders a plain <a>, since RouterLink can't leave the app).
 │   ├── DEPLOY: one Vercel project (fndom-fe) serves every host. `npm run build` builds each app (bundles in
 │   │     assets/<app>/), then scripts/assemble-dist.mjs joins them into one dist/: assets/<app>/,
 │   │     sites/<app>.html, the public files once, and NO dist/index.html (Vercel serves a file before a
@@ -128,7 +128,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── packages/shared/src/components/landing/LandingPage.vue — title / lead / note + `#actions` and `#art`,
 │   │     `#cards`, "What you can do" features, "How to start" steps, "Good to know", one SignInPrompt block
 │   │     (`.signin`), default slot last. Headings are `landing.heading.*`; each page passes its own words.
-│   │     In light mode it darkens --color-primary so white button text reads. No words go on the gradient.
+│   │     In light mode it darkens --color-primary so white button text reads, and sets the hyperlink colours
+│   │     again from it (they are computed on :root). No words go on the gradient.
 │   ├── main    views/home/MainLanding (from HomeView while signed out): a card per site (`a.tile`, sites.ts)
 │   │     with what it is and what it needs. `landing.*` in apps/main locales.
 │   ├── wedding views/guestbook/GuestbookLanding (from GuestbookListView while signed out): "Create your
@@ -141,7 +142,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     The planner chunk (and three.js) loads only when it is shown; an open planner is never swapped back.
 │   │     `/about` (menu "About this planner") always shows HouseLanding. "Start planning" and the shared
 │   │     view's "Open the planner" set the welcomed flag. Art: FloorPlanArt (SVG of the sample home, no
-│   │     three.js). The route hides the footer, so HouseLanding scrolls itself and links to /privacy.
+│   │     three.js). The route hides the footer, so HouseLanding links to /privacy. The document scrolls, not a
+│   │     box inside it (the keys then work without a click); the house router's scrollBehavior opens a new page
+│   │     at its top.
 │   │     `house.landing.*`.
 │   └── Meta: each app's index.html has description, og:* and twitter:card (English; og:image is
 │         https://<host>/awense-logo.png). No og:url or canonical.

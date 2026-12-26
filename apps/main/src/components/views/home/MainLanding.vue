@@ -131,6 +131,7 @@ const { t } = useI18n()
 
 .tile-desc {
   grid-area: desc;
+  align-self: start;
   line-height: 1.5;
 }
 

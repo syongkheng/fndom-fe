@@ -179,6 +179,26 @@ test.describe('house site', () => {
     await expect(planner(page).locator('canvas')).toBeVisible()
   })
 
+  test('scrolls the explanation from the keyboard, without a click first', async ({ page }) => {
+    await stubApi(page, false)
+    await page.goto('/')
+    await expect(landing(page).getByRole('heading', { level: 1 })).toBeVisible()
+
+    await page.keyboard.press('PageDown')
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+
+    await page.keyboard.press('End')
+    const privacy = landing(page).getByRole('link', { name: 'Privacy Policy' })
+    await expect(privacy).toBeInViewport()
+    // the darker red: the app's own is only 3.7:1 on the page
+    await expect(privacy).toHaveCSS('color', 'rgb(210, 54, 31)')
+
+    // and the page it leads to opens at its top
+    await privacy.click()
+    await expect(page).toHaveURL('/privacy')
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
   test('takes a signed-in visitor straight to the planner', async ({ page }) => {
     await stubApi(page, true)
     await page.goto('/')

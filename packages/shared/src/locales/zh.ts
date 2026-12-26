@@ -5,6 +5,7 @@ export default {
     home: '首页',
     logout: '退出',
     budget: '预算',
+    wedding: '婚礼',
     ssKey: 'Siri 捷径',
     house: '房屋',
     workbench: '工作台',
@@ -15,7 +16,7 @@ export default {
     language: '语言',
   },
   footer: {
-    tagline: '规划家，管好钱。',
+    tagline: '办婚礼、记开销、布置家。',
     allRights: '保留所有权利',
     betaBadge: 'Beta',
     sections: {

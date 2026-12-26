@@ -105,7 +105,7 @@ const selectedBank = computed(() =>
         </div>
         <template v-else-if="selectedBank.images.length">
           <figure v-for="image in selectedBank.images" :key="image.captionKey" class="setup-guide-image">
-            <img :src="image.src" :alt="t(image.captionKey)" />
+            <img :src="image.src" :alt="t(image.captionKey)" loading="lazy" />
             <figcaption>{{ t(image.captionKey) }}</figcaption>
           </figure>
         </template>
@@ -134,7 +134,11 @@ const selectedBank = computed(() =>
       <p class="setup-substep">{{ t('applepay.setup.step3Body') }} <code>{ "smsBody": "..." }</code></p>
 
       <figure class="setup-guide-image">
-        <img :src="apiKeyHeaderImage" :alt="t('applepay.setup.apiKeyImageCaption')" />
+        <img
+          :src="apiKeyHeaderImage"
+          :alt="t('applepay.setup.apiKeyImageCaption')"
+          loading="lazy"
+        />
         <figcaption>{{ t('applepay.setup.apiKeyImageCaption') }}</figcaption>
       </figure>
     </li>

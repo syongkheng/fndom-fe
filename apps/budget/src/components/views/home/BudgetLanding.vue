@@ -163,4 +163,18 @@ const ROWS = [
   font-size: 0.82rem;
   font-weight: 600;
 }
+
+/* the guide's own controls are small; on this page they are tall enough for a finger */
+.guide :deep(.bank-guide-selector .el-radio-button__inner) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.guide :deep(.bank-guide-shortcut-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 </style>

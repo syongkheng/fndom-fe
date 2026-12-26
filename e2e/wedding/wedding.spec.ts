@@ -90,6 +90,20 @@ test.describe('wedding site', () => {
     await shot(page, 'wedding-list')
   })
 
+  for (const width of [320, 360]) {
+    test(`keeps the two wishes on the big screen apart at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 })
+      await stubApi(page, false)
+      await page.goto('/')
+      await expect(page.locator('.art-bubble')).toHaveCount(2)
+
+      const [first, second] = await page
+        .locator('.art-bubble')
+        .evaluateAll((bubbles) => bubbles.map((b) => b.getBoundingClientRect().toJSON()))
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom)
+    })
+  }
+
   for (const width of [320, 360, 800]) {
     test(`fits a ${width}px screen, with no room kept for a tab bar`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 })

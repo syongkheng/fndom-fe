@@ -17,7 +17,7 @@ export default {
         },
         export: {
           title: 'Take your records',
-          text: 'Download your payments as a CSV file for a spreadsheet.',
+          text: 'Download the month on screen as a CSV file for a spreadsheet.',
         },
       },
       steps: {
@@ -27,7 +27,7 @@ export default {
         },
         shortcut: {
           title: 'Add your bank’s Shortcut',
-          text: 'Get the Siri Shortcut for your bank and paste your key into it.',
+          text: 'Get the Siri Shortcut for your bank, paste your key into it, and set it to run when your bank’s text arrives.',
         },
         alerts: {
           title: 'Turn on SMS alerts',
@@ -37,7 +37,7 @@ export default {
       facts: {
         phone: 'You need an iPhone: a Siri Shortcut on it passes the texts on.',
         banks: 'DBS/POSB and UOB have ready-made Shortcuts. For Citibank, you make your own automation.',
-        saved: 'From each text we save the amount, the shop and the last 4 digits of the card.',
+        saved: 'From each text we save the amount and currency, the shop, the last 4 digits of the card and the time we received it.',
       },
       art: {
         text: 'Your card was used at the kopi stall.',

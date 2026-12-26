@@ -70,8 +70,10 @@ const steps = computed(() =>
       <div class="art" aria-hidden="true">
         <div class="art-screen">
           <GuestScene />
-          <p class="art-bubble art-bubble--left">{{ t('guestbook.wish.ready.congrats') }}</p>
-          <p class="art-bubble art-bubble--right">{{ t('guestbook.wish.ready.ever') }}</p>
+          <div class="art-wishes">
+            <p class="art-bubble">{{ t('guestbook.wish.ready.congrats') }}</p>
+            <p class="art-bubble">{{ t('guestbook.wish.ready.ever') }}</p>
+          </div>
           <AvatarSprite class="art-guest art-guest--left" :avatar="LEFT_GUEST" />
           <AvatarSprite class="art-guest art-guest--right" :avatar="RIGHT_GUEST" />
         </div>
@@ -104,9 +106,25 @@ const steps = computed(() =>
   border-radius: 0;
 }
 
-.art-bubble {
+/* one under the other, at opposite sides */
+.art-wishes {
   position: absolute;
-  max-width: 48%;
+  top: 12px;
+  right: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.art-bubble:last-child {
+  align-self: flex-end;
+}
+
+.art-bubble {
+  position: relative;
+  max-width: 85%;
   padding: 4px 12px;
   border: 2px solid #33232f;
   border-radius: 16px;
@@ -129,16 +147,6 @@ const steps = computed(() =>
   border-width: 0 2px 2px 0;
   background: inherit;
   transform: rotate(45deg);
-}
-
-.art-bubble--left {
-  top: 12px;
-  left: 8px;
-}
-
-.art-bubble--right {
-  top: 48px;
-  right: 8px;
 }
 
 .art-guest {

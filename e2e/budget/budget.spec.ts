@@ -53,6 +53,16 @@ test.describe('budget site', () => {
     await expect(page.locator('.endpoint-path')).toContainText('/v2/ss/ap/sms')
     await expect(page.locator('.setup-consent')).toContainText('you agree')
     await expect(page.locator('.setup-consent a')).toHaveAttribute('href', '/privacy')
+    for (const control of [
+      '.bank-guide-selector .el-radio-button__inner',
+      '.bank-guide-shortcut-link',
+    ]) {
+      const box = await page.locator(control).first().boundingBox()
+      expect(box!.height, control).toBeGreaterThanOrEqual(44)
+    }
+    for (const image of await page.locator('.setup-guide-image img').all()) {
+      await expect(image).toHaveAttribute('loading', 'lazy')
+    }
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('.primary-link, .tabbar, .page-back')).toHaveCount(0)
     await expect(page.locator('footer .footer-link')).toHaveText([

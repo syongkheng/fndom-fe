@@ -17,7 +17,7 @@ export default {
         },
         export: {
           title: '带走你的记录',
-          text: '把消费记录下载成 CSV 文件，用表格打开。',
+          text: '把当前显示月份的记录下载成 CSV 文件，用表格打开。',
         },
       },
       steps: {
@@ -26,8 +26,8 @@ export default {
           text: '登录后生成你的专属密钥，不要告诉别人。',
         },
         shortcut: {
-          title: '添加银行的捷径',
-          text: '获取你银行的 Siri 捷径，把密钥粘贴进去。',
+          title: '添加银行的快捷指令',
+          text: '获取你银行的 Siri 快捷指令，把密钥粘贴进去，并设置为收到银行短信时运行。',
         },
         alerts: {
           title: '开启短信提醒',
@@ -35,9 +35,9 @@ export default {
         },
       },
       facts: {
-        phone: '需要一部 iPhone：短信由它上面的 Siri 捷径转发。',
-        banks: 'DBS/POSB 和 UOB 有现成的捷径；花旗银行需要你自己建一个自动化。',
-        saved: '我们从每条短信里保存金额、商户和银行卡末 4 位。',
+        phone: '需要一部 iPhone：短信由它上面的 Siri 快捷指令转发。',
+        banks: 'DBS/POSB 和 UOB 有现成的快捷指令；花旗银行需要你自己建一个自动化。',
+        saved: '我们从每条短信里保存金额和币种、商户、银行卡末 4 位，以及收到短信的时间。',
       },
       art: {
         text: '你的银行卡刚在咖啡摊消费。',

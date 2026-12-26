@@ -6,7 +6,7 @@ import LandingPage from '@shared/components/landing/LandingPage.vue'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import FloorPlanArt from './FloorPlanArt.vue'
 
-/** What the planner is: for a first visit, and always at /about. It fills the screen and scrolls itself. */
+/** What the planner is: for a first visit, and always at /about. */
 const emit = defineEmits<{ start: [] }>()
 const { t } = useI18n()
 const { isAuthenticated } = storeToRefs(useAuthenticationStore())
@@ -62,12 +62,10 @@ const steps = computed(() =>
 </template>
 
 <style scoped>
+/* no height and no scrolling of its own: the page scrolls, so the keys work before anything is clicked */
 .house-landing {
   width: 100%;
-  /* the viewport under the 64px header; the planner's route leaves the scrolling to its page */
-  height: calc(100dvh - 64px);
   padding: 0 8px;
-  overflow-y: auto;
 }
 
 .privacy {

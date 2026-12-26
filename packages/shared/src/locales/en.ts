@@ -5,6 +5,7 @@ export default {
     home: 'Home',
     logout: 'Logout',
     budget: 'Budget',
+    wedding: 'Wedding',
     ssKey: 'Siri Shortcuts',
     house: 'House',
     workbench: 'Workbench',
@@ -15,7 +16,7 @@ export default {
     language: 'Language',
   },
   footer: {
-    tagline: 'Plan your home. Budget your life.',
+    tagline: 'For your wedding, money and home.',
     allRights: 'All rights reserved',
     betaBadge: 'Beta',
     sections: {

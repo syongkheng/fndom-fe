@@ -98,10 +98,15 @@ const { t } = useI18n()
   overflow-wrap: break-word;
 }
 
-/* white on the app's own red is only 3.9:1 */
+/*
+ * The app's own red is only 3.9:1 with white, and 3.7:1 as text on the page. Links are set again
+ * because their colour was already worked out from it higher up; hovering them must stay readable too.
+ */
 html:not(.dark) .landing {
   --color-primary: #d2361f;
   --el-color-primary: var(--color-primary);
+  --hyperlink-color: var(--color-primary);
+  --hyperlink-hover: #a82a17;
 }
 
 .landing-hero {

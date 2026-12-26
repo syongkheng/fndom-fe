@@ -36,7 +36,7 @@ export default {
         },
         look: {
           title: 'Look around',
-          text: 'Switch to 3D to check how it all fits.',
+          text: 'Press the eye button (View) at the top to check how it all fits in 3D.',
         },
       },
       facts: {
