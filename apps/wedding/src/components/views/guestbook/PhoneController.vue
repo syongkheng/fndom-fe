@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { HI_MS } from '@/constants/Guestbook'
+import { HI_MS, HOP_MS } from '@/constants/Guestbook'
 import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
@@ -33,6 +33,8 @@ const left = computed(() => store.me?.messagesRemaining ?? 0)
 
 const waving = ref(false)
 const walking = ref(false)
+const jumping = ref(false)
+let jumpTimer: ReturnType<typeof setTimeout> | undefined
 let waveTimer: ReturnType<typeof setTimeout> | undefined
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -45,13 +47,25 @@ const line = computed<(typeof LINES)[number]>(() => {
   if (store.greetWait) return 'shown'
   return isOpen.value ? 'hello' : 'closed'
 })
-const mood = computed(() => (walking.value ? 'walk' : waving.value ? 'wave' : 'idle'))
+const mood = computed(() => {
+  if (jumping.value) return 'jump'
+  if (walking.value) return 'walk'
+  return waving.value ? 'wave' : 'idle'
+})
 
 function sayHi() {
   store.act('say_hi')
   waving.value = true
   clearTimeout(waveTimer)
   waveTimer = setTimeout(() => (waving.value = false), HI_MS)
+}
+
+/** Not disabled mid-hop, which would flicker: a tap before landing is simply ignored. */
+function jump() {
+  if (jumping.value) return
+  store.act('jump')
+  jumping.value = true
+  jumpTimer = setTimeout(() => (jumping.value = false), HOP_MS)
 }
 
 function stop() {
@@ -75,6 +89,7 @@ function press(direction: Direction, event: MouseEvent) {
 onUnmounted(() => {
   stop()
   clearTimeout(waveTimer)
+  clearTimeout(jumpTimer)
 })
 </script>
 
@@ -109,10 +124,17 @@ onUnmounted(() => {
     </div>
 
     <div class="step-more">
-      <button type="button" class="bp-btn says" :disabled="!ready" @click="sayHi">
-        <PixelIcon name="hi" />
-        {{ t('guestbook.controller.sayHi') }}
-      </button>
+      <!-- two quick ones in the room of one, so that the screen is no taller -->
+      <div class="quick">
+        <button type="button" class="bp-btn says" :disabled="!ready" @click="sayHi">
+          <PixelIcon name="hi" />
+          {{ t('guestbook.controller.sayHi') }}
+        </button>
+        <button type="button" class="bp-btn says" :disabled="!ready" @click="jump">
+          <PixelIcon name="jump" />
+          {{ t('guestbook.controller.jump') }}
+        </button>
+      </div>
       <button
         v-if="hasWish"
         type="button"
@@ -234,6 +256,20 @@ onUnmounted(() => {
 .says {
   min-height: 64px;
   padding: 8px 12px;
+}
+
+/* one below the other in large text */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick .bp-btn {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px;
 }
 
 small {

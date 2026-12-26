@@ -17,7 +17,7 @@ export interface GuestbookAvatar {
   bottomColor: string
 }
 
-export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say_greeting'
+export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say_greeting' | 'jump'
 
 export type GuestbookMoment = (typeof MOMENTS)[number]
 /** What the owner can ask of the wall: a moment, the evening lights, or stop. */

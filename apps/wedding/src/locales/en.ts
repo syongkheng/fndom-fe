@@ -154,6 +154,7 @@ export default {
       left: 'Move left',
       right: 'Move right',
       sayHi: 'Say hi',
+      jump: 'Jump',
       sayGreeting: 'Show my wish',
       greetingWait: 'Again in {n}s',
       firstWish: 'Send a wish',

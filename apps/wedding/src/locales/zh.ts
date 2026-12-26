@@ -154,6 +154,7 @@ export default {
       left: '向左',
       right: '向右',
       sayHi: '打招呼',
+      jump: '跳一跳',
       sayGreeting: '展示祝福',
       greetingWait: '请等 {n} 秒',
       firstWish: '送上祝福',

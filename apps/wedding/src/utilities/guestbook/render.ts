@@ -1,4 +1,5 @@
 /** Canvas drawing for the wall. Guest text only ever goes through fillText. */
+import { HOP_MS } from '@/constants/Guestbook'
 import { drawAmbient, prefersStill } from './ambient'
 import { lanternArt } from './banquet'
 import {
@@ -69,6 +70,9 @@ const C = {
 
 /** Room either side of a name on its dark tab. */
 const TAB = 4
+
+/** How high a jump goes, in sprite pixels. */
+const HOP_HEIGHT = 6
 
 /** A note's padding and countdown radius, in font sizes. */
 const PAD = 0.45
@@ -366,10 +370,12 @@ export function drawFrame(
     const { id } = actor.guest
     const { x, y } = feet(actor, layout)
     const cheer = cheerOf(director, id, still)
+    // a jump and a cheer do not add up: whichever is higher
+    const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
     // from where they stand, not the top of a hop, so their note does not hop with them
     const anchor = { x, head: y - tall, chin: y - tall + 17 * scale }
     anchors.set(id, anchor)
-    if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - cheer.lift * scale })
+    if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
     obstacles.push({
       x: x - half,
       y: y - tall,
@@ -381,8 +387,9 @@ export function drawFrame(
       y,
       draw: () => {
         // idle: a slow bob out of step with the neighbours
-        const bob = !actor.moving && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
-        const foot = y - bob - cheer.lift * scale
+        const idle = !actor.moving && !actor.hopRemaining
+        const bob = idle && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
+        const foot = y - bob - lift * scale
         const pose = stance(actor, cheer, still ? 0 : timeMs)
         groundShadow(ctx, x, y, scale)
         drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
@@ -466,6 +473,11 @@ export function drawFrame(
     { say: labels.say, title: model.state.title, catcherName: catcher?.guest.nickname ?? null },
     ribbonAt,
   )
+}
+
+/** Up and down again over the length of a jump. */
+function hopLift({ hopRemaining }: WallActor): number {
+  return Math.round(Math.sin((hopRemaining / HOP_MS) * Math.PI) * HOP_HEIGHT)
 }
 
 /** How a guest stands this frame: walking, cheering, waving hello, or blinking now and then. */

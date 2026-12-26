@@ -9,7 +9,7 @@ import type {
   GuestbookWallMessage,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
-import { HI_MS } from '@/constants/Guestbook'
+import { HI_MS, HOP_MS } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
 import { Director } from './moments'
 import {
@@ -52,6 +52,8 @@ export interface WallActor {
   /** How long they have been on that way. */
   strolled: number
   hiRemaining: number
+  /** Left of their jump; 0 while they stand. */
+  hopRemaining: number
   nameRemaining: number
   pointRemaining: number
 }
@@ -175,6 +177,7 @@ export class WallModel {
       strolling: this.loaded && !this.marching,
       strolled: 0,
       hiRemaining: 0,
+      hopRemaining: 0,
       nameRemaining: this.loaded ? ARRIVE_MS : 0,
       pointRemaining: this.loaded ? ARRIVE_MS : 0,
     }
@@ -205,6 +208,9 @@ export class WallModel {
       actor.strolling = false
     } else if (action === 'say_hi') {
       actor.hiRemaining = HI_MS
+    } else if (action === 'jump') {
+      // in the air already: they land before they can jump again
+      actor.hopRemaining ||= HOP_MS
     } else if (action === 'say_greeting') {
       let newest: GuestbookWallMessage | undefined
       for (const m of this.messages.values()) {
@@ -268,6 +274,7 @@ export class WallModel {
       actor.moving = away && !held
       actor.position = { x: actor.position.x + dx * share, y: actor.position.y + dy * share }
       actor.hiRemaining = Math.max(0, actor.hiRemaining - elapsedMs)
+      actor.hopRemaining = Math.max(0, actor.hopRemaining - elapsedMs)
       actor.nameRemaining = Math.max(0, actor.nameRemaining - elapsedMs)
       actor.pointRemaining = Math.max(0, actor.pointRemaining - elapsedMs)
     }

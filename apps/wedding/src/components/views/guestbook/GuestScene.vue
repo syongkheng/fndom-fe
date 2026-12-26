@@ -10,10 +10,13 @@ import type { Stance } from '@/utilities/guestbook/sprite'
  * name at their feet. What is in the slot, the guest says; `room` is everything they may say there.
  */
 const TICK_MS = 250
+/** How high each tick of a jump is, in art pixels: one hop, `HOP_MS` long, then down. */
+const HOP = [3, 6, 3]
 const MOODS = {
   idle: (tick) => ({ blink: tick % 14 === 13 }),
   wave: (tick) => ({ arms: tick % 2 ? 'wave2' : 'wave1' }),
   walk: (tick) => ({ step: tick % 2 ? 2 : 1 }),
+  jump: () => ({ arms: 'cheer' }),
 } satisfies Record<string, (tick: number) => Stance>
 
 const props = withDefaults(
@@ -40,7 +43,8 @@ function draw() {
   const ctx = canvas.value?.getContext('2d')
   if (!ctx) return
   ctx.drawImage(garden, 0, 0)
-  drawPostcard(ctx, props.avatar ?? null, MOODS[props.mood](tick))
+  const lift = props.mood === 'jump' && !prefersStill() ? (HOP[tick] ?? 0) : 0
+  drawPostcard(ctx, props.avatar ?? null, MOODS[props.mood](tick), lift)
 }
 
 onMounted(() => {

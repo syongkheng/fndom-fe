@@ -24,7 +24,7 @@ const NAMED: Who[] = [
   'grandfather',
 ]
 
-const ACTIONS: GuestbookAction[] = ['up', 'down', 'left', 'right', 'say_hi', 'say_greeting']
+const ACTIONS: GuestbookAction[] = ['up', 'down', 'left', 'right', 'say_hi', 'say_greeting', 'jump']
 
 export function createDemo(
   copy: DemoCopy,
