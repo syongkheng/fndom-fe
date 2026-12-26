@@ -5,8 +5,8 @@
  */
 import { MOMENT_MS } from '@/constants/Guestbook'
 import { cakeArt, TOWER_RIM } from './banquet'
-import { HAND as COUPLE_HAND, KNIFE_HAND } from './couple'
-import { ribbon, sign, STATIONERY, TITLE_FONT } from './lettering'
+import { COUPLE_WIDTH, HAND as COUPLE_HAND, KNIFE_HAND } from './couple'
+import { ribbon, sign, signWidth, STATIONERY, TITLE_FONT } from './lettering'
 import {
   cakeAt,
   cutting,
@@ -41,8 +41,8 @@ export interface Show {
   couple: Couple
   /** Where the sky ends, in art pixels. */
   ground: number
-  /** The foot of the couple's names, in screen pixels: what is held up for all to see goes below it. */
-  namesFoot: number
+  /** Where the couple's feet are, in screen pixels: what is held up for all to see goes below it. */
+  coupleFoot: number
   /** For people who asked for less motion. */
   still: boolean
   timeMs: number
@@ -653,7 +653,7 @@ function takePrint({ ctx, size, director }: Show): void {
   print = { serial: director.serial, image }
 }
 
-function showPrint({ ctx, size, director, namesFoot, still }: Show, title: string): void {
+function showPrint({ ctx, size, director, coupleFoot, still }: Show, title: string): void {
   if (!print || print.serial !== director.serial) return
   const t = director.elapsed
   const shown = still ? Number(t >= PRINT_AT) : ramp(t, PRINT_AT, 450)
@@ -661,15 +661,15 @@ function showPrint({ ctx, size, director, namesFoot, still }: Show, title: strin
   if (shown <= 0) return
   // the shape it was taken in, which a resized window no longer has
   const shape = print.image.height / print.image.width
-  // it fits below the couple's names with its border, caption and tilt, so it never cuts them in half
-  const room = size.height - namesFoot
+  // it fits below the couple with its border, caption and tilt, so it never covers them
+  const room = size.height - coupleFoot
   const width = Math.min(size.width * 0.5, (room * 0.94) / (shape + 0.17))
   const height = width * shape
   const edge = Math.max(8, width * 0.022)
   const caption = Math.max(24, width * 0.085)
   ctx.save()
   ctx.globalAlpha = 1 - gone
-  ctx.translate(size.width / 2, namesFoot + room / 2)
+  ctx.translate(size.width / 2, coupleFoot + room / 2)
   ctx.rotate(-0.035)
   ctx.scale(0.8 + 0.2 * shown, 0.8 + 0.2 * shown)
   const left = -width / 2 - edge
@@ -698,21 +698,30 @@ export interface Words {
   catcherName: string | null
 }
 
-/** How far down the screen a headline sits: below the rotunda, or clear of a guest up there. */
-export function headlineY(floor: Area, catcherY?: number): number {
-  const high = catcherY !== undefined && catcherY < floor.y + floor.height * 0.45
-  return floor.y + floor.height * (high ? 0.7 : 0.13)
-}
+/** The type size of what is counted down and held up. */
+const bigType = ({ width, height }: Show['size']) =>
+  Math.round(Math.max(20, Math.min(height * 0.048, width * 0.05)))
 
-/** The group photo's flash and print, the headline at `y`, the countdown and the vows. */
-export function drawHeadline(show: Show, words: Words, y: number): void {
+export const vowSize = (size: Show['size']) => Math.round(bigType(size) * 0.62)
+
+/**
+ * The middle of a partner's "I do!", `width` screen pixels wide: out to their side and level with
+ * their body, so it is over neither their faces nor the ribbon.
+ */
+export const vowAt = (partner: Point, side: -1 | 1, u: number, width: number): Point => ({
+  x: (partner.x + side * (COUPLE_WIDTH / 2 + 2)) * u + (side * width) / 2,
+  y: (partner.y - 22) * u,
+})
+
+/**
+ * The group photo's flash and print, the countdown, the ribbon and the vows. There is one ribbon, at
+ * `at`: it says the moment's headline, and the couple's names when there is none.
+ */
+export function drawHeadline(show: Show, words: Words, at: { y: number; size: number }): void {
   const { ctx, u, size, director, couple, still } = show
   const { moment, elapsed: t } = director
-  if (!moment) {
-    print = null
-    return
-  }
-  const big = Math.round(Math.max(20, Math.min(size.height * 0.048, size.width * 0.05)))
+  if (!moment) print = null
+  const big = bigType(size)
   const pop = (x: number, y: number, since: number, draw: () => void) => {
     const share = still ? 1 : ramp(since, 0, 260)
     ctx.save()
@@ -750,21 +759,26 @@ export function drawHeadline(show: Show, words: Words, y: number): void {
     }
   }
 
+  // drawn after the print is taken, so it is never in the picture
   const line = headline(show, words.say, words.catcherName)
-  if (line) {
-    pop(size.width / 2, y, t - line.from, () => ribbon(ctx, line.text, 0, 0, big, size.width * 0.8))
-  }
+  // with its tails it takes at most 0.7 of the screen, clear of the pills in the top corners
+  const widest = size.width * 0.7 - at.size * 3.6
+  const draw = () => ribbon(ctx, line?.text ?? words.title, 0, 0, at.size, widest)
+  // a headline pops in; the names are simply there again
+  pop(size.width / 2, at.y, line ? t - line.from : Infinity, draw)
 
   if (moment === 'rings') {
-    const small = Math.round(big * 0.62)
+    const small = vowSize(size)
+    const lines = [words.say('iDo')]
+    const widest = size.width * 0.3
+    const width = signWidth(ctx, lines, small, widest)
     for (const [partner, side, from] of [
       [couple.bride, -1, 5000],
       [couple.groom, 1, 6300],
     ] as const) {
       if (t < from || t > MOMENT_MS.rings - 700) continue
-      pop((partner.x + side * 27) * u, (partner.y - 50) * u, t - from, () =>
-        sign(ctx, [words.say('iDo')], 0, 0, small, size.width * 0.3),
-      )
+      const { x, y } = vowAt(partner, side, u, width)
+      pop(x, y, t - from, () => sign(ctx, lines, 0, 0, small, widest))
     }
   }
 }

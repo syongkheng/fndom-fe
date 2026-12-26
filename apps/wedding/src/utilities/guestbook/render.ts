@@ -25,7 +25,6 @@ import {
   drawHeadline,
   drawProps,
   drawSpark,
-  headlineY,
   pen,
   type Cheer,
   type Say,
@@ -33,7 +32,7 @@ import {
 } from './festivities'
 import { paintGarden, pavilionBox, pixel, toArt } from './garden'
 import { ICON_SIZE, iconPixels } from './icons'
-import { FONT, ribbon, ribbonBox, roundBox, sign, STATIONERY } from './lettering'
+import { FONT, roundBox, sign, STATIONERY } from './lettering'
 import { cakeAt, cakeStop, coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
 import { paintNight, type Lamp } from './night'
 import { brush, stamp } from './paint'
@@ -169,7 +168,7 @@ function pondsOf(layout: WorldLayout, { width, height }: { width: number; height
 }
 
 /** Every lamp of the evening, in art pixels. */
-function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
+function lamps(layout: WorldLayout, stage: Marks): Lamp[] {
   const u = pixel(layout)
   const lamp = (x: number, y: number, radius: number, strength = 1) => ({ x, y, radius, strength })
   const arch = toArt(archBox(layout), u)
@@ -205,8 +204,6 @@ function lamps(layout: WorldLayout, stage: Marks, width: number): Lamp[] {
     },
     lamp(stage.cake.x, stage.cake.y - 24, 26),
     lamp(stage.tower.x, stage.tower.y - 24, 26),
-    // and a long one on the ribbon with their names
-    { ...lamp(width / u / 2, layout.floor.y / u - 7, 19, 1.3), spread: 5, warmth: 0.3 },
     lamp(arch.x + arch.width / 2, arch.y + arch.height * 0.7, 36),
   ]
 }
@@ -223,7 +220,7 @@ function nightOf(
   night = paintNight(
     Math.ceil(width / u),
     Math.ceil(height / u),
-    lamps(layout, stage, width),
+    lamps(layout, stage),
     (layout.floor.y / u) * 0.36,
     { ...roof, y: roof.y - 18 },
   )
@@ -274,7 +271,7 @@ export function drawFrame(
   timeMs: number,
   labels: FrameLabels,
 ): void {
-  const { stage, cells } = layout
+  const { cells } = layout
   const { director } = model
   const scale = crowdScale(layout, model.actors.size)
   const u = pixel(layout)
@@ -283,14 +280,6 @@ export function drawFrame(
   const anyone = director.catcher !== null
   const couple = coupleAt(director.moment, director.elapsed, stageMarks, still, anyone)
   const ribbonAt = namesRibbon(layout)
-  const title = [
-    model.state.title,
-    size.width / 2,
-    ribbonAt.y,
-    ribbonAt.size,
-    stage.width * 0.8,
-  ] as const
-  const ribbonFace = ribbonBox(ctx, ...title)
   const show: Show = {
     ctx,
     u,
@@ -299,7 +288,7 @@ export function drawFrame(
     marks: stageMarks,
     couple,
     ground: layout.floor.y / u,
-    namesFoot: ribbonFace.y + ribbonFace.height,
+    coupleFoot: stageMarks.home.y * u,
     still,
     timeMs,
   }
@@ -333,13 +322,9 @@ export function drawFrame(
       items.push({ y, draw })
     }
   }
-  // the couple's names, on a ribbon at the foot of their steps: in front of the cake beside them, and
-  // behind the two of them as they come up the carpet
-  const front = (stageMarks.cake.y + 1) * u
   items.push({ y: cakeAt(director, stageMarks, still).y * u, draw: () => drawCake(show) })
-  items.push({ y: front, draw: () => ribbon(ctx, ...title) })
   items.push({
-    y: Math.max(couple.bride.y * u, director.moment === 'march' ? front + 1 : 0),
+    y: couple.bride.y * u,
     draw: () => {
       drawCouple(ctx, couple, u, timeMs, still || director.moment === 'photo')
       drawProps(show)
@@ -357,7 +342,7 @@ export function drawFrame(
     return { x: cell.cx - rx, y: top, width: rx * 2, height: cell.cy + ry - top, weight: 3 }
   })
   // the couple are what the room is watching: notes, and the tails of notes, keep off wherever the
-  // moment will take them, off the cake or the champagne they are at, and off their names
+  // moment will take them, off the cake or the champagne they are at, and off the ribbon on top
   const area = coupleArea(director.moment, stageMarks, still)
   const sights = [area]
   const { moment } = director
@@ -369,7 +354,9 @@ export function drawFrame(
     const box = { x: x * u, y: y * u, width: width * u, height: height * u }
     obstacles.push({ ...box, weight: 60, firm: true })
   }
-  obstacles.push({ ...ribbonFace, weight: 60, firm: true })
+  // as wide and as low as the ribbon can get, whatever it says
+  const top = { x: size.width * 0.15, y: layout.stage.y, width: size.width * 0.7 }
+  obstacles.push({ ...top, height: ribbonAt.size * 1.85, weight: 60, firm: true })
   const sparklers: { id: number; x: number; foot: number }[] = []
   const [half, tall] = [PERSON.half * scale, PERSON.tall * scale]
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
@@ -436,13 +423,6 @@ export function drawFrame(
   drawAmbient(ctx, layout, size, timeMs, director.dusk)
   const caught = director.catcher === null ? undefined : anchors.get(director.catcher)
   drawEffects(show, caught ? { x: caught.x / u, y: caught.head / u - 4 } : null)
-  const headline = headlineY(layout.floor, caught?.head)
-  // notes keep clear of the headline while a moment plays
-  if (director.moment) {
-    const height = layout.floor.height * 0.12
-    const band = { x: size.width * 0.1, y: headline - height / 2, width: size.width * 0.8 }
-    obstacles.push({ ...band, height, weight: 6 })
-  }
 
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
@@ -484,7 +464,7 @@ export function drawFrame(
   drawHeadline(
     show,
     { say: labels.say, title: model.state.title, catcherName: catcher?.guest.nickname ?? null },
-    headline,
+    ribbonAt,
   )
 }
 

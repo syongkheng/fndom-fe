@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ribbon } from '../lettering'
+import { drawFrame } from '../render'
+import { WallModel } from '../wallModel'
+import { layoutWorld } from '../world'
+
+vi.mock('../lettering', async (original) => ({
+  ...(await original<typeof import('../lettering')>()),
+  ribbon: vi.fn(),
+}))
+
+/** A canvas that draws nothing. */
+const blank = () =>
+  new Proxy({} as Record<string | symbol, unknown>, {
+    get: (held, name) =>
+      name in held ? held[name] : name === 'measureText' ? () => ({ width: 100 }) : () => ({}),
+    set: (held, name, value) => ((held[name] = value), true),
+  }) as unknown as CanvasRenderingContext2D
+
+describe('the ribbon', () => {
+  it('is the only one, with the headline in its window and the names otherwise', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const size = { width: 1920, height: 1080 }
+    const layout = layoutWorld(12, size.width, size.height)
+    const model = new WallModel()
+    model.state.title = 'Mei & Jun'
+    const labels = { welcome: 'Welcome', hi: 'Hi', say: (key: string) => key }
+    const shown = () => {
+      vi.mocked(ribbon).mockClear()
+      drawFrame(blank(), model, layout, size, 0, labels)
+      return vi.mocked(ribbon).mock.calls.map(([, text]) => text)
+    }
+
+    expect(shown()).toEqual(['Mei & Jun'])
+    model.director.play('cake', [])
+    // before the line, during it, and after it
+    for (const [elapsed, text] of [
+      [0, 'Mei & Jun'],
+      [1000, 'cake'],
+      [5000, 'Mei & Jun'],
+    ] as const) {
+      model.director.elapsed = elapsed
+      expect(shown()).toEqual([text])
+    }
+  })
+})
