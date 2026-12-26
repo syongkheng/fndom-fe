@@ -165,6 +165,19 @@ describe('vercel.json', () => {
     expect(rewrites.at(-1)).toEqual({ source: '/(.*)', destination: '/sites/main.html' })
   })
 
+  it('lets no site be framed by anyone', () => {
+    // one rule, on every path of every host
+    expect(config.headers).toEqual([
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ])
+  })
+
   it('builds every app into the dist/ it publishes', () => {
     expect(config.buildCommand).toBe('npm run build')
     expect(config.outputDirectory).toBe('dist')
