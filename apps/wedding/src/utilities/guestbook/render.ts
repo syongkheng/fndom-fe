@@ -487,7 +487,14 @@ function stance(actor: WallActor, cheer: Cheer, timeMs: number): Stance {
   const wave = Math.floor(timeMs / 220) % 2 ? 'wave2' : 'wave1'
   return {
     step: actor.moving ? ([1, 0, 2, 0] as const)[Math.floor(timeMs / 130) % 4] : 0,
-    arms: cheer.arms ? 'cheer' : holds ? 'wave1' : actor.hiRemaining ? wave : undefined,
+    arms:
+      cheer.arms || (actor.hopRemaining && !holds)
+        ? 'cheer'
+        : holds
+          ? 'wave1'
+          : actor.hiRemaining
+            ? wave
+            : undefined,
     blink: timeMs > 0 && (timeMs + id * 977) % (3700 + (id % 7) * 300) < 130,
   }
 }
