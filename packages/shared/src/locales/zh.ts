@@ -204,11 +204,20 @@ export default {
     signOut: '退出登录',
   },
 
+  landing: {
+    heading: {
+      features: '你可以做什么',
+      steps: '怎么开始',
+      facts: '须知',
+    },
+  },
+
   common: {
     confirm: '确认',
     save: '保存',
     delete: '删除',
     loading: '加载中…',
+    justAMoment: '请稍候…',
     comingSoon: '页面即将上线。',
     cancel: '取消',
     back: '返回',

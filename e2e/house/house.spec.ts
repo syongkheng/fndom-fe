@@ -49,10 +49,11 @@ const openMenu = async (page: Page) => {
 }
 
 const planner = (page: Page) => page.locator('.house-planner')
+const landing = (page: Page) => page.locator('.house-landing')
 const siteFooter = (page: Page) => page.locator('footer.footer')
 
 test.describe('house site', () => {
-  test('opens on the planner, without signing in', async ({ page }) => {
+  test('opens on the planner for a returning visitor, without signing in', async ({ page }) => {
     await stubApi(page, false)
     await seedDraft(page)
     await page.goto('/')
@@ -68,6 +69,7 @@ test.describe('house site', () => {
 
   test('sends the planner’s old address home', async ({ page }) => {
     await stubApi(page, false)
+    await seedDraft(page)
     await page.goto('/house')
     await expect(page).toHaveURL('/')
     await expect(planner(page)).toBeVisible()
@@ -89,7 +91,11 @@ test.describe('house site', () => {
     await page.goto('/')
     const menu = await openMenu(page)
 
-    await expect(menu.getByRole('link')).toHaveText(['Privacy Policy', 'Back to awense.com'])
+    await expect(menu.getByRole('link')).toHaveText([
+      'About this planner',
+      'Privacy Policy',
+      'Back to awense.com',
+    ])
     // the request is enough: the fixtures let nothing out
     const request = page.waitForRequest('https://awense.com/')
     await menu.getByRole('link', { name: 'Back to awense.com' }).click()
@@ -143,9 +149,76 @@ test.describe('house site', () => {
     await page.addInitScript(() => localStorage.setItem('fndom-locale', 'zh'))
     await stubApi(page, false)
     await page.goto('/')
+    await expect(page.getByRole('heading', { name: '买家具前，先摆摆看' })).toBeVisible()
+
+    await page.getByRole('button', { name: '开始摆放' }).click()
     await expect(page.getByText('平面图还是空的')).toBeVisible()
     await expect(page.getByRole('button', { name: '登录' })).toBeVisible()
   })
+
+  test('explains itself on a first visit, and remembers once started', async ({ page }) => {
+    await stubApi(page, false)
+    await page.goto('/')
+
+    await expect(
+      page.getByRole('heading', { name: 'Try your furniture before you buy it' }),
+    ).toBeVisible()
+    await expect(page.getByRole('img', { name: /Floor plan/ })).toBeVisible()
+    await expect(page.locator('canvas')).toHaveCount(0)
+    await expect(siteFooter(page)).toHaveCount(0)
+    await expect(landing(page).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    )
+
+    await page.getByRole('button', { name: 'Start planning' }).click()
+    await expect(planner(page).locator('canvas')).toBeVisible()
+    await expect(page).toHaveURL('/')
+
+    await page.reload()
+    await expect(planner(page).locator('canvas')).toBeVisible()
+  })
+
+  test('takes a signed-in visitor straight to the planner', async ({ page }) => {
+    await stubApi(page, true)
+    await page.goto('/')
+    await expect(planner(page).locator('canvas')).toBeVisible()
+    await expect(landing(page)).toHaveCount(0)
+  })
+
+  test('keeps the explanation at /about, a menu tap away', async ({ page }) => {
+    await stubApi(page, false)
+    await seedDraft(page)
+    await page.goto('/')
+    const menu = await openMenu(page)
+    await menu.getByRole('link', { name: 'About this planner' }).click()
+
+    await expect(page).toHaveURL('/about')
+    await expect(landing(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Start planning' }).click()
+    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('button', { name: 'Furniture (1)' })).toBeVisible()
+  })
+
+  for (const width of [320, 360, 800]) {
+    test(`fits the first visit on a ${width}px screen, scrolling to its end`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 })
+      await stubApi(page, false)
+      await page.goto('/')
+      await expect(landing(page)).toBeVisible()
+
+      const sideways = await page.evaluate(() => {
+        const box = document.querySelector('.house-landing')!
+        return [
+          box.scrollWidth - box.clientWidth,
+          document.documentElement.scrollWidth - window.innerWidth,
+        ]
+      })
+      expect(sideways).toEqual([0, 0])
+      await landing(page).getByRole('link', { name: 'Privacy Policy' }).scrollIntoViewIfNeeded()
+      await expect(landing(page).getByRole('link', { name: 'Privacy Policy' })).toBeInViewport()
+    })
+  }
 
   for (const [width, height] of [
     [320, 640],

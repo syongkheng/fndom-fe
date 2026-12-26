@@ -44,6 +44,11 @@ test.describe('budget site', () => {
     await expect(page).toHaveTitle('Awense Budget')
     await expect(page.locator('.header .brand')).toHaveText('Awense Budget')
     await expect(page.getByRole('heading', { name: 'How to set this up' })).toBeVisible()
+    // the guide is folded away until the button at the top asks for it
+    await expect(page.locator('.endpoint-path')).toBeHidden()
+    await page.getByRole('button', { name: 'How to set it up' }).click()
+    await expect(page.locator('.endpoint-path')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'How to set this up' })).toBeInViewport()
     await expect(page.locator('.setup-steps > li')).toHaveCount(4)
     await expect(page.locator('.endpoint-path')).toContainText('/v2/ss/ap/sms')
     await expect(page.locator('.setup-consent')).toContainText('you agree')

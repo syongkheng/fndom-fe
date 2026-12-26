@@ -77,12 +77,13 @@ describe('navigation on the house site', () => {
   })
 
   it.each([
-    [true, ['/privacy', 'https://awense.com', '/profile']],
-    [false, ['/privacy', 'https://awense.com']],
-  ])('has privacy and the way back to awense.com in the menu (signed in: %s)', async (signedIn, links) => {
+    [true, ['/about', '/privacy', 'https://awense.com', '/profile']],
+    [false, ['/about', '/privacy', 'https://awense.com']],
+  ])('has about, privacy and the way back to awense.com in the menu (signed in: %s)', async (signedIn, links) => {
     const text = await textOf(MobileNavigation, signedIn)
 
     expect(menuLinks()).toEqual(links)
+    expect(text).toContain(t('house.landing.menu'))
     expect(text).toContain(t('footer.links.awense'))
     expect(text).toContain(t(signedIn ? 'nav.logout' : 'nav.login'))
     for (const key of OTHER_PAGES) expect(text).not.toContain(t(key))

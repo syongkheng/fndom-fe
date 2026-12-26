@@ -54,50 +54,28 @@ export default {
     removeDesc: '它将停止在这里串流。如需再次添加，请输入手机上显示的新配对码。',
   },
   landing: {
-    eyebrow: '规划 · 探索 · 连接',
-    title: '您的一站式\n冒险工作台。',
-    subtitle: '规划旅行行程、访问 AI 模型、追踪日常目标 — 一站搞定。无需注册即可开始。',
-    startPlanning: '开始规划 →',
-    signIn: '登录',
-    badge1: '免费开始',
-    badge2: '无需注册',
-    highlights: {
-      h1: '旅行规划工具 — 免费，无需注册',
-    },
-    trust: {
-      travel: '旅行规划',
-    },
-    features: {
-      eyebrow: '您的工具箱',
-      sectionTitle: '旅行规划，遇见前沿 AI。',
-      planning: {
-        title: '旅行规划',
-        desc: '按天构建行程，添加活动和住宿，并与旅伴分享链接实时协作。',
+    title: '办婚礼、记开销、布置家，都有帮手',
+    lead: '三个简单的网站，挑你需要的那一个。',
+    note: '一个账号，三个网站通用。',
+    open: '进入',
+    sites: {
+      wedding: {
+        desc: '互动留言册：宾客的祝福现场显示在大屏幕上。',
+        need: '主办人需要账号，宾客不需要。',
       },
-      tools: {
-        title: '生活工具',
-        desc: 'HDB 住房查询、巴士时刻查询 — 专为新加坡生活打造的实用工具。',
+      budget: {
+        desc: '根据银行短信，自动列出你的刷卡消费。',
+        need: '需要账号。要自动记录消费，还需要 iPhone，以及 DBS/POSB、UOB 或花旗银行卡。',
+      },
+      house: {
+        desc: '在五房式组屋户型图里摆家具，用 3D 看效果。',
+        need: '试用无需账号。',
       },
     },
-    cta: {
-      heading: '开始构建您的工作台。',
-      sub: '旅行规划免费。无需账户即可开始。',
-      action: '开始规划',
-      secondary: '创建账户',
+    facts: {
+      data: '没有广告，我们也不出售你的数据。',
     },
-    footerNote: '通过{link}保存并同步行程。',
-    signingIn: '登录',
-    auth: {
-      greeting: '你好，',
-      walletBalance: '钱包余额',
-      topUp: '充值 →',
-      actions: {
-        wallet: '充值钱包',
-        walletDesc: '为账户添加余额',
-        apiKey: 'API 密钥',
-        apiKeyDesc: '您的个人 API 密钥',
-      },
-    },
+    signIn: '用你的邮箱登录或注册。',
   },
   workbench: {
     eyebrow: 'Awense',

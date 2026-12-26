@@ -54,51 +54,28 @@ export default {
     removeDesc: 'It will stop streaming here. To add it again, enter a new code from the phone.',
   },
   landing: {
-    eyebrow: 'Plan. Explore. Connect.',
-    title: 'Your all-in-one\nadventure workbench.',
-    subtitle:
-      'Build travel itineraries, access AI models, and track everyday goals — all in one place. No account needed to start.',
-    startPlanning: 'Start Planning →',
-    signIn: 'Sign In',
-    badge1: 'Free to start',
-    badge2: 'No account needed',
-    highlights: {
-      h1: 'Travel planner — free, no account required',
-    },
-    trust: {
-      travel: 'Travel Planner',
-    },
-    features: {
-      eyebrow: 'Your toolkit',
-      sectionTitle: 'Travel planning meets frontier AI.',
-      planning: {
-        title: 'Travel Planning',
-        desc: 'Build day-by-day itineraries, add activities and accommodation, and share with travel companions.',
+    title: 'Help with your wedding, money and home',
+    lead: 'Three simple sites. Pick the one you need.',
+    note: 'One account works on all three.',
+    open: 'Open',
+    sites: {
+      wedding: {
+        desc: 'A live guestbook: guests’ wishes show on the big screen.',
+        need: 'Hosts need an account. Guests don’t.',
       },
-      tools: {
-        title: 'Lifestyle Tools',
-        desc: 'HDB housing lookup, bus timings — practical tools built for Singapore.',
+      budget: {
+        desc: 'Lists your card spending for you, from your bank’s texts.',
+        need: 'You need an account. To list payments automatically, you also need an iPhone and a DBS/POSB, UOB or Citibank card.',
+      },
+      house: {
+        desc: 'Try your furniture on a 5-room HDB floor plan, in 3D.',
+        need: 'No account needed to try.',
       },
     },
-    cta: {
-      heading: 'Start building your workbench.',
-      sub: 'Free travel planner. No account needed to begin.',
-      action: 'Start Planning',
-      secondary: 'Create Account',
+    facts: {
+      data: 'No ads, and we do not sell your data.',
     },
-    footerNote: 'Save and sync your itineraries by {link}.',
-    signingIn: 'signing in',
-    auth: {
-      greeting: 'Hi, ',
-      walletBalance: 'Wallet balance',
-      topUp: 'Top Up →',
-      actions: {
-        wallet: 'Top Up Wallet',
-        walletDesc: 'Add credits to your account',
-        apiKey: 'API Key',
-        apiKeyDesc: 'Your personal API key',
-      },
-    },
+    signIn: 'Log in, or make an account, with your email.',
   },
   workbench: {
     eyebrow: 'Awense',

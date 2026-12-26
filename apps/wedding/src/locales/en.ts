@@ -5,6 +5,47 @@ export default {
 
 
   guestbook: {
+    landing: {
+      title: 'Your guests’ wishes, live on the big screen',
+      create: 'Create your guestbook',
+      demo: 'Watch a demo',
+      features: {
+        wishes: {
+          title: 'Wishes on the big screen',
+          text: 'Each wish pops up in a speech bubble for the whole room. A guest can also leave a secret note that never shows on the screen.',
+        },
+        character: {
+          title: 'A little character for each guest',
+          text: 'They make one that looks like them and walk it around the screen from their phone.',
+        },
+        moments: {
+          title: 'Wedding moments',
+          text: 'Play the march-in, the kiss, the toast, the cake cutting and more.',
+        },
+        control: {
+          title: 'You stay in charge',
+          text: 'Open, pause or close it, hide a wish or remove a guest, and download the messages as a CSV file.',
+        },
+      },
+      steps: {
+        make: {
+          title: 'Make a guestbook',
+          text: 'Make an account, then give your guestbook a name.',
+        },
+        print: {
+          title: 'Open it and print the code',
+          text: 'Turn on “Open to guests” (it starts off), then print the QR code for your tables.',
+        },
+        screen: {
+          title: 'Show it on the screen',
+          text: 'Open the wall link on the computer connected to your big screen.',
+        },
+      },
+      facts: {
+        needs: 'You need a big screen, a computer connected to it and the internet.',
+        guests: 'Guests just scan the code. No app and no account.',
+      },
+    },
     name: 'Digital guestbook',
     state: {
       loading: 'Getting the guestbook ready…',

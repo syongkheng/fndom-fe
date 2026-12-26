@@ -1,7 +1,7 @@
 # fndom — Project Mindmap
 > Brand: the product is **Awense** (awense.com). The repo, package name, analytics `system='fndom'` and all localStorage keys keep the `fndom` name on purpose (renaming keys would wipe saved data). Only user-facing text says Awense.
 > **Look (2026-11-02, v2): warm "super-app" style replaced Blueprint/CAD** — cream/vermilion/gold palette, 16px radius, soft shadows, pill buttons, Nunito + Noto Sans SC, SVG line icons via `packages/shared/src/components/common/AppIcon.vue` (name -> path map; no emoji anywhere in UI), lantern-glow body background. Token and class names (`--color-*`, `--font-mono`, `.bp-*`) are unchanged but now mean the soft versions; `--font-mono` is a rounded sans. Phones on awense.com get `BottomTabBar.vue` (fixed; `--tabbar-h` var offsets the page). Older notes below that say "blueprint/drafting grid/mono" are historical.
-> Layout (2026-12-26): one npm-workspaces repo with five sites, `apps/main` (awense.com), `apps/house` (house.awense.com: the house planner and its shared 3D views), `apps/wedding` (wedding.awense.com), `apps/budget` (budget.awense.com: Apple Pay expense tracking and its API key) and `apps/admin` (admin.awense.com: the owner's request logs, users and analytics), plus `packages/shared`. `/` on awense.com is a front page: greeting banner and one card per site. The old budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed); log search came back on admin.awense.com (2026-12-26). Flat/Bus remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
+> Layout (2026-12-26): one npm-workspaces repo with five sites, `apps/main` (awense.com), `apps/house` (house.awense.com: the house planner and its shared 3D views), `apps/wedding` (wedding.awense.com), `apps/budget` (budget.awense.com: Apple Pay expense tracking and its API key) and `apps/admin` (admin.awense.com: the owner's request logs, users and analytics), plus `packages/shared`. `/` on awense.com is a front page: signed out it explains the three sites, signed in it is a greeting banner and one card per site (see LANDING PAGES). The old budget tables and the Log Searcher were removed 2026-12-19 (restore from git history if needed); log search came back on admin.awense.com (2026-12-26). Flat/Bus remain routable but are out of the nav. Kingshot/Douyin do not exist in this codebase.
 ```
 fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
@@ -74,21 +74,23 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── What differs is each app's site.ts (`SiteConfig` from @shared/site: brand name, tagline, header and
 │   │     footer links, menu, phone tabs, onAuthChange). The shared header, menu, footer, tab bar and App.vue
 │   │     read it with useSite(), so nothing checks the hostname. Each app has its own locales, routes, index.html.
-│   ├── house.awense.com ("Awense House", apps/house): the house planner. Routes `/` (views/house/HousePlannerView,
-│   │     public), /house/view/:token (HouseSharedView, public; same path as before the move so old links work),
+│   ├── house.awense.com ("Awense House", apps/house): the house planner. Routes `/` (views/house/HouseHomeView:
+│   │     the planner, or what it is on a first visit, public), /about (same view, always the explanation),
+│   │     /house/view/:token (HouseSharedView, public; same path as before the move so old links work),
 │   │     /profile (authGuard), /privacy, /404; every other path, /house included, redirects to `/`. `/` MUST stay
 │   │     unguarded. New share links are on this address (houseShares.urlFor = the page's origin). Header/menu:
-│   │     brand, language, theme, login/profile; the menu (privacy, awense.com) is on wide screens too
+│   │     brand, language, theme, login/profile; the menu (about, privacy, awense.com) is on wide screens too
 │   │     (SiteConfig.menuAlways, since the planner hides the footer). No tab bar (`html.site-house`). The same
 │   │     localStorage keys as before (`fndom-house-*`), but per address: layouts saved only in the browser on
 │   │     awense.com are not carried over (the user's decision); saved layouts on the account are.
-│   ├── wedding.awense.com ("Awense Wedding", apps/wedding): guestbook only. Routes `/` (GuestbookListView), the
+│   ├── wedding.awense.com ("Awense Wedding", apps/wedding): guestbook only. Routes `/` (GuestbookListView; signed
+│   │     out it is GuestbookLanding), the
 │   │     guestbook pages (/g/:token, /guestbook/wall, /guestbook/:id, /guestbook/privacy), /profile, /privacy,
 │   │     /404; /guestbook and every other path redirect to `/`. `/` MUST stay unguarded (the guards send
 │   │     signed-out visitors to /?showLogin=true). Header/menu/footer: brand, language, theme, login/profile,
 │   │     privacy. No tab bar (`html.site-wedding`, set in its index.html → --tabbar-h 0).
 │   ├── budget.awense.com ("Awense Budget", apps/budget): expense tracking. Routes `/` (views/home/HomeView: signed
-│   │     out an intro, SignInPrompt and the Siri Shortcut SetupGuide, no popup; signed in the dashboard), /ss-key and
+│   │     out BudgetLanding with the Siri Shortcut SetupGuide folded in it, no popup; signed in the dashboard), /ss-key and
 │   │     /profile (authGuard), /privacy, /404; every other path redirects to `/`. `/` MUST stay unguarded. Header/menu:
 │   │     brand, language, theme, login/profile, privacy; the footer links back to awense.com. No tab bar
 │   │     (`html.site-budget`). Signing out empties the applepay store (site.ts onAuthChange).
@@ -122,19 +124,42 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── Sign-in cookie is on .awense.com (all sites); localStorage is per address. Backend allow-lists
 │         (CORS, analytics system origins) need every address.
 │
+├── LANDING PAGES (2026-12-27: what a signed-out visitor sees first on main, wedding, house and budget; not admin)
+│   ├── packages/shared/src/components/landing/LandingPage.vue — title / lead / note + `#actions` and `#art`,
+│   │     `#cards`, "What you can do" features, "How to start" steps, "Good to know", one SignInPrompt block
+│   │     (`.signin`), default slot last. Headings are `landing.heading.*`; each page passes its own words.
+│   │     In light mode it darkens --color-primary so white button text reads. No words go on the gradient.
+│   ├── main    views/home/MainLanding (from HomeView while signed out): a card per site (`a.tile`, sites.ts)
+│   │     with what it is and what it needs. `landing.*` in apps/main locales.
+│   ├── wedding views/guestbook/GuestbookLanding (from GuestbookListView while signed out): "Create your
+│   │     guestbook" (sign-in), "Watch a demo" (/guestbook/wall?demo&show, new tab), art = GuestScene +
+│   │     AvatarSprite. `guestbook.landing.*`.
+│   ├── budget  views/home/BudgetLanding (from HomeView while signed out): "How to set it up" opens and scrolls to
+│   │     SetupGuide (with its consent line), which is folded away in a shared Collapsible. `budget.landing.*`.
+│   ├── house   views/house/HouseHomeView at `/`: the planner, or HouseLanding on a first visit = signed out, no
+│   │     ?showLogin=true and no `fndom-house-welcomed` / `-layout-v1` / `-tips-seen` (utilities/welcome.ts).
+│   │     The planner chunk (and three.js) loads only when it is shown; an open planner is never swapped back.
+│   │     `/about` (menu "About this planner") always shows HouseLanding. "Start planning" and the shared
+│   │     view's "Open the planner" set the welcomed flag. Art: FloorPlanArt (SVG of the sample home, no
+│   │     three.js). The route hides the footer, so HouseLanding scrolls itself and links to /privacy.
+│   │     `house.landing.*`.
+│   └── Meta: each app's index.html has description, og:* and twitter:card (English; og:image is
+│         https://<host>/awense-logo.png). No og:url or canonical.
+│
 ├── ROUTER (apps/<site>/src/router/index.ts + packages/shared/src/router/sharedRoutes.ts: /profile, /privacy, /404)
 │   │
 │   ├── PUBLIC (no auth) — awense.com unless marked (house), (wedding) or (budget)
-│   │   ├── /                      home → views/home/HomeView — greeting banner (daily tip) and one card per
-│   │   │     site: Wedding (https://wedding.awense.com), Budget (https://budget.awense.com), House
-│   │   │     (https://house.awense.com). PUBLIC, no guard:
+│   │   ├── /                      home → views/home/HomeView — signed out: MainLanding. Signed in: greeting banner
+│   │   │     (daily tip) and one card per site: Wedding (https://wedding.awense.com), Budget
+│   │   │     (https://budget.awense.com), House (https://house.awense.com). PUBLIC, no guard:
 │   │   │     the guards send signed-out visitors to /?showLogin=true. /dashboard redirects here (useNav
 │   │   │     redirectToDashboard and PageBackButton's default also go to '/').
-│   │   ├── /                      (house) house → house/HousePlannerView — 3D HDB floor plan +
-│   │   │     furniture planner. PUBLIC (no guard; the draft is in localStorage).
+│   │   ├── /                      (house) house → house/HouseHomeView → HousePlannerView (3D HDB floor plan +
+│   │   │     furniture planner), or HouseLanding on a first visit. PUBLIC (no guard; the draft is in localStorage).
 │   │   │     meta: { fullbleed: true, hideFooter: true } — App.vue reads route.meta.fullbleed
 │   │   │     (edge-to-edge, overflow hidden) and route.meta.hideFooter. Lazy chunk; three.js
 │   │   │     is its own manualChunk (vendor-three).
+│   │   ├── /about                 (house) about → house/HouseHomeView → HouseLanding, always. PUBLIC.
 │   │   ├── /house/view/:token     (house) house-view → house/HouseSharedView — PUBLIC, read-only shared house.
 │   │   ├── /camera                camera → camera/CameraDashboardView — live previews + remote start/stop for
 │   │     phones running the fndom-react-native recorder app. AUTH REQUIRED (authGuard). "Add phone" claims the
@@ -144,8 +169,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     remove (el-popconfirm); Start all / Stop all + start offset from phone acks; stale overlay after 3 s
 │   │     without a frame. Nav: TopNavigation + MobileNavigation (signed in only). Protocol:
 │   │     qindom/docs/camera-protocol.md (master copy).
-│   ├── /                      (budget) budget → views/home/HomeView — PUBLIC, no guard. Signed out: intro,
-│   │     SignInPrompt (no popup) and components/applepay/SetupGuide (the four steps, DBS/UOB/Citi guides, the SMS
+│   ├── /                      (budget) budget → views/home/HomeView — PUBLIC, no guard. Signed out: BudgetLanding
+│   │     (no popup), holding components/applepay/SetupGuide (the four steps, DBS/UOB/Citi guides, the SMS
 │   │     endpoint; step 1's key controls are a `#key` slot). Signed in: applepay/ApplePayDashboardView.
 │   ├── /g/:token              (wedding) guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
 │   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
@@ -164,13 +189,13 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
 │   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
-│   │     create (cap 5). Public: signed out it shows the intro + SignInPrompt (no popup), loads once signed in
+│   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
 │   │     and clears on sign-out. /guestbook redirects here.
 │   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue), ModerationList (incl. secret notes, CSV;
 │   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
-│   │     SessionLinks (guest QR + link and wall link, each in a Collapsible; Print of the one QR stays
+│   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
 │   │     outside, `qrcode`), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (shared composables/useBareRoute). Join token is redacted from analytics (shared utilities/redact).

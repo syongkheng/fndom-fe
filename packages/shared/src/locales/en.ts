@@ -204,11 +204,20 @@ export default {
     signOut: 'Sign out',
   },
 
+  landing: {
+    heading: {
+      features: 'What you can do',
+      steps: 'How to start',
+      facts: 'Good to know',
+    },
+  },
+
   common: {
     confirm: 'Confirm',
     save: 'Save',
     delete: 'Delete',
     loading: 'Loading…',
+    justAMoment: 'Just a moment…',
     comingSoon: 'Page coming soon.',
     cancel: 'Cancel',
     back: 'Back',
