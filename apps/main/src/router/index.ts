@@ -3,7 +3,7 @@ import { sharedRoutes } from '@shared/router/sharedRoutes'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 // awense.com. The house planner, guestbook and expense tracking are sites of their own (apps/house,
-// apps/wedding, apps/budget); vercel.json sends their old addresses there.
+// apps/wedding, apps/budget), and so are the owner's tools (apps/admin); vercel.json sends their old addresses there.
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -34,50 +34,6 @@ export const routes: RouteRecordRaw[] = [
     path: '/flat',
     name: 'flat',
     component: () => import('../components/views/flat/HomeView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    path: '/admin',
-    name: 'admin',
-    component: () => import('../components/views/admin/AdminView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    path: '/admin/users',
-    name: 'admin-users',
-    component: () => import('../components/views/admin/UserManagementView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    path: '/admin/tg-image',
-    name: 'admin-tg-image',
-    component: () => import('../components/views/admin/TgImageAdminView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    // Analytics dashboards: any signed-in user; the list/summary endpoints only return
-    // systems the user owns (SYSTEM_R5) or has been granted.
-    path: '/analytics',
-    name: 'analytics',
-    component: () => import('../components/views/analytics/AnalyticsHomeView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-  },
-  {
-    path: '/analytics/:systemKey',
-    name: 'analytics-dashboard',
-    component: () => import('../components/views/analytics/AnalyticsDashboardView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
-  },
-  {
-    path: '/admin/analytics-access',
-    name: 'admin-analytics-access',
-    component: () => import('../components/views/admin/AnalyticsAccessView.vue'),
-    beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
-  },
-  {
-    path: '/admin/telegram-log-subscriptions',
-    name: 'admin-telegram-log-subscriptions',
-    component: () => import('../components/views/admin/TelegramLogSubscriptionView.vue'),
     beforeEnter: async (to, from, next) => useRouteGuards().systemR5Guard({ next }),
   },
   {

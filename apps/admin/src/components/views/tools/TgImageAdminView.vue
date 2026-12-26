@@ -4,10 +4,9 @@ import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { ApiRoute } from '@shared/constants/ApiRoute'
-import { useRouter } from 'vue-router'
+import PageBackButton from '@shared/components/common/PageBackButton.vue'
 
-const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 
 interface AdminRecord {
@@ -25,9 +24,12 @@ const addUserId = ref('')
 const adding = ref(false)
 
 const formatDt = (ts: number) =>
-  new Date(ts).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+  new Date(ts).toLocaleDateString(locale.value === 'zh' ? 'zh-CN' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   })
 
 const fetchAdmins = async () => {
@@ -48,7 +50,9 @@ const submitAdd = async () => {
   const userId = Number(addUserId.value.trim())
   if (!userId || isNaN(userId)) return
   adding.value = true
-  const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.ADD, { telegramUserId: userId }).catch(() => null)
+  const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.ADD, { telegramUserId: userId }).catch(
+    () => null,
+  )
   adding.value = false
   if (res?.data?.data?.added) {
     toast.success(t('toast.adminTgUserAdded', { userId }))
@@ -61,10 +65,12 @@ const submitAdd = async () => {
 
 const removeAdmin = async (record: AdminRecord) => {
   removing.value[record.id] = true
-  const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.REMOVE, { telegramUserId: record.telegramUserId }).catch(() => null)
+  const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.REMOVE, {
+    telegramUserId: record.telegramUserId,
+  }).catch(() => null)
   removing.value[record.id] = false
   if (res?.data?.data?.removed) {
-    admins.value = admins.value.filter(a => a.id !== record.id)
+    admins.value = admins.value.filter((a) => a.id !== record.id)
     toast.success(t('toast.adminTgRemoved'))
   } else {
     toast.error(t('toast.adminTgRemoveFailed'))
@@ -74,20 +80,26 @@ const removeAdmin = async (record: AdminRecord) => {
 
 <template>
   <div class="tgia-root page-container" v-loading="loading">
-
     <!-- Header -->
     <div class="tgia-header">
       <div class="tgia-header-left">
-        <el-button text size="small" @click="router.push('/admin')" class="tgia-back">← Admin</el-button>
-        <h1 class="tgia-title">Telegram Bot Admins</h1>
-        <p class="tgia-subtitle">{{ admins.length }} admin{{ admins.length !== 1 ? 's' : '' }} — can use bot commands (CDN stats/list) and onboard for <RouterLink to="/admin/telegram-log-subscriptions">Telegram log alerts</RouterLink></p>
+        <PageBackButton />
+        <div>
+          <h1 class="tgia-title">{{ t('admin.botAdmins.title') }}</h1>
+          <p class="tgia-subtitle">{{ t('admin.botAdmins.subtitle', { count: admins.length }) }}</p>
+          <RouterLink class="tgia-link" to="/telegram-log-subscriptions">
+            {{ t('admin.telegramLogSubscriptions.title') }}
+          </RouterLink>
+        </div>
       </div>
-      <el-button type="primary" size="small" @click="openAdd">+ Add Admin</el-button>
+      <el-button type="primary" size="small" @click="openAdd">{{
+        t('admin.botAdmins.add')
+      }}</el-button>
     </div>
 
     <!-- Empty -->
     <div v-if="!loading && admins.length === 0" class="tgia-empty">
-      No admins yet. Add a Telegram user ID, then have them DM the bot /start to finish onboarding.
+      {{ t('admin.botAdmins.empty') }}
     </div>
 
     <!-- List -->
@@ -97,7 +109,9 @@ const removeAdmin = async (record: AdminRecord) => {
           <div class="tgia-avatar">{{ String(record.telegramUserId).charAt(0) }}</div>
           <div class="tgia-info">
             <code class="tgia-uid">{{ record.telegramUserId }}</code>
-            <span class="tgia-date">Added {{ formatDt(record.addedAt) }}</span>
+            <span class="tgia-date">{{
+              t('admin.botAdmins.added', { date: formatDt(record.addedAt) })
+            }}</span>
           </div>
         </div>
         <el-button
@@ -106,33 +120,39 @@ const removeAdmin = async (record: AdminRecord) => {
           size="small"
           :loading="removing[record.id]"
           @click="removeAdmin(record)"
-        >Remove</el-button>
+          >{{ t('admin.botAdmins.remove') }}</el-button
+        >
       </div>
     </div>
 
     <!-- Add dialog -->
-    <el-dialog v-model="addVisible" title="Add Admin" width="400px" :close-on-click-modal="false">
+    <el-dialog
+      v-model="addVisible"
+      :title="t('admin.botAdmins.addTitle')"
+      width="400px"
+      :close-on-click-modal="false"
+    >
       <el-form label-position="top" @submit.prevent="submitAdd">
-        <el-form-item label="Telegram User ID" required>
+        <el-form-item :label="t('admin.botAdmins.userId')" required>
           <el-input
             v-model="addUserId"
-            placeholder="e.g. 123456789"
+            :placeholder="t('admin.botAdmins.userIdPlaceholder')"
             type="number"
           />
-          <p class="tgia-hint">Numeric Telegram user ID. The user must DM the bot /start after being added — this captures their chat ID, both for bot command access and to appear in Telegram Log Alerts.</p>
+          <p class="tgia-hint">{{ t('admin.botAdmins.userIdHint') }}</p>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="addVisible = false">Cancel</el-button>
+        <el-button @click="addVisible = false">{{ t('common.cancel') }}</el-button>
         <el-button
           type="primary"
           :loading="adding"
           :disabled="!addUserId.trim() || isNaN(Number(addUserId))"
           @click="submitAdd"
-        >Add</el-button>
+          >{{ t('admin.botAdmins.confirmAdd') }}</el-button
+        >
       </template>
     </el-dialog>
-
   </div>
 </template>
 
@@ -151,16 +171,9 @@ const removeAdmin = async (record: AdminRecord) => {
 
 .tgia-header-left {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tgia-back {
-  align-self: flex-start;
-  padding: 0;
-  margin-bottom: 6px;
-  font-size: 0.8rem;
-  opacity: 0.55;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
 }
 
 .tgia-title {
@@ -176,9 +189,10 @@ const removeAdmin = async (record: AdminRecord) => {
   margin: 4px 0 0;
 }
 
-.tgia-subtitle a {
-  color: var(--el-color-primary);
+.tgia-link {
+  font-size: 0.8rem;
   font-weight: 600;
+  color: var(--color-primary);
 }
 
 .tgia-empty {

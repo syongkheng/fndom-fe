@@ -5,17 +5,11 @@ const paths = routes.map((r) => r.path)
 
 describe('routes', () => {
   it('has the pages of awense.com', () => {
-    expect(paths).toEqual(
-      expect.arrayContaining([
-        '/',
-        '/camera',
-        '/analytics',
-        '/admin',
-        '/profile',
-        '/privacy',
-        '/404',
-      ]),
-    )
+    expect(paths).toEqual(expect.arrayContaining(['/', '/camera', '/profile', '/privacy', '/404']))
+  })
+
+  it('leaves the owner’s tools to the admin site', () => {
+    expect(paths.filter((p) => /^\/(admin|analytics)/.test(p))).toEqual([])
   })
 
   it('leaves the house planner to the house site', () => {

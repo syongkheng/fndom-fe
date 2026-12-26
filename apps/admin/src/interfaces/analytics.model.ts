@@ -28,7 +28,11 @@ export interface AnalyticsBucket {
 export interface AnalyticsSummary {
   system: AnalyticsSystem
   range: { from: number; to: number; bucket: 'hour'; hours: number }
-  views: { total: number; uniqueSessions: number; series: { t: number; views: number; sessions: number }[] }
+  views: {
+    total: number
+    uniqueSessions: number
+    series: { t: number; views: number; sessions: number }[]
+  }
   breakpoints: AnalyticsBucket[]
   sizes: AnalyticsBucket[]
   topPages: { page: string; views: number }[]

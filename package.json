@@ -12,6 +12,7 @@
     "dev:house": "npm run dev -w @fndom/house --",
     "dev:wedding": "npm run dev -w @fndom/wedding --",
     "dev:budget": "npm run dev -w @fndom/budget --",
+    "dev:admin": "npm run dev -w @fndom/admin --",
     "build": "npm run build --workspaces --if-present && node scripts/assemble-dist.mjs",
     "preview": "npm run preview -w @fndom/main --",
     "type-check": "vue-tsc --build",

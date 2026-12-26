@@ -70,7 +70,9 @@ onMounted(load)
       <el-skeleton :rows="8" animated />
     </div>
 
-    <p v-else-if="!chats.length" class="tlp-empty">{{ t('admin.telegramLogSubscriptions.noChats') }}</p>
+    <p v-else-if="!chats.length" class="tlp-empty">
+      {{ t('admin.telegramLogSubscriptions.noChats') }}
+    </p>
 
     <div v-else class="tlp-table-wrap">
       <table class="tlp-table">
@@ -93,7 +95,9 @@ onMounted(load)
                 v-model="chat.enabled[mod.key]"
                 size="small"
                 :loading="savingCell === `${chat.chatId}:${mod.key}`"
-                @change="(val: string | number | boolean) => onToggle(chat, mod.key, val as boolean)"
+                @change="
+                  (val: string | number | boolean) => onToggle(chat, mod.key, val as boolean)
+                "
               />
             </td>
           </tr>

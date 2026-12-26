@@ -45,7 +45,7 @@ async function textOf(component: Component) {
   return document.body.textContent ?? ''
 }
 
-const OTHER_PAGES = ['nav.workbench', 'nav.house', 'nav.budget', 'nav.camera', 'nav.admin']
+const OTHER_PAGES = ['nav.workbench', 'nav.house', 'nav.budget', 'nav.camera']
 
 describe('navigation on the budget site', () => {
   beforeEach(() => {

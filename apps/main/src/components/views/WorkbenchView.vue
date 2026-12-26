@@ -2,11 +2,9 @@
 import AppIcon from '@shared/components/common/AppIcon.vue'
 import { computed } from 'vue'
 import { useNav } from '@shared/hooks/useNav'
-import { usePermission } from '@shared/composables/usePermission'
 import { useI18n } from 'vue-i18n'
 
 const nav = useNav()
-const { hasModuleAccess } = usePermission()
 const { t } = useI18n()
 
 const MODULE_ICONS: Record<string, string> = {
@@ -49,19 +47,6 @@ const modules = computed(() =>
         <div class="tile-body">
           <div class="tile-title">{{ mod.title }}</div>
           <div class="tile-desc">{{ mod.description }}</div>
-        </div>
-        <span class="tile-arrow">→</span>
-      </div>
-
-      <div
-        v-if="hasModuleAccess('SYSTEM', 5)"
-        class="module-tile module-tile--admin"
-        @click="nav.redirectTo('/admin')"
-      >
-        <div class="tile-icon-wrap tile-icon-wrap--admin"><AppIcon name="settings" /></div>
-        <div class="tile-body">
-          <div class="tile-title">{{ t('workbench.tiles.admin.label') }}</div>
-          <div class="tile-desc">{{ t('workbench.tiles.admin.desc') }}</div>
         </div>
         <span class="tile-arrow">→</span>
       </div>
@@ -125,18 +110,6 @@ const modules = computed(() =>
   box-shadow: 0 4px 16px color-mix(in srgb, var(--el-color-primary) 10%, transparent);
 }
 
-.module-tile--admin {
-  border-style: dashed;
-  opacity: 0.7;
-}
-
-.module-tile--admin:hover {
-  border-color: var(--el-color-danger);
-  opacity: 1;
-  background: color-mix(in srgb, var(--el-color-danger) 4%, var(--color-background-soft));
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--el-color-danger) 10%, transparent);
-}
-
 /* Icon wrapper */
 .tile-icon-wrap {
   width: 44px;
@@ -153,10 +126,6 @@ const modules = computed(() =>
 
 .module-tile:hover .tile-icon-wrap {
   background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
-}
-
-.tile-icon-wrap--admin {
-  background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
 }
 
 /* Body */

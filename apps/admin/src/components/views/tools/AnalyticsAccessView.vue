@@ -56,7 +56,7 @@ onMounted(load)
 <template>
   <div class="page-container aa-page">
     <div class="aa-header">
-      <PageBackButton to="/admin" />
+      <PageBackButton />
       <div>
         <h1 class="aa-title">{{ t('admin.analyticsAccess.title') }}</h1>
         <p class="aa-subtitle">{{ t('admin.analyticsAccess.subtitle') }}</p>
@@ -71,9 +71,17 @@ onMounted(load)
           <div class="aa-card-name">
             <span class="aa-card-title">{{ s.displayName }}</span>
             <span class="aa-card-key">{{ s.key }}</span>
-            <el-tag v-if="!s.active" size="small" type="info">{{ t('admin.analyticsAccess.inactive') }}</el-tag>
+            <el-tag v-if="!s.active" size="small" type="info">{{
+              t('admin.analyticsAccess.inactive')
+            }}</el-tag>
           </div>
-          <el-button v-if="s.active" size="small" text type="primary" @click="nav.redirectTo(`/analytics/${s.key}`)">
+          <el-button
+            v-if="s.active"
+            size="small"
+            text
+            type="primary"
+            @click="nav.redirectTo(`/analytics/${s.key}`)"
+          >
             {{ t('admin.analyticsAccess.viewDashboard') }} →
           </el-button>
         </header>
