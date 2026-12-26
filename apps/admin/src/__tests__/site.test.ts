@@ -63,6 +63,7 @@ describe('admin site', () => {
       '/logs',
       '/users',
       '/analytics',
+      '/domains',
       '/telegram-log-subscriptions',
       '/tg-image',
       '/analytics-access',

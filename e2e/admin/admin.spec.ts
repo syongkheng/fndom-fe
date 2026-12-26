@@ -17,6 +17,29 @@ const log = {
     'Error: Connection lost\n    at Query.run (/home/ubuntu/qindom/src/applepay/ApplePay.service.js:41:11)',
 }
 
+const domains = {
+  configured: true,
+  missing: [],
+  apex: 'awense.com',
+  lockedNames: ['www', 'api', 'admin'],
+  domains: [
+    {
+      name: 'api',
+      hostname: 'api.awense.com',
+      locked: true,
+      vercel: 'missing',
+      cloudflare: 'other',
+    },
+    {
+      name: 'a-very-long-subdomain-for-a-couple-with-long-names',
+      hostname: 'a-very-long-subdomain-for-a-couple-with-long-names.awense.com',
+      locked: false,
+      vercel: 'missing',
+      cloudflare: 'ok',
+    },
+  ],
+}
+
 /** Just enough backend. Returns the paths asked for. `roles: null` is a signed-out visitor. */
 async function stubApi(page: Page, roles: string[] | null) {
   const asked: string[] = []
@@ -32,6 +55,7 @@ async function stubApi(page: Page, roles: string[] | null) {
     asked.push(pathname)
     const data: Record<string, unknown> = {
       '/auth/verification': { exist: roles !== null, roles: roles ?? [], username: 'demo' },
+      '/domains': domains,
       '/auth/admin/request-logs': { items: [log], nextCursor: null },
       '/auth/admin/request-logs/summary': {
         days: [{ date: '2026-12-26', total: 9, clientErrors: 1, serverErrors: 1 }],
@@ -60,7 +84,15 @@ test('a signed-out visitor is asked to sign in, and is not indexed or counted', 
 
 test('a signed-in visitor who is not the owner calls no admin address', async ({ page }) => {
   const asked = await stubApi(page, ['TRAVEL_R5'])
-  for (const path of ['/', '/logs', '/users', '/analytics', '/analytics/fndom', '/no/such/page']) {
+  for (const path of [
+    '/',
+    '/logs',
+    '/users',
+    '/domains',
+    '/analytics',
+    '/analytics/fndom',
+    '/no/such/page',
+  ]) {
     await page.goto(path)
     await expect(page).toHaveURL('/')
     await expect(page.locator('.no-access'), path).toBeVisible()
@@ -71,7 +103,7 @@ test('a signed-in visitor who is not the owner calls no admin address', async ({
 test('the owner finds a request by its id and reads the error', async ({ page }) => {
   await stubApi(page, ['SYSTEM_R5'])
   await page.goto('/')
-  await expect(page.locator('.card')).toHaveCount(6)
+  await expect(page.locator('.card')).toHaveCount(7)
 
   await page.goto(`/logs?requestId=${log.id}`)
   await expect(page.locator('.detail code')).toHaveText(log.id)
@@ -86,6 +118,7 @@ for (const width of [320, 390, 800, 1280]) {
       ['/', '.card'],
       [`/logs?requestId=${log.id}`, '.detail'],
       ['/users', '.users-counts'],
+      ['/domains', '.domain-list'],
     ]) {
       await page.goto(path!)
       await expect(page.locator(ready!).first()).toBeVisible()
@@ -93,6 +126,26 @@ for (const width of [320, 390, 800, 1280]) {
         () => document.documentElement.scrollWidth - window.innerWidth,
       )
       expect(sideways, path).toBeLessThanOrEqual(0)
+      // the round back button stays round
+      const back = page.locator('.page-back')
+      if (width <= 600 && (await back.count())) {
+        const box = (await back.boundingBox())!
+        expect(box.width, path).toBe(box.height)
+      }
     }
   })
 }
+
+test('the owner removes a subdomain only after typing its name', async ({ page }) => {
+  await stubApi(page, ['SYSTEM_R5'])
+  await page.goto('/domains')
+  await expect(page.locator('.domain')).toHaveCount(2)
+  await expect(page.locator('.domain').first().locator('.remove')).toHaveCount(0)
+
+  await page.locator('.remove').click()
+  const dialog = page.getByRole('dialog')
+  const confirm = dialog.getByRole('button', { name: 'Remove subdomain' })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByRole('textbox').fill('a-very-long-subdomain-for-a-couple-with-long-names')
+  await expect(confirm).toBeEnabled()
+})

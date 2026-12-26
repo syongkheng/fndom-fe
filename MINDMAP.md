@@ -93,7 +93,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     (`html.site-budget`). Signing out empties the applepay store (site.ts onAuthChange).
 │   ├── admin.awense.com ("Awense Admin", apps/admin): the owner's tools. `/` (views/home/HomeView, PUBLIC, no requests
 │   │     of its own: signed out SignInPrompt, not SYSTEM_R5 "no access", owner a card per tool), and behind
-│   │     systemR5Guard (meta.ownerOnly) /logs, /users, /analytics, /analytics/:systemKey, /analytics-access,
+│   │     systemR5Guard (meta.ownerOnly) /logs, /users, /domains, /analytics, /analytics/:systemKey, /analytics-access,
 │   │     /tg-image, /telegram-log-subscriptions; /profile, /privacy, /404; every other path redirects to `/`.
 │   │     Sends no analytics (main.ts disableAnalytics()), noindex, no tab bar (`html.site-admin`). Signing in by
 │   │     dialog brings no roles, so site.ts onAuthChange calls composables/useOwner.loadRoles(); signing out
@@ -196,7 +196,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │       ├── /workbench             workbench → WorkbenchView
 │       ├── /flat                  flat → flat/HomeView
-│       └── (admin) /logs, /users, /analytics[/:systemKey], /analytics-access, /tg-image, /telegram-log-subscriptions
+│       └── (admin) /logs, /users, /domains, /analytics[/:systemKey], /analytics-access, /tg-image, /telegram-log-subscriptions
 │
 ├── ROUTE GUARDS (packages/shared/src/hooks/useRouteGuards.ts)
 │   ├── authGuard            — ask the server if the session cookie is valid
@@ -388,6 +388,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       │     stack as plain text), copy id, "Show older" by cursor. `?requestId=` finds and opens one request.
 │       ├── users/UserManagementView.vue  (/users) — filter by name/email, role drawer, read-back confirm (the
 │       │     button arms after 500 ms); your own SYSTEM_R5 is locked. Role labels: constants/Roles + admin.roles.*.
+│       ├── domains/DomainsView.vue  (/domains) — awense.com subdomains (ApiRoute.ADMIN.DOMAINS, DELETE_DOMAIN;
+│       │     qindom /domains does the Vercel + Cloudflare calls): status per provider, add, "Finish setup" and
+│       │     retry for half-done changes, remove after typing the name; locked names have no remove.
 │       ├── tools/TgImageAdminView.vue    (/tg-image)
 │       ├── tools/AnalyticsAccessView.vue  (/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
 │       └── tools/TelegramLogSubscriptionView.vue  (/telegram-log-subscriptions) —
@@ -500,7 +503,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── INTERFACES
 │   ├── main    — ResaleTransaction, BusstopInformation, BusRouteInformation, MrtStationInformation,
 │   │     BusArrivalTiming, OneMapResult, Camera (.model.ts)
-│   ├── admin   — analytics, requestLog, user (.model.ts)
+│   ├── admin   — analytics, domain, requestLog, user (.model.ts)
 │   ├── house   — House.model.ts
 │   ├── wedding — Guestbook.model.ts
 │   ├── budget  — ApplePayTransaction.model.ts

@@ -25,6 +25,7 @@ export const routes: RouteRecordRaw[] = [
   },
   ownerPage('/logs', 'logs', () => import('../components/views/logs/LogsView.vue')),
   ownerPage('/users', 'users', () => import('../components/views/users/UserManagementView.vue')),
+  ownerPage('/domains', 'domains', () => import('../components/views/domains/DomainsView.vue')),
   ownerPage(
     '/analytics',
     'analytics',

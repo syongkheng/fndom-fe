@@ -4,7 +4,7 @@
 
 Five sites live here: `apps/main` (awense.com), `apps/house` (house.awense.com), `apps/wedding`
 (wedding.awense.com), `apps/budget` (budget.awense.com) and `apps/admin` (admin.awense.com, the owner's tools:
-request logs, users, analytics), with what they share in `packages/shared`. Use
+request logs, users, domains, analytics), with what they share in `packages/shared`. Use
 Node 22, and run everything from the repo root.
 
 - `npm install`
@@ -22,6 +22,9 @@ One Vercel project serves every site, and a merge to `master` deploys it. The ro
 `wedding.awense.com` the wedding site, `budget.awense.com` the budget site, `admin.awense.com` the owner's tools,
 every other host awense.com. The old `/admin` and `/analytics` pages on awense.com redirect there. Old house
 planner, guestbook, Apple Pay and API key links on awense.com redirect to their new sites.
+
+The admin site's Domains page adds and removes awense.com subdomains on Vercel and Cloudflare for you. A new one
+shows awense.com until `vercel.json` gets a rewrite for it.
 
 To add a site, add `apps/<name>` (its `vite.config.ts` calls `appConfig`) and a rewrite for its host in
 `vercel.json`. Preview deployments only show awense.com, so try the other sites locally.

@@ -5,6 +5,7 @@ const paths = routes.map((r) => r.path)
 const OWNER_PAGES = [
   '/logs',
   '/users',
+  '/domains',
   '/analytics',
   '/analytics/:systemKey',
   '/analytics-access',
