@@ -248,7 +248,9 @@ onBeforeUnmount(() => clearTimeout(debounce))
           <div v-if="openKey === keyOf(log)" class="detail">
             <div class="id-row">
               <code>{{ log.id }}</code>
-              <el-button size="small" @click="copyId(log.id)">{{ t('admin.logs.copyId') }}</el-button>
+              <el-button size="small" @click="copyId(log.id)">{{
+                t('admin.logs.copyId')
+              }}</el-button>
             </div>
             <dl>
               <dt>{{ t('admin.logs.errorCode') }}</dt>

@@ -390,7 +390,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       │     button arms after 500 ms); your own SYSTEM_R5 is locked. Role labels: constants/Roles + admin.roles.*.
 │       ├── domains/DomainsView.vue  (/domains) — awense.com subdomains (ApiRoute.ADMIN.DOMAINS, DELETE_DOMAIN;
 │       │     qindom /domains does the Vercel + Cloudflare calls): status per provider, add, "Finish setup" and
-│       │     retry for half-done changes, remove after typing the name; locked names have no remove.
+│       │     retry for half-done changes, remove after typing the name; locked names have no remove. Names being removed are
+│       │     kept in localStorage (`admin.domains.removing`), so a half-done removal offers "Finish removing".
 │       ├── tools/TgImageAdminView.vue    (/tg-image)
 │       ├── tools/AnalyticsAccessView.vue  (/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
 │       └── tools/TelegramLogSubscriptionView.vue  (/telegram-log-subscriptions) —

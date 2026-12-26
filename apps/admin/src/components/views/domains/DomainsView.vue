@@ -13,6 +13,8 @@ const NAME_MAX_LENGTH = 63
 const CONFIRM_DELAY_MS = 500
 const PROVIDERS = ['vercel', 'cloudflare'] as const
 const GOOD_STATES = ['verified', 'ok']
+/** Where the names being removed are remembered: Vercel and DNS alone can't tell a half removal from a half add. */
+const REMOVING_KEY = 'admin.domains.removing'
 
 type Action = 'add' | 'remove'
 
@@ -34,12 +36,31 @@ const typed = ref('')
 const confirmArmed = ref(false)
 let armTimer: ReturnType<typeof setTimeout> | undefined
 
+function readRemoving(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(REMOVING_KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((name) => typeof name === 'string') : []
+  } catch {
+    return []
+  }
+}
+/** Removals started in this browser and not finished. */
+const halfRemoved = ref(readRemoving())
+
+function markRemoving(name: string, unfinished: boolean) {
+  const others = halfRemoved.value.filter((n) => n !== name)
+  halfRemoved.value = unfinished ? [...others, name] : others
+  try {
+    localStorage.setItem(REMOVING_KEY, JSON.stringify(halfRemoved.value))
+  } catch {
+    // storage blocked or full: remembered until the page is left
+  }
+}
+
 const apex = computed(() => list.value?.apex ?? '')
 const typedMatches = computed(() => typed.value.trim().toLowerCase() === removing.value?.name)
-/** Done, or left alone on purpose. */
 const finished = computed(
-  () =>
-    !!outcome.value && PROVIDERS.every((p) => ['done', 'kept'].includes(outcome.value!.change[p])),
+  () => !!outcome.value && PROVIDERS.every((p) => outcome.value!.change[p] === 'done'),
 )
 const retryable = computed(
   () => !!outcome.value && PROVIDERS.some((p) => outcome.value!.change[p] === 'failed'),
@@ -68,6 +89,8 @@ async function change(action: Action, name: string) {
   busy.value = name
   outcome.value = null
   changeError.value = ''
+  // remembered before asking, in case the answer never arrives; adding the name again cancels it
+  markRemoving(name, action === 'remove')
   try {
     const res =
       action === 'add'
@@ -75,6 +98,7 @@ async function change(action: Action, name: string) {
         : await HttpClient.post(ApiRoute.ADMIN.DELETE_DOMAIN(name), {})
     outcome.value = { action, change: res.data.data }
     if (action === 'add' && finished.value) newName.value = ''
+    if (action === 'remove' && finished.value) markRemoving(name, false)
   } catch (err) {
     changeError.value = t(`admin.domains.errors.${errorKey(statusOf(err))}`)
   } finally {
@@ -111,8 +135,12 @@ function remove() {
   void change('remove', domain.name)
 }
 
-const unfinished = (domain: Domain) =>
-  !domain.locked && (domain.vercel === 'missing' || domain.cloudflare === 'missing')
+/** Which change the row's "Finish" button completes, if any. */
+function unfinished(domain: Domain): Action | null {
+  if (domain.locked) return null
+  if (halfRemoved.value.includes(domain.name)) return 'remove'
+  return domain.vercel === 'missing' || domain.cloudflare === 'missing' ? 'add' : null
+}
 
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(armTimer))
@@ -220,9 +248,9 @@ onBeforeUnmount(() => clearTimeout(armTimer))
               v-if="unfinished(domain)"
               class="finish"
               :disabled="!!busy"
-              @click="change('add', domain.name)"
+              @click="change(unfinished(domain)!, domain.name)"
             >
-              {{ t('admin.domains.finish') }}
+              {{ t(`admin.domains.finish.${unfinished(domain)}`) }}
             </el-button>
             <el-button
               class="remove"

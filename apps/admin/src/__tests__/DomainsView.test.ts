@@ -61,6 +61,7 @@ describe('DomainsView', () => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'en'
     list = listing()
+    localStorage.clear()
     http.get.mockReset()
     http.post.mockReset()
     http.get.mockImplementation(async () => ({ data: { data: list } }))
@@ -181,5 +182,60 @@ describe('DomainsView', () => {
     button(t('admin.domains.retry')).click()
     await flushPromises()
     expect(wrapper!.text()).toContain(t('admin.domains.empty'))
+  })
+
+  const answer = (vercel: string, cloudflare: string) => ({
+    data: { data: { name: 'couple', hostname: 'couple.awense.com', vercel, cloudflare } },
+  })
+
+  it('finishes a half-done removal by removing, even after a reload', async () => {
+    http.post.mockResolvedValue(answer('failed', 'done'))
+    await open()
+    await wrapper!.find('.remove').trigger('click')
+    await flushPromises()
+    const input = document.body.querySelector<HTMLInputElement>('.confirm-remove input')!
+    input.value = 'couple'
+    input.dispatchEvent(new Event('input'))
+    vi.advanceTimersByTime(500)
+    await flushPromises()
+    button(t('admin.domains.confirmRemove')).click()
+    await flushPromises()
+
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    list = listing({ domains: [domain('couple', { cloudflare: 'missing' })] })
+    await open()
+    expect(wrapper!.find('.finish').text()).toBe(t('admin.domains.finish.remove'))
+
+    http.post.mockClear()
+    http.post.mockResolvedValue(answer('done', 'done'))
+    await wrapper!.find('.finish').trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(ApiRoute.ADMIN.DELETE_DOMAIN('couple'), {})
+    expect(wrapper!.find('.finish').text()).toBe(t('admin.domains.finish.add'))
+  })
+
+  it('finishes a half-done add by adding', async () => {
+    list = listing({ domains: [domain('couple', { cloudflare: 'missing' })] })
+    http.post.mockResolvedValue(answer('done', 'done'))
+    await open()
+    await wrapper!.find('.finish').trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(ApiRoute.ADMIN.DOMAINS, { name: 'couple' })
+  })
+
+  it('doesn’t call a kept record or an unverified domain done', async () => {
+    list = listing({ domains: [] })
+    await open()
+    for (const [vercel, cloudflare] of [
+      ['unverified', 'skipped'],
+      ['skipped', 'kept'],
+    ]) {
+      http.post.mockResolvedValueOnce(answer(vercel!, cloudflare!))
+      await submit('couple')
+      expect(wrapper!.find('.outcome h2').text()).toBe(
+        t('admin.domains.outcome.addUnfinished', { host: 'couple.awense.com' }),
+      )
+    }
   })
 })

@@ -98,7 +98,7 @@ export default {
         'A new subdomain shows the main awense.com site until a routing rule is added for it.',
       empty: 'No subdomains yet. Add one above.',
       locked: 'Locked',
-      finish: 'Finish setup',
+      finish: { add: 'Finish setup', remove: 'Finish removing' },
       remove: 'Remove',
       removeTitle: 'Remove {host}?',
       removeConsequence: 'The address stops working. You can add it again later.',
@@ -119,7 +119,8 @@ export default {
         conflict: 'the name is already in use',
         failed: 'failed',
         skipped: 'not attempted',
-        kept: 'records that aren’t ours were left in place',
+        kept: 'another address record is still there, so the subdomain stays',
+        unverified: 'added, but not verified yet: verify it in Vercel, then finish setup',
       },
       outcome: {
         addDone: '{host} added',

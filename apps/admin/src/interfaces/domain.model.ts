@@ -1,7 +1,7 @@
 /** Mirrors qindom's src/domain/Domain.types.ts. */
 export type VercelState = 'verified' | 'unverified' | 'missing' | 'unknown'
 export type DnsState = 'ok' | 'proxied' | 'other' | 'missing' | 'unknown'
-export type DomainStepStatus = 'done' | 'conflict' | 'failed' | 'skipped' | 'kept'
+export type DomainStepStatus = 'done' | 'conflict' | 'failed' | 'skipped' | 'kept' | 'unverified'
 
 export interface Domain {
   /** The label before the apex; empty for the apex itself. */

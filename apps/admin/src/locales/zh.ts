@@ -96,7 +96,7 @@ export default {
       mainSiteNote: '新子域名在添加路由规则之前，显示的是 awense.com 主站。',
       empty: '还没有子域名，请在上方添加。',
       locked: '已锁定',
-      finish: '完成设置',
+      finish: { add: '完成设置', remove: '完成移除' },
       remove: '移除',
       removeTitle: '移除 {host}？',
       removeConsequence: '该网址将无法访问，之后可以重新添加。',
@@ -117,7 +117,8 @@ export default {
         conflict: '该名称已被使用',
         failed: '失败',
         skipped: '未执行',
-        kept: '不属于本站的记录已保留',
+        kept: '该名称仍有其他地址记录，因此子域名保留',
+        unverified: '已添加但尚未验证：请在 Vercel 验证后再完成设置',
       },
       outcome: {
         addDone: '已添加 {host}',
