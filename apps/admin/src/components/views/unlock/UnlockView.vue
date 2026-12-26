@@ -80,8 +80,6 @@ async function send() {
     // a code is already in the inbox: let it be typed in
     if (error.value === 'cooldown') stepUp.awaitCode(COOLDOWN_SECONDS)
     else if (error.value === 'tooManySends') stepUp.awaitCode(0)
-    // the server dropped the code it couldn't send
-    else if (error.value === 'sendFailed') stepUp.clear()
     now.value = Date.now()
     if (stepUp.codeRequested) emptyCells()
   } finally {

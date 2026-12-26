@@ -243,6 +243,18 @@ describe('UnlockView', () => {
     expect(wrapper!.text()).toContain(t('admin.unlock.send'))
   })
 
+  it('keeps the boxes when a resend fails, as the earlier code still works', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    await open()
+    await press(t('admin.unlock.send'))
+    vi.advanceTimersByTime(60_000)
+    await flushPromises()
+    answers[ApiRoute.ADMIN.STEP_UP_REQUEST] = failure(502, 'step_up_send_failed')
+    await press(t('admin.unlock.resend'))
+    expect(alert().text()).toBe(error('sendFailed'))
+    expect(wrapper!.findAll('.otp-cell')).toHaveLength(6)
+  })
+
   it('says when the server can’t be reached', async () => {
     answers[ApiRoute.ADMIN.STEP_UP_REQUEST] = 'offline'
     await open()

@@ -74,8 +74,9 @@ export default {
         wrong: 'That code isn’t right. Please check it and try again.',
         expired: 'That code has expired. Send a new one to carry on.',
         tooManyTries: 'Too many wrong tries for this code. Send a new one to carry on.',
-        tooManyChecks: 'Too many wrong codes. Please wait 15 minutes, then try again.',
-        tooManySends: 'You’ve had 3 codes already. Use the latest one, or try again in 15 minutes.',
+        tooManyChecks: 'Too many tries just now. Please wait 15 minutes, then try again.',
+        tooManySends:
+          'Too many requests just now. If you have a code, use the latest one, or try again in 15 minutes.',
         cooldown: 'A code was sent a moment ago. Check your email, or wait to send another.',
         sendFailed: 'We couldn’t send the email. Please try again in a moment.',
         noEmail: 'Your account has no email address, so we can’t send you a code.',
