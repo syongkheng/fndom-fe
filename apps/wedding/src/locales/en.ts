@@ -30,11 +30,13 @@ export default {
       long: 'That name is a bit long.\nIs there a shorter one?',
       joining: 'One moment,\nI am on my way…',
       failed: 'That did not work.\nPlease try again.',
+      stale: 'Something changed.\nPlease reload\nthe page.',
       full: 'The guestbook is full.\nPlease tell\nthe organiser.',
       placeholder: 'Type your name here',
       submit: 'Join the party',
       back: 'Choose someone else',
-      notice: 'Your name, look and wishes are shown on the big screen and saved for the couple.',
+      consent:
+        'I agree my name, look and wishes go on the big screen and are saved for the couple ({policy}).',
     },
     selfie: {
       take: 'Match a selfie',

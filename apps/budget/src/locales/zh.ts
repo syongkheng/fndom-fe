@@ -144,6 +144,8 @@ export default {
       title: '如何设置',
       badgeRequired: '需要设置',
       badgeDone: '已设置',
+      consent:
+        '设置捷径即表示你同意：Awense 会读取它发送的银行短信，并按照{policy}将金额、商户和卡号后 4 位保存到你的账号。',
       step1Title: '生成你的 API 密钥',
       step1Desc: '此密钥用于让你的捷径自动化在发送交易提醒时验证你的身份 —— 请妥善保管，不要泄露。',
       generateKey: '生成 API 密钥',

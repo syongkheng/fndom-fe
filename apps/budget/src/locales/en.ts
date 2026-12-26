@@ -144,6 +144,8 @@ export default {
       title: 'How to set this up',
       badgeRequired: 'Setup required',
       badgeDone: 'Set up',
+      consent:
+        'By setting up the Shortcut, you agree that the bank SMS it sends is read by Awense, which saves the amount, merchant and last 4 card digits to your account, as described in the {policy}.',
       step1Title: 'Generate your API key',
       step1Desc: 'This key lets your Shortcut automation authenticate as you when it sends transaction alerts — keep it private.',
       generateKey: 'Generate API Key',

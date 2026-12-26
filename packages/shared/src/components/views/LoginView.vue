@@ -8,6 +8,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, nextTick, watch } from 'vue'
 import OtpInput from '@shared/components/common/OtpInput.vue'
 import PasswordChecklist from '@shared/components/common/PasswordChecklist.vue'
+import ConsentCheckbox from '@shared/components/privacy/ConsentCheckbox.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -17,13 +18,15 @@ const layoutStore = useLayoutStateStore()
 const authStore = useAuthenticationStore()
 const navigate = useNav()
 
-const { authenticationStep, form, loading, registerError, rules, registerRules } = storeToRefs(authStore)
+const { authenticationStep, form, loading, registerError, rules, registerRules, consentMissing } =
+  storeToRefs(authStore)
 
 const activeRules = computed(() =>
   authenticationStep.value === 'register' ? registerRules.value : rules.value
 )
 
 watch(form, () => { registerError.value = '' })
+watch(() => form.value.consent, () => { consentMissing.value = false })
 const {
   handleAuthenticate,
   handleLogin,
@@ -53,11 +56,6 @@ const buttonText = computed(() => {
     verify:   loading.value ? 'verifying' : 'verify',
   }
   return t(`auth.buttons.${map[authenticationStep.value]}`)
-})
-
-const termsMessage = computed(() => {
-  if (authenticationStep.value === 'verify') return null
-  return t(`auth.terms.${authenticationStep.value}`)
 })
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -101,6 +99,8 @@ const handleBack = () => {
   authenticationStep.value = 'email'
   form.value.password = ''
   form.value.verifyCode = ''
+  form.value.consent = false
+  consentMissing.value = false
   registerError.value = ''
 }
 
@@ -234,6 +234,7 @@ const handleOnClose = () => {
             />
           </el-form-item>
           <PasswordChecklist :password="form.password" class="pw-req" />
+          <ConsentCheckbox v-model="form.consent" :error="consentMissing" class="consent-field" />
         </template>
 
         <!-- LOGIN -->
@@ -285,12 +286,6 @@ const handleOnClose = () => {
             {{ t('auth.verify.resendAction') }}
           </el-button>
         </div>
-
-        <!-- Terms -->
-        <p v-if="termsMessage" class="terms-text">
-          {{ termsMessage }}
-          <span class="terms-link">{{ t('auth.terms.suffix') }}</span>
-        </p>
 
       </el-form>
     </div>
@@ -518,21 +513,10 @@ const handleOnClose = () => {
   margin-top: 10px;
 }
 
-/* Terms */
-.terms-text {
-  font-size: 0.75rem;
-  color: var(--color-text);
-  opacity: 0.5;
-  line-height: 1.5;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border);
-}
-
-.terms-link {
-  color: var(--el-color-primary);
-  opacity: 0.9;
-  cursor: pointer;
+/* Consent */
+.consent-field {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
 }
 
 /* ── Mobile ─────────────────────────────────────────────── */

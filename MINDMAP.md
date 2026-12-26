@@ -452,10 +452,21 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     shows them instead (CSS media query only).
 │   │   └── BottomTabBar.vue       — phone tabs (awense.com only)
 │   ├── dialogs/LoadingDialog.vue
-│   ├── privacy/ContactForm.vue
+│   ├── privacy/ContactForm.vue, ConsentCheckbox.vue, ConsentDialog.vue (see PRIVACY CONSENT)
 │   ├── views/ — LoginView, PrivacyPolicyView, UnauthorizedView, authenticated/ProfileView
 │   └── (apps/main/src/components) cards/flat/{FlatAnalysisCard, BusstopInformationComponent, ResalePriceSection},
 │         map/FlatMapComponent.vue (Leaflet map) · (apps/house/src/components) house/ (see HOUSE PLANNER)
+│
+├── PRIVACY CONSENT (packages/shared/src/components/privacy/; version in constants/Privacy.ts)
+│   ├── ConsentCheckbox.vue — unticked; link to the policy (`path`: /guestbook/privacy for guests, else /privacy)
+│   │     in a new tab; the form's button stays enabled and sets `error` when pressed without a tick.
+│   ├── Used in three places only: LoginView's register step, the guest's NameForm, ContactForm beside Send.
+│   │     Each sends `consentVersion`. The budget SetupGuide states it in one line (no box).
+│   ├── ConsentDialog.vue (App.vue, not on bare pages) — asks an account once when a session answer says
+│   │     `consented: false` (POST ApiRoute.AUTHENTICATE.CONSENT), or sign out. Absent field (older server) =
+│   │     never asked. Not shown on /privacy, so the policy can be read.
+│   └── A new policy: change `privacy.lastUpdated` (en + zh) and PRIVACY_POLICY_VERSION together (a test
+│         checks), and release fndom before qindom's constant (it refuses versions older than its own).
 │
 ├── ANALYTICS (packages/shared/src/analytics/)
 │   ├── index.ts               — track() core; fetch POST to VITE_SERVER_BASE_URL/analytics/collect (contract v1: v, screen.{width,height,breakpoint S|M|CALENDAR|L, size small|medium|large}); system='fndom'

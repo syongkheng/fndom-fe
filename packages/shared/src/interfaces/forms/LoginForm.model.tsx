@@ -3,7 +3,7 @@ interface LoginForm {
   username: string   // display name, only collected during register
   password: string
   verifyCode: string
-  terms: boolean
+  consent: boolean // ticked on the register step
 }
 
 export type { LoginForm }
