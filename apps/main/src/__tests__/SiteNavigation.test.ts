@@ -13,12 +13,10 @@ import TopNavigation from '@shared/components/navigations/TopNavigation.vue'
 import MobileNavigation from '@shared/components/navigations/MobileNavigation.vue'
 import FooterNavigation from '@shared/components/navigations/FooterNavigation.vue'
 import { SITE } from '@shared/site'
-import { ApiRoute } from '@shared/constants/ApiRoute'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useLayoutStateStore } from '@shared/stores/layoutState'
 import HomeView from '@/components/views/home/HomeView.vue'
 import { mainSite } from '@/site'
-import { useAnalyticsStore } from '@/stores/analytics'
 
 const t = (key: string) => i18n.global.t(key)
 
@@ -74,25 +72,20 @@ describe('navigation on the main site', () => {
     expect(header()).toEqual([t('nav.workbench'), t('nav.house')])
   })
 
-  it('adds the account tools once signed in, and analytics only with a dashboard to show', async () => {
+  it('adds the account tools once signed in', async () => {
     signIn()
     await textOf(TopNavigation)
-    const tools = [t('nav.workbench'), t('nav.house'), t('nav.budget'), t('nav.camera')]
-    expect(header()).toEqual(tools)
-
-    useAnalyticsStore().systems = [{ key: 'fnd', name: 'Fnd' } as never]
-    await flushPromises()
-    expect(header()).toEqual([...tools, t('nav.analytics')])
+    expect(header()).toEqual([t('nav.workbench'), t('nav.house'), t('nav.budget'), t('nav.camera')])
   })
 
-  it('shows Admin to an admin, in the header and the footer', async () => {
+  it('offers an owner nothing extra: their tools are on admin.awense.com', async () => {
     signIn(['SYSTEM_R5'])
     await textOf(TopNavigation)
-    expect(header().at(-1)).toBe(t('nav.admin'))
+    expect(header()).toEqual([t('nav.workbench'), t('nav.house'), t('nav.budget'), t('nav.camera')])
     wrapper!.unmount()
 
     await textOf(FooterNavigation)
-    expect(footer()).toContain(t('nav.admin'))
+    expect(footer()).not.toContain('Admin')
   })
 
   it('lists the modules and the home link in the footer', async () => {
@@ -138,18 +131,5 @@ describe('navigation on the main site', () => {
 
   it('has its House entry and phone tab point at the house site', () => {
     expect(mainSite.tabs.find((tab) => tab.key === 'house')?.path).toBe('https://house.awense.com')
-  })
-
-  it('loads the analytics dashboards on sign-in and forgets them on sign-out', async () => {
-    const systems = [{ key: 'fnd', name: 'Fnd' }]
-    http.get.mockResolvedValue({ data: { data: systems } })
-
-    mainSite.onAuthChange!(true)
-    await flushPromises()
-    expect(http.get).toHaveBeenCalledWith(ApiRoute.ANALYTICS.SYSTEMS)
-    expect(useAnalyticsStore().systems).toEqual(systems)
-
-    mainSite.onAuthChange!(false)
-    expect(useAnalyticsStore().systems).toEqual([])
   })
 })

@@ -26,6 +26,11 @@ export const ApiRoute = {
   ADMIN: {
     LIST_USERS: `/auth/admin/users`,
     UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
+    REQUEST_LOGS: `/auth/admin/request-logs`,
+    REQUEST_LOG_SUMMARY: `/auth/admin/request-logs/summary`,
+    /** GET lists, POST adds. */
+    DOMAINS: `/domains`,
+    DELETE_DOMAIN: (name: string) => `/domains/${encodeURIComponent(name)}/delete`,
   },
   CONTACT: {
     MESSAGE: `/contact/message`,

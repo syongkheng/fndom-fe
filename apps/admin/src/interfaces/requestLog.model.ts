@@ -1,0 +1,26 @@
+// Mirrors qindom src/utils/logging/RequestLog.types.ts.
+
+export interface RequestLog {
+  t: number
+  id: string
+  method: string
+  path: string
+  status: number
+  errorCode: string | null
+  ms: number
+  ip: string
+  userId?: number
+  error?: string
+}
+
+export interface RequestLogPage {
+  items: RequestLog[]
+  nextCursor: string | null
+}
+
+export interface RequestLogDay {
+  date: string
+  total: number
+  clientErrors: number
+  serverErrors: number
+}

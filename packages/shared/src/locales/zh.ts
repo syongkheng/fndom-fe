@@ -9,8 +9,6 @@ export default {
     house: '房屋',
     workbench: '工作台',
     camera: '相机',
-    admin: '管理',
-    analytics: '数据分析',
     toggleTheme: '切换浅色 / 深色主题',
     menu: '打开菜单',
     menuTitle: '菜单',
@@ -220,7 +218,6 @@ export default {
     loginRequired: '您必须先登录。',
     accessDenied: '访问被拒绝。',
 
-
     apiKeyCopied: 'API 密钥已复制到剪贴板。',
     apiKeyCopyFailed: '复制失败，请手动复制。',
     apiKeyRotated: 'API 密钥已轮换，请保存新密钥。',
@@ -234,14 +231,6 @@ export default {
     chatCopyFailed: '复制失败。',
     chatSessionDeleted: '会话已删除。',
     chatFulfilled: '请求在 {ms} 毫秒内完成',
-
-    adminTgUserAdded: '用户 {userId} 已添加。',
-    adminTgAddFailed: '添加管理员失败。',
-    adminTgRemoved: '管理员已移除。',
-    adminTgRemoveFailed: '移除管理员失败。',
-    adminUsersLoadFailed: '加载用户失败。',
-    adminRolesUpdated: '角色已更新。',
-    adminRolesFailed: '更新角色失败。',
 
     tgCopied: '已复制：{text}',
     tgTokenFailed: '生成令牌失败。',
@@ -301,7 +290,7 @@ export default {
         i3: '浏览器标签页中生成的随机会话 ID，保存在会话存储中，关闭标签页后即消失',
         i4: '服务器从请求中读取的 IP 地址和浏览器 User-Agent',
         i5: '你的用户名（仅在登录时）',
-        p3: '这些数据用于了解功能使用情况、统计访客数量和修复问题。你的 IP 地址还用于请求限流（例如登录尝试过多），并会出现在服务器日志中，用于排查错误和滥用行为。日志只记录每个请求的地址（不含查询参数），从不记录你提交的内容；错误信息中出现的邮箱地址和电话号码会被遮盖。',
+        p3: '这些数据用于了解功能使用情况、统计访客数量和修复问题。你的 IP 地址还用于请求限流（例如登录尝试过多），并会出现在服务器日志中，用于排查错误和滥用行为。日志只记录每个请求的地址（不含查询参数），从不记录你提交的内容；错误信息中出现的邮箱地址和电话号码会被遮盖。对于已登录的请求，日志还会记录你的账号编号；对于失败的请求，还会记录错误信息。',
         p4: '我们不会用你的 IP 地址建立广告画像，也不会为营销目的出售或分享给任何人。',
       },
       email: {
@@ -315,7 +304,7 @@ export default {
       },
       cookies: {
         title: 'Cookie 与本地存储',
-        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com、house.awense.com、budget.awense.com 和 wedding.awense.com 共用，所以登录一次，四个网址都可使用。我们不使用广告或追踪类 Cookie。',
+        p1: '登录后会设置两个 Cookie：一个安全的 httpOnly 会话 Cookie，用于保持登录状态；以及一个用于防范跨站请求伪造的安全令牌。两者都是登录所必需的。这两个 Cookie 由 awense.com、house.awense.com、budget.awense.com 和 wedding.awense.com 共用，所以登录一次，四个网址都可使用（它们也会发送到我们自己的管理页面 admin.awense.com）。我们不使用广告或追踪类 Cookie。',
         p2: '浏览器存储还会在你自己的设备上保存你的设置（主题、语言）。住房规划器的布局和它自己的设置也保存在其中，位于 house.awense.com 这个网址下。如果你创建了 Siri 捷径的 API 密钥，该浏览器中还会保存一份副本。每个网址的浏览器存储是分开的，因此保存在 awense.com、house.awense.com、budget.awense.com 或 wedding.awense.com 其中一个网址的内容，不会带到另外三个网址。你可以随时在浏览器设置中清除这些数据。',
       },
       content: {

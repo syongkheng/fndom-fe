@@ -32,7 +32,16 @@ function currentScreen(): AnalyticsEvent['screen'] {
   return { width, height, breakpoint: 'L', size: 'large' }
 }
 
+let enabled = true
+
+/** For a site that must not be counted (admin.awense.com). Call it before the app starts. */
+export function disableAnalytics(): void {
+  enabled = false
+}
+
 export function track(event: string, properties: Record<string, unknown> = {}): void {
+  if (!enabled) return
+
   const payload: AnalyticsEvent = {
     v: 1,
     system: SYSTEM,

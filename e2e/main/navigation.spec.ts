@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures'
 
 const API = 'http://api.test.invalid'
 
-/** A signed-in visitor; an admin also has one analytics dashboard, so the header gets every link. */
+/** A signed-in visitor. */
 async function signIn(page: Page, roles: string[]) {
   await page.route(`${API}/**`, (route) => {
     const request = route.request()
@@ -16,7 +16,6 @@ async function signIn(page: Page, roles: string[]) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const data: Record<string, unknown> = {
       '/auth/verification': { exist: true, roles, username: 'demo' },
-      '/analytics/systems': roles.length ? [{ key: 'fndom', name: 'fndom' }] : [],
     }
     return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
   })

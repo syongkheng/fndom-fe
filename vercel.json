@@ -128,6 +128,132 @@
       "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
       "destination": "https://wedding.awense.com/guestbook/:path*",
       "permanent": false
+    },
+    {
+      "source": "/admin",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/users",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/users",
+      "permanent": false
+    },
+    {
+      "source": "/admin/tg-image",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/tg-image",
+      "permanent": false
+    },
+    {
+      "source": "/admin/tg-image",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/tg-image",
+      "permanent": false
+    },
+    {
+      "source": "/admin/tg-image",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/tg-image",
+      "permanent": false
+    },
+    {
+      "source": "/admin/analytics-access",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/analytics-access",
+      "permanent": false
+    },
+    {
+      "source": "/admin/analytics-access",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/analytics-access",
+      "permanent": false
+    },
+    {
+      "source": "/admin/analytics-access",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/analytics-access",
+      "permanent": false
+    },
+    {
+      "source": "/admin/telegram-log-subscriptions",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/telegram-log-subscriptions",
+      "permanent": false
+    },
+    {
+      "source": "/admin/telegram-log-subscriptions",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/telegram-log-subscriptions",
+      "permanent": false
+    },
+    {
+      "source": "/admin/telegram-log-subscriptions",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/telegram-log-subscriptions",
+      "permanent": false
+    },
+    {
+      "source": "/analytics",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/analytics",
+      "permanent": false
+    },
+    {
+      "source": "/analytics",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/analytics",
+      "permanent": false
+    },
+    {
+      "source": "/analytics",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/analytics",
+      "permanent": false
+    },
+    {
+      "source": "/analytics/:systemKey",
+      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
+      "destination": "https://admin.awense.com/analytics/:systemKey",
+      "permanent": false
+    },
+    {
+      "source": "/analytics/:systemKey",
+      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
+      "destination": "https://admin.awense.com/analytics/:systemKey",
+      "permanent": false
+    },
+    {
+      "source": "/analytics/:systemKey",
+      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
+      "destination": "https://admin.awense.com/analytics/:systemKey",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -145,6 +271,11 @@
       "source": "/(.*)",
       "has": [{ "type": "host", "value": { "eq": "budget.awense.com" } }],
       "destination": "/sites/budget.html"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "eq": "admin.awense.com" } }],
+      "destination": "/sites/admin.html"
     },
     { "source": "/(.*)", "destination": "/sites/main.html" }
   ]

@@ -2,13 +2,14 @@
 
 ## Run and build
 
-Four sites live here: `apps/main` (awense.com), `apps/house` (house.awense.com), `apps/wedding`
-(wedding.awense.com) and `apps/budget` (budget.awense.com), with what they share in `packages/shared`. Use
+Five sites live here: `apps/main` (awense.com), `apps/house` (house.awense.com), `apps/wedding`
+(wedding.awense.com), `apps/budget` (budget.awense.com) and `apps/admin` (admin.awense.com, the owner's tools:
+request logs, users, domains, analytics), with what they share in `packages/shared`. Use
 Node 22, and run everything from the repo root.
 
 - `npm install`
 - `npm run dev` runs awense.com (and opens VS Code); `npm run dev:house`, `npm run dev:wedding` and
-  `npm run dev:budget` run the other sites.
+  `npm run dev:budget` and `npm run dev:admin` run the other sites.
 - `npm run build` type-checks and builds each site, then joins them into `dist/`.
 - `npm test` (unit), `npm run test:e2e` (browser), `npm run type-check`.
 
@@ -18,8 +19,12 @@ The env files stay at the repo root. A build stops if `VITE_SERVER_BASE_URL` is 
 
 One Vercel project serves every site, and a merge to `master` deploys it. The root `vercel.json` builds with
 `npm run build`, publishes `dist/` and picks the page by host name: `house.awense.com` gets the house planner,
-`wedding.awense.com` the wedding site, `budget.awense.com` the budget site, every other host awense.com. Old house
+`wedding.awense.com` the wedding site, `budget.awense.com` the budget site, `admin.awense.com` the owner's tools,
+every other host awense.com. The old `/admin` and `/analytics` pages on awense.com redirect there. Old house
 planner, guestbook, Apple Pay and API key links on awense.com redirect to their new sites.
+
+The admin site's Domains page adds and removes awense.com subdomains on Vercel and Cloudflare for you. A new one
+shows awense.com until `vercel.json` gets a rewrite for it.
 
 To add a site, add `apps/<name>` (its `vite.config.ts` calls `appConfig`) and a rewrite for its host in
 `vercel.json`. Preview deployments only show awense.com, so try the other sites locally.

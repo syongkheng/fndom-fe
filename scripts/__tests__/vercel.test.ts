@@ -36,7 +36,12 @@ function serve(host: string, path: string) {
 }
 
 const OLD_HOSTS = ['awense.com', 'www.awense.com', 'fndom-fe.vercel.app']
-const SUBDOMAINS = ['wedding.awense.com', 'budget.awense.com', 'house.awense.com']
+const SUBDOMAINS = [
+  'wedding.awense.com',
+  'budget.awense.com',
+  'house.awense.com',
+  'admin.awense.com',
+]
 const GUESTBOOK_PATHS = ['/g/abc', '/guestbook', '/guestbook/wall', '/guestbook/5']
 /** Pages that are now on budget.awense.com, and where each one went. */
 const BUDGET_MOVES: Record<string, string> = {
@@ -48,11 +53,23 @@ const HOUSE_MOVES: Record<string, string> = {
   '/house': 'https://house.awense.com/',
   '/house/view/abc': 'https://house.awense.com/house/view/abc',
 }
+/** The owner's pages are now on admin.awense.com: each old address, and where it goes. */
+const ADMIN_MOVES: Record<string, string> = {
+  '/admin': 'https://admin.awense.com/users',
+  '/admin/users': 'https://admin.awense.com/users',
+  '/admin/tg-image': 'https://admin.awense.com/tg-image',
+  '/admin/analytics-access': 'https://admin.awense.com/analytics-access',
+  '/admin/telegram-log-subscriptions': 'https://admin.awense.com/telegram-log-subscriptions',
+  '/analytics': 'https://admin.awense.com/analytics',
+  '/analytics/fndom': 'https://admin.awense.com/analytics/fndom',
+}
 /** The redirect each moved page's rule should have; guestbook rules keep their own path. */
 const DESTINATIONS: Record<string, string> = {
   ...BUDGET_MOVES,
   '/house': 'https://house.awense.com/',
   '/house/view/:token': 'https://house.awense.com/house/view/:token',
+  ...ADMIN_MOVES,
+  '/analytics/:systemKey': 'https://admin.awense.com/analytics/:systemKey',
 }
 
 describe('vercel.json', () => {
@@ -64,6 +81,7 @@ describe('vercel.json', () => {
     ['wedding.awense.com', '/sites/wedding.html'],
     ['budget.awense.com', '/sites/budget.html'],
     ['house.awense.com', '/sites/house.html'],
+    ['admin.awense.com', '/sites/admin.html'],
   ])('serves %s the right site on every path', (host, page) => {
     for (const path of ['/', '/profile', '/privacy', '/no/such/page']) {
       expect(serve(host, path)).toBe(page)
@@ -94,6 +112,14 @@ describe('vercel.json', () => {
     }
   })
 
+  it('sends the old owner pages to the admin site', () => {
+    for (const host of OLD_HOSTS) {
+      for (const [path, destination] of Object.entries(ADMIN_MOVES)) {
+        expect(serve(host, path)).toBe(destination)
+      }
+    }
+  })
+
   it('drops a trailing slash first, so an old link ending in / still reaches its redirect', () => {
     for (const path of ['/house', '/apple-pay', '/ss-key', '/guestbook']) {
       expect(serve('awense.com', `${path}/`)).toBe(path)
@@ -102,7 +128,12 @@ describe('vercel.json', () => {
   })
 
   it('redirects nothing on a subdomain, so it cannot loop', () => {
-    const moved = [...GUESTBOOK_PATHS, ...Object.keys(BUDGET_MOVES), ...Object.keys(HOUSE_MOVES)]
+    const moved = [
+      ...GUESTBOOK_PATHS,
+      ...Object.keys(BUDGET_MOVES),
+      ...Object.keys(HOUSE_MOVES),
+      ...Object.keys(ADMIN_MOVES),
+    ]
     for (const host of SUBDOMAINS) {
       for (const path of ['/', ...moved]) {
         expect(serve(host, path)).toMatch(/^\/sites\//)

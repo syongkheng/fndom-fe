@@ -9,8 +9,6 @@ export default {
     house: 'House',
     workbench: 'Workbench',
     camera: 'Cameras',
-    admin: 'Admin',
-    analytics: 'Analytics',
     toggleTheme: 'Toggle light / dark theme',
     menu: 'Open menu',
     menuTitle: 'Menu',
@@ -220,7 +218,6 @@ export default {
     loginRequired: 'You must be logged in.',
     accessDenied: 'Access denied.',
 
-
     apiKeyCopied: 'API key copied to clipboard.',
     apiKeyCopyFailed: 'Copy failed — please copy manually.',
     apiKeyRotated: 'API key rotated. Save your new key.',
@@ -234,14 +231,6 @@ export default {
     chatCopyFailed: 'Copy failed.',
     chatSessionDeleted: 'Session deleted.',
     chatFulfilled: 'Request fulfilled in {ms}ms',
-
-    adminTgUserAdded: 'User {userId} added.',
-    adminTgAddFailed: 'Failed to add admin.',
-    adminTgRemoved: 'Admin removed.',
-    adminTgRemoveFailed: 'Failed to remove admin.',
-    adminUsersLoadFailed: 'Failed to load users.',
-    adminRolesUpdated: 'Roles updated.',
-    adminRolesFailed: 'Failed to update roles.',
 
     tgCopied: 'Copied: {text}',
     tgTokenFailed: 'Failed to generate token.',
@@ -302,7 +291,7 @@ export default {
         i3: 'A random session ID created in your browser tab. It is kept in session storage and disappears when you close the tab.',
         i4: 'Your IP address and browser user agent, added by our server from the request',
         i5: 'Your username, if you are signed in',
-        p3: 'We use this to understand which features are used, count visitors and fix problems. Your IP address is also used to rate-limit requests (for example, too many login attempts) and appears in our server logs, which we use to investigate errors and abuse. Those logs record the address of each request without its query string, never the contents of what you send, and email addresses and phone numbers that appear in error messages are masked.',
+        p3: 'We use this to understand which features are used, count visitors and fix problems. Your IP address is also used to rate-limit requests (for example, too many login attempts) and appears in our server logs, which we use to investigate errors and abuse. Those logs record the address of each request without its query string, never the contents of what you send, and email addresses and phone numbers that appear in error messages are masked. For signed-in requests they also note your account number, and for failed requests the error message.',
         p4: 'We do not use your IP address to build an advertising profile, and we do not sell or share it with anyone for marketing.',
       },
       email: {
@@ -316,7 +305,7 @@ export default {
       },
       cookies: {
         title: 'Cookies and local storage',
-        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com, house.awense.com, budget.awense.com and wedding.awense.com, so one sign-in covers all four. We do not use advertising or tracking cookies.',
+        p1: 'Signing in sets two cookies: a secure, httpOnly session cookie that keeps you signed in, and a security token that protects your account from cross-site request forgery. Both are needed for signing in to work. The two cookies are shared by awense.com, house.awense.com, budget.awense.com and wedding.awense.com, so one sign-in covers all four (they also reach admin.awense.com, our own administration pages). We do not use advertising or tracking cookies.',
         p2: 'Your browser storage also keeps your settings (theme, language) on your own device. The house planner keeps your layout and its own settings there too, under the address house.awense.com. If you create a Siri Shortcuts API key, a copy of it is also kept in that browser. Browser storage is separate for each address, so what is saved on one of awense.com, house.awense.com, budget.awense.com and wedding.awense.com is not carried over to the others. You can clear this at any time in your browser settings.',
       },
       content: {

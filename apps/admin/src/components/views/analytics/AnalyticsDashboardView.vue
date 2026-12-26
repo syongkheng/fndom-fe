@@ -71,7 +71,11 @@ const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-GB'))
 
 function hourLabel(ms: number): string {
   const d = new Date(ms)
-  const time = d.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit', hour12: false })
+  const time = d.toLocaleTimeString(dateLocale.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
   if (hours.value <= 24) return time
   return `${d.toLocaleDateString(dateLocale.value, { weekday: 'short', day: '2-digit' })} ${time}`
 }
@@ -130,7 +134,10 @@ const lineOptions = computed<ChartOptions<'line'>>(() => ({
         label: (ctx) => {
           const p = summary.value?.views.series[ctx.dataIndex]
           if (!p) return ''
-          return [`${t('analytics.totalViews')}: ${fmt(p.views)}`, `${t('analytics.uniqueSessions')}: ${fmt(p.sessions)}`]
+          return [
+            `${t('analytics.totalViews')}: ${fmt(p.views)}`,
+            `${t('analytics.uniqueSessions')}: ${fmt(p.sessions)}`,
+          ]
         },
       },
     },
@@ -139,7 +146,12 @@ const lineOptions = computed<ChartOptions<'line'>>(() => ({
     x: {
       grid: { display: false },
       border: { color: palette.value.grid },
-      ticks: { color: palette.value.tick, maxTicksLimit: hours.value <= 24 ? 8 : 7, maxRotation: 0, autoSkip: true },
+      ticks: {
+        color: palette.value.tick,
+        maxTicksLimit: hours.value <= 24 ? 8 : 7,
+        maxRotation: 0,
+        autoSkip: true,
+      },
     },
     y: {
       beginAtZero: true,
@@ -152,7 +164,8 @@ const lineOptions = computed<ChartOptions<'line'>>(() => ({
 
 // ── Horizontal bars: sessions per breakpoint / size ──────────────────────────
 function bucketLabel(b: AnalyticsBucket, kind: 'breakpoint' | 'size'): string {
-  if (kind === 'size') return t(`analytics.sizes.${b.key in { small: 1, medium: 1, large: 1 } ? b.key : 'unknown'}`)
+  if (kind === 'size')
+    return t(`analytics.sizes.${b.key in { small: 1, medium: 1, large: 1 } ? b.key : 'unknown'}`)
   return b.key === 'unknown' ? t('analytics.unknownBreakpoint') : b.label
 }
 
@@ -215,14 +228,18 @@ const hasData = computed(() => (summary.value?.views.total ?? 0) > 0)
       <PageBackButton to="/analytics" />
       <div class="an-header-text">
         <h1 class="an-title">{{ summary?.system.displayName ?? systemKey }}</h1>
-        <p class="an-subtitle">{{ hours === 24 ? t('analytics.range24h') : t('analytics.range7d') }}</p>
+        <p class="an-subtitle">
+          {{ hours === 24 ? t('analytics.range24h') : t('analytics.range7d') }}
+        </p>
       </div>
       <div class="an-controls">
         <el-radio-group v-model="hours" size="small">
           <el-radio-button :value="24">{{ t('analytics.range24h') }}</el-radio-button>
           <el-radio-button :value="168">{{ t('analytics.range7d') }}</el-radio-button>
         </el-radio-group>
-        <el-button size="small" :loading="loading" @click="load">{{ t('analytics.refresh') }}</el-button>
+        <el-button size="small" :loading="loading" @click="load">{{
+          t('analytics.refresh')
+        }}</el-button>
       </div>
     </div>
 
@@ -352,7 +369,8 @@ const hasData = computed(() => (summary.value?.views.total ?? 0) > 0)
 }
 
 .an-header-text {
-  flex: 1;
+  /* the range buttons move to their own line before the title is squeezed */
+  flex: 1 1 200px;
   min-width: 0;
 }
 

@@ -7,6 +7,7 @@ const sites = [
   { name: 'wedding', port: 4175 },
   { name: 'budget', port: 4176 },
   { name: 'house', port: 4177 },
+  { name: 'admin', port: 4178 },
 ]
 
 export default defineConfig({
