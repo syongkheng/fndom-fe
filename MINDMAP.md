@@ -135,6 +135,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
 │   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #wish WishForm (a ready-made wish is
 │   │     already chosen; own words 100 / secret note 500, 3 sends) → '' PhoneController (hold-to-walk, say hi,
+│     jump: one HOP_MS hop on the wall and on the phone's GuestScene, no restart while airborne,
 │   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
 │   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
 │   │     character, who asks the questions and says what went wrong. One QR per guestbook; no table seats.
