@@ -69,7 +69,7 @@ export default {
       status: { errors: 'Errors', '4xx': '4xx', '5xx': '5xx', all: 'All' },
       anyMethod: 'Any method',
       allDays: 'All days',
-      errorCount: '{count} errors',
+      errorCount: '{n} error | {n} errors',
       copyId: 'Copy ID',
       copied: 'Request ID copied.',
       copyFailed: 'Copy failed. Please copy it by hand.',

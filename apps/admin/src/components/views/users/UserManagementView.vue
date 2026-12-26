@@ -523,6 +523,12 @@ onBeforeUnmount(() => clearTimeout(armTimer))
     min-height: 44px;
   }
 
+  /* the round one would otherwise be stretched tall */
+  .users-header :deep(.page-back) {
+    width: 44px;
+    height: 44px;
+  }
+
   .user-row {
     flex-wrap: wrap;
   }

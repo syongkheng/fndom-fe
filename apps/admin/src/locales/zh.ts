@@ -68,7 +68,7 @@ export default {
       status: { errors: '错误', '4xx': '4xx', '5xx': '5xx', all: '全部' },
       anyMethod: '任何方法',
       allDays: '所有日期',
-      errorCount: '{count} 个错误',
+      errorCount: '{n} 个错误',
       copyId: '复制编号',
       copied: '请求编号已复制。',
       copyFailed: '复制失败，请手动复制。',
