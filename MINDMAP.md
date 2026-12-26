@@ -143,9 +143,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     `/about` (menu "About this planner") always shows HouseLanding. "Start planning" and the shared
 │   │     view's "Open the planner" set the welcomed flag. Art: FloorPlanArt (SVG of the sample home, no
 │   │     three.js). The route hides the footer, so HouseLanding links to /privacy. The document scrolls, not a
-│   │     box inside it (the keys then work without a click); the house router's scrollBehavior opens a new page
-│   │     at its top.
+│   │     box inside it (the keys then work without a click).
 │   │     `house.landing.*`.
+│   ├── Scroll: LandingPage jumps to the top when you sign in on it, so the tool opens at its top.
 │   └── Meta: each app's index.html has description, og:* and twitter:card (English; og:image is
 │         https://<host>/awense-logo.png). No og:url or canonical.
 │
@@ -527,7 +527,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
 ├── HOOKS (packages/shared/src/hooks/)
 │   ├── useRouteGuards.ts      — authGuard, systemR5Guard, landingGuard
-│   ├── useNav.ts              — redirectTo*, navigation helpers
+│   ├── useNav.ts              — redirectTo*, navigation helpers. redirectToTop for links at the foot of a long
+│   │                            page (footer, house landing), signed out only. No router `scrollBehavior`, and no
+│   │                            jump when signed in: both lose your place on Back where a page reloads its data
 │   ├── useTokenVerification.ts — session check on app init
 │   └── useProfileManager.ts   — user profile management
 │

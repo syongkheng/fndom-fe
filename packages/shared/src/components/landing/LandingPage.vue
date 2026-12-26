@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '@shared/components/common/AppIcon.vue'
 import SignInPrompt from '@shared/components/common/SignInPrompt.vue'
+import { useAuthenticationStore } from '@shared/stores/authentication'
 
 /**
  * What a signed-out visitor sees first: what the site is, what they can do, how to start and what to
@@ -21,6 +23,17 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+
+// Signing in from the bottom of this page swaps it for the tool, which should open at its top.
+// 'sync': by the time an ordinary watcher ran, this page would be gone.
+const authentication = useAuthenticationStore()
+watch(
+  () => authentication.isAuthenticated,
+  (signedIn) => {
+    if (signedIn) window.scrollTo(0, 0)
+  },
+  { flush: 'sync' },
+)
 </script>
 
 <template>

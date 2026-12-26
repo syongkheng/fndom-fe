@@ -3,12 +3,14 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import LandingPage from '@shared/components/landing/LandingPage.vue'
+import { useNav } from '@shared/hooks/useNav'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import FloorPlanArt from './FloorPlanArt.vue'
 
 /** What the planner is: for a first visit, and always at /about. */
 const emit = defineEmits<{ start: [] }>()
 const { t } = useI18n()
+const { redirectToTop } = useNav()
 const { isAuthenticated } = storeToRefs(useAuthenticationStore())
 
 const features = computed(() =>
@@ -54,9 +56,9 @@ const steps = computed(() =>
         <FloorPlanArt :label="t('house.landing.artLabel')" />
       </template>
       <!-- this route has no footer -->
-      <router-link class="hyperlink privacy" to="/privacy">
+      <a class="hyperlink privacy" href="/privacy" @click.exact.prevent="redirectToTop('/privacy')">
         {{ t('footer.links.privacy') }}
-      </router-link>
+      </a>
     </LandingPage>
   </div>
 </template>
