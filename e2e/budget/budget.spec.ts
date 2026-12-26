@@ -157,6 +157,24 @@ test.describe('budget site', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   })
 
+  test('opens the privacy policy at its top from the phone menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await stubApi(page, false)
+    await page.goto('/')
+    await expect(page.locator('.signin')).toBeVisible()
+    await page.locator('footer.footer').scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await page
+      .getByRole('dialog', { name: 'Menu' })
+      .getByRole('link', { name: 'Privacy Policy' })
+      .click()
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
   test('leads back to awense.com from the footer', async ({ page }) => {
     await stubApi(page, false)
     await page.goto('/')

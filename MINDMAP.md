@@ -528,7 +528,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── HOOKS (packages/shared/src/hooks/)
 │   ├── useRouteGuards.ts      — authGuard, systemR5Guard, landingGuard
 │   ├── useNav.ts              — redirectTo*, navigation helpers. redirectToTop for links at the foot of a long
-│   │                            page (footer, house landing), signed out only. No router `scrollBehavior`, and no
+│   │                            page (footer, house landing, the phone menu's site links), signed out only. No router `scrollBehavior`, and no
 │   │                            jump when signed in: both lose your place on Back where a page reloads its data
 │   ├── useTokenVerification.ts — session check on app init
 │   └── useProfileManager.ts   — user profile management
