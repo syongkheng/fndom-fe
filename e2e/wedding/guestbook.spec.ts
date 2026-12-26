@@ -155,9 +155,12 @@ test.describe('guest phone', () => {
     await expect(says).toContainText('Find my gold arrow')
     await page.getByRole('button', { name: 'Show my wish' }).click()
     await expect(wait).toBeDisabled()
+    await page.getByRole('button', { name: 'Jump' }).click()
     await expect
       .poll(() => frames.slice(1))
-      .toEqual(['left', 'say_hi', 'say_greeting'].map((action) => ({ type: 'action', action })))
+      .toEqual(
+        ['left', 'say_hi', 'say_greeting', 'jump'].map((action) => ({ type: 'action', action })),
+      )
     await shot(page, 'guest-play')
 
     // the couple start a moment: the phone says to look up, until it is over

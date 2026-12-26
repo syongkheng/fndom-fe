@@ -576,7 +576,7 @@ describe('the ready-made wishes', () => {
   })
 
   it('have a picture each, inside its own grid', () => {
-    const others: IconName[] = ['own', 'secret', 'hi', 'arrow', 'wish']
+    const others: IconName[] = ['own', 'secret', 'hi', 'jump', 'arrow', 'wish']
     for (const name of [...WISHES, ...others]) {
       const pixels = iconPixels(name)
       expect(pixels.length, name).toBeGreaterThan(5)

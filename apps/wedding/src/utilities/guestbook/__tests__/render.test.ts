@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ribbon } from '../lettering'
 import { drawFrame } from '../render'
+import { drawAvatar } from '../sprite'
 import { WallModel } from '../wallModel'
 import { layoutWorld } from '../world'
 
 vi.mock('../lettering', async (original) => ({
   ...(await original<typeof import('../lettering')>()),
   ribbon: vi.fn(),
+}))
+vi.mock('../sprite', async (original) => ({
+  ...(await original<typeof import('../sprite')>()),
+  drawAvatar: vi.fn(),
 }))
 
 /** A canvas that draws nothing. */
@@ -42,5 +47,30 @@ describe('the ribbon', () => {
       model.director.elapsed = elapsed
       expect(shown()).toEqual([text])
     }
+  })
+})
+
+describe('a jumping guest', () => {
+  it('has their arms up', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const size = { width: 1920, height: 1080 }
+    const layout = layoutWorld(12, size.width, size.height)
+    const model = new WallModel()
+    const avatar = {} as never
+    model.apply({
+      type: 'guest_joined',
+      guest: { id: 1, nickname: 'Ann', avatar, tableNumber: null },
+    })
+    const labels = { welcome: 'Welcome', hi: 'Hi', say: (key: string) => key }
+    const arms = () => {
+      vi.mocked(drawAvatar).mockClear()
+      drawFrame(blank(), model, layout, size, 0, labels)
+      // the couple are drawn too; the guest is the one with this look
+      return vi.mocked(drawAvatar).mock.calls.find(([, look]) => look === avatar)?.[5]?.arms
+    }
+
+    expect(arms()).toBeUndefined()
+    model.apply({ type: 'action', guestId: 1, action: 'jump' })
+    expect(arms()).toBe('cheer')
   })
 })

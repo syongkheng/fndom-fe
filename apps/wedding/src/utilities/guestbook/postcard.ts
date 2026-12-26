@@ -52,13 +52,15 @@ export function drawPostcard(
   ctx: CanvasRenderingContext2D,
   avatar: GuestbookAvatar | null,
   stance: Stance,
+  /** How far off the ground a guest is; their shadow stays on it. */
+  lift = 0,
 ): void {
   const { width } = POSTCARD
   if (avatar) {
     const foot = POSTCARD.scene - FEET.scene
     ctx.fillStyle = P.shadow
     ctx.fillRect(POSTCARD.guest - 8, foot - 1, 16, 3)
-    drawAvatar(ctx, avatar, POSTCARD.guest, foot, 1, stance)
+    drawAvatar(ctx, avatar, POSTCARD.guest, foot - lift, 1, stance)
     return
   }
   const foot = POSTCARD.welcome - FEET.welcome

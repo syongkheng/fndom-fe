@@ -50,6 +50,8 @@ export const CLOSE_UNAUTHORISED = 4401
 export const BUBBLE_MS = 10_000
 export const GREET_COOLDOWN_MS = 15_000
 export const HI_MS = 2500
+/** One hop, on the wall and on the phone. */
+export const HOP_MS = 600
 
 /**
  * The wedding moments the owner can play on the wall, in the order of the day. Keep in sync with

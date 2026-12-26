@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOMENT_MS } from '@/constants/Guestbook'
+import { HOP_MS, MOMENT_MS } from '@/constants/Guestbook'
 import { bubbleProgress } from '../bubbles'
 import { character } from '../cast'
 import { MARCH_FROM } from '../moments'
@@ -192,6 +192,29 @@ describe('WallModel', () => {
     expect(model.actors.has(1)).toBe(false)
     expect(model.messages.size).toBe(0)
     expect(model.bubbles.visible).toEqual([])
+  })
+
+  it('jumps on the spot, once: a second press in mid-air does not start it again', () => {
+    const model = loaded()
+    const actor = model.actors.get(1)!
+    const before = actor.position
+    const jump = () => model.apply({ type: 'action', guestId: 1, action: 'jump' })
+    jump()
+    expect(actor.hopRemaining).toBe(HOP_MS)
+    model.tick(200)
+    jump()
+    expect(actor.hopRemaining).toBe(HOP_MS - 200)
+    model.tick(HOP_MS)
+    expect([actor.hopRemaining, actor.position, actor.walkedTo]).toEqual([0, before, null])
+    jump()
+    expect(actor.hopRemaining).toBe(HOP_MS)
+  })
+
+  it('does not jump while paused', () => {
+    const model = loaded()
+    model.apply({ type: 'event_updated', ...state, isPaused: true })
+    model.apply({ type: 'action', guestId: 1, action: 'jump' })
+    expect(model.actors.get(1)!.hopRemaining).toBe(0)
   })
 
   it('walks, and holds everything while paused', () => {

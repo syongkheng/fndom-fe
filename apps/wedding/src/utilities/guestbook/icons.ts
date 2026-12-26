@@ -148,6 +148,21 @@ const ART = {
     '...bbbbb....',
     '...bbbbb....',
   ],
+  /** Someone in mid-air, arms up, over the ground they left. */
+  jump: [
+    '.....ss.....',
+    '.s..ssss..s.',
+    '.ss..ss..ss.',
+    '..bbbbbbbb..',
+    '....bbbb....',
+    '....bbbb....',
+    '...pp..pp...',
+    '..pp....pp..',
+    '..kk....kk..',
+    '............',
+    '...w....w...',
+    '.eeeeeeeeee.',
+  ],
   /** Points down; the same one marks a guest on the wall. */
   arrow: [
     '...ggggg...',
