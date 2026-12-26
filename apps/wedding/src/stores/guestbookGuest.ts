@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { ApiRoute } from '@shared/constants/ApiRoute'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import {
   BUBBLE_MS,
   CLOSE_REPLACED,
@@ -241,7 +242,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     try {
       const res = await HttpClient.post(
         ApiRoute.GUESTBOOK.JOIN(joinToken),
-        { nickname, avatar },
+        // the form that calls this has the guest's tick
+        { nickname, avatar, consentVersion: PRIVACY_POLICY_VERSION },
         headers(),
       )
       const joined = res.data.data as GuestbookMe & { guestToken: string }

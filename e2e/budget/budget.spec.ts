@@ -46,6 +46,8 @@ test.describe('budget site', () => {
     await expect(page.getByRole('heading', { name: 'How to set this up' })).toBeVisible()
     await expect(page.locator('.setup-steps > li')).toHaveCount(4)
     await expect(page.locator('.endpoint-path')).toContainText('/v2/ss/ap/sms')
+    await expect(page.locator('.setup-consent')).toContainText('you agree')
+    await expect(page.locator('.setup-consent a')).toHaveAttribute('href', '/privacy')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('.primary-link, .tabbar, .page-back')).toHaveCount(0)
     await expect(page.locator('footer .footer-link')).toHaveText([

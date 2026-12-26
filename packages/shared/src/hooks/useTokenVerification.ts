@@ -18,6 +18,7 @@ export const useTokenVerification = () => {
       const response = await HttpClient.post(ApiRoute.AUTHENTICATE.TOKEN_VERIFICATION, {})
 
       if (response.data.data.exist) {
+        authStore.readConsent(response.data.data)
         authStore.isAuthenticated = true
         authStore.userProfile.roles = response.data.data.roles ?? []
         authStore.userProfile.username = response.data.data.username

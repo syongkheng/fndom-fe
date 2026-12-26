@@ -27,6 +27,11 @@ The admin tools also ask for a 6-digit code emailed to the owner's account, agai
 after 12 hours. The API enforces it (qindom `src/auth/README.md`); in development no email is sent and `111111`
 works. There is no bypass: if the server can't send email, the tools stay shut until that is fixed.
 
+Registering, joining a guestbook and the contact form each need a tick agreeing to the privacy policy, and
+accounts from before are asked once. The API records it (needs qindom's consent migration). When the policy
+changes, update `privacy.lastUpdated` and `PRIVACY_POLICY_VERSION` (`packages/shared/src/constants/Privacy.ts`,
+and qindom's `src/constants/Privacy.ts`) together.
+
 No page of any site may be shown in a frame on another page (`headers` in `vercel.json`).
 
 The admin site's Domains page adds and removes awense.com subdomains on Vercel and Cloudflare for you. A new one

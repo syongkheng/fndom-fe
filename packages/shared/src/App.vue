@@ -12,6 +12,7 @@ import { useThemeStore } from './stores/theme'
 import AppInitializer from './AppInitializer.vue'
 import LoadingDialog from './components/dialogs/LoadingDialog.vue'
 import ToastHost from './components/common/ToastHost.vue'
+import ConsentDialog from './components/privacy/ConsentDialog.vue'
 import { useLocale } from './composables/useLocale'
 import { usePageTracking } from './composables/usePageTracking'
 import { useKeyboardViewport } from './composables/useKeyboardViewport'
@@ -58,6 +59,8 @@ watch(() => route.query.showLogin, (newVal) => {
     </div>
     <BottomTabBar v-if="tabs.length" />
     <LoginView />
+    <!-- not on bare pages: guests have no account, and nothing may cover the screen at a wedding -->
+    <ConsentDialog />
     <LoadingDialog :is-open="layoutStore.loadingDialog.isVisible" />
     <ToastHost />
     </template>
