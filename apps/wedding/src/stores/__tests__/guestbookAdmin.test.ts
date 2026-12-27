@@ -45,6 +45,19 @@ describe('guestbook owner store', () => {
     )
   })
 
+  it('asks for as many extras as wanted, each with a look, and takes the updated guestbook', async () => {
+    get.mockImplementation(reply)
+    post.mockReturnValue(ok({ id: 3, extraCount: 8 }))
+    const store = useGuestbookAdminStore()
+    await store.load(3)
+    await store.setExtras(8)
+    const [path, body] = post.mock.calls[0] as [string, { avatars: { hair: string }[] }]
+    expect(path).toBe('/guestbook/admin/events/3/extras')
+    expect(body.avatars).toHaveLength(8)
+    expect(body.avatars.every((avatar) => !!avatar.hair)).toBe(true)
+    expect(store.event?.extraCount).toBe(8)
+  })
+
   it('drops a slow answer for a guestbook no longer asked for', async () => {
     let release: (() => void) | undefined
     get.mockImplementation((path: string) =>

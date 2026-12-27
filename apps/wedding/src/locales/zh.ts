@@ -279,6 +279,13 @@ export default {
       noScreen: '没有打开的大屏幕，所以什么也没有播放。',
       failed: '无法连接大屏幕，请重试。',
     },
+    extras: {
+      heading: '热场小人',
+      hint: '热场小人没有名字，也不留言，只在场内走动。',
+      notCounted: '不计入宾客人数。',
+      count: '数量',
+      update: '更新大屏',
+    },
     demo: {
       title: '演示：我们的婚礼',
       names: [

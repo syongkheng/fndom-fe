@@ -17,7 +17,7 @@ import {
 } from './bubbles'
 import { drawAvatar, PERSON, type Stance } from './sprite'
 import { truncate, wrapText } from './text'
-import type { WallActor, WallModel } from './wallModel'
+import { isExtra, type WallActor, type WallModel } from './wallModel'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, drawPartner, type Pose } from './couple'
 import { archBox, archLights, paintEntrance } from './entrance'
 import {
@@ -493,6 +493,8 @@ export function drawFrame(
       height: tall + nameSize,
       weight: 1,
     })
+    // an extra has no name to write, and never speaks or is pointed at
+    if (isExtra(actor.guest)) return
     const text = truncate(actor.guest.nickname, nameSize * 10, measure)
     const keep = actor.nameRemaining > 0 || speaking.has(id)
     // the tab and a gap, so neighbours' names never run together

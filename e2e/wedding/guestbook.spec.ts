@@ -716,8 +716,8 @@ test.describe('LED wall', () => {
   })
 })
 
-/** The owner's side of the backend: one signed-in user with `count` guestbooks. */
-async function stubOwner(page: Page, count: number, roles: string[] = []) {
+/** The owner's side of the backend: one signed-in user with `count` guestbooks, each with `more`. */
+async function stubOwner(page: Page, count: number, roles: string[] = [], more: object = {}) {
   const posted: { path: string; body: unknown }[] = []
   const messages = [
     {
@@ -736,6 +736,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
     guestCount: 1,
     messageCount: 1,
     createdAt: 0,
+    ...more,
   }
   await page.route(`${API}/**`, (route) => {
     const request = route.request()
@@ -766,6 +767,9 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
       [`${events}/5/messages`]: { messages },
       [`${events}/5/delete`]: { deleted: true },
       [`${events}/5/cue`]: { screens: 1 },
+    }
+    if (pathname === `${events}/5/extras`) {
+      data[pathname] = { ...full, extraCount: request.postDataJSON().avatars.length }
     }
     if (/\/guestbook\/admin\/events\/\d+$/.test(pathname) && !(pathname in data)) {
       return route.fulfill({ status: 404, headers, json: { data: { code: 'entity_not_found' } } })
@@ -806,6 +810,40 @@ test.describe('owner', () => {
     expect(await tall(page)).toEqual([])
     await page.setViewportSize({ width: 390, height: 844 })
     await shot(page, 'list-phone', true)
+  })
+
+  test('adds extra characters for atmosphere, and takes them away again', async ({ page }) => {
+    const { posted } = await stubOwner(page, 1, [], { extraCount: 3 })
+    await page.goto('/guestbook/5')
+    const count = page.getByRole('spinbutton', { name: 'How many' })
+    const update = page.getByRole('button', { name: 'Update the screen' })
+    await expect(count).toHaveValue('3')
+    for (const wanted of [12, 0]) {
+      await count.fill(`${wanted}`)
+      await update.click()
+      await expect.poll(() => posted.length).toBe(wanted ? 1 : 2)
+      expect(posted.at(-1)?.path).toBe('/guestbook/admin/events/5/extras')
+      expect((posted.at(-1)?.body as { avatars: unknown[] }).avatars).toHaveLength(wanted)
+      await expect(update).toBeEnabled()
+    }
+    // no more than the server takes
+    await count.fill('99')
+    await count.blur()
+    await expect(count).toHaveValue('40')
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+    expect(await tall(page)).toEqual([])
+  })
+
+  test('says nothing of extras where the server has none', async ({ page }) => {
+    await stubOwner(page, 1)
+    await page.goto('/guestbook/5')
+    await expect(page.getByText('Love you lots')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update the screen' })).toHaveCount(0)
   })
 
   test('manages the one QR code, links and messages, then deletes', async ({ page }) => {

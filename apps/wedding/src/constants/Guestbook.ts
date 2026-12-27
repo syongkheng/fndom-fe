@@ -42,6 +42,8 @@ export const PUBLIC_TEXT_MAX_LENGTH = 100
 export const PRIVATE_TEXT_MAX_LENGTH = 500
 export const TITLE_MAX_LENGTH = 100
 export const MAX_TABLE_COUNT = 50
+/** Characters the owner may add for atmosphere. Keep in sync with qindom's MAX_EXTRAS. */
+export const MAX_EXTRAS = 40
 
 export const CLOSE_REPLACED = 4000
 export const CLOSE_UNAUTHORISED = 4401

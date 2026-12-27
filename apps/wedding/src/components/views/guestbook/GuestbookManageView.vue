@@ -7,6 +7,7 @@ import { useToast } from '@shared/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
 import ConfirmDialog from './ConfirmDialog.vue'
+import ExtrasPanel from './ExtrasPanel.vue'
 import ModerationList from './ModerationList.vue'
 import MomentsPanel from './MomentsPanel.vue'
 import SessionControls from './SessionControls.vue'
@@ -80,6 +81,7 @@ watch(
     <template v-else-if="store.event">
       <SessionControls />
       <MomentsPanel />
+      <ExtrasPanel />
       <ModerationList />
       <SessionSettings />
       <SessionLinks />

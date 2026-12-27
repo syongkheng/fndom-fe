@@ -281,6 +281,13 @@ export default {
       noScreen: 'No wall screen is open, so nothing was shown.',
       failed: 'Could not reach the wall screen. Try again.',
     },
+    extras: {
+      heading: 'Extra characters',
+      hint: 'Extra characters walk about without names or messages.',
+      notCounted: 'They are not counted as guests.',
+      count: 'How many',
+      update: 'Update the screen',
+    },
     demo: {
       title: 'Demo: our wedding day',
       names: [
