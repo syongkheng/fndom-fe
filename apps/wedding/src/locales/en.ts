@@ -36,7 +36,7 @@ export default {
         },
         control: {
           title: 'You stay in charge',
-          text: 'Open, pause or close it, hide a message or remove a guest, and download everything as a CSV file.',
+          text: 'Open, pause or close it, hide a message or remove a guest, and download the messages as a CSV file.',
         },
       },
       steps: {
