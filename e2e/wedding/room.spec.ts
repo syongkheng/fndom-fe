@@ -298,6 +298,8 @@ test.describe('the big screen’s switch for phones', () => {
     await page.mouse.move(400, 400)
     await expect(note).toBeVisible()
     await shot(page, 'wall-not-followed')
+    // every snapshot is answered with the switch: a flick made while it was on its way is lost
+    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
 
     // said even though this screen was never asked for anything
     await toggle.click()
@@ -307,7 +309,8 @@ test.describe('the big screen’s switch for phones', () => {
     // and it says so again when it connects
     await page.reload()
     await expect.poll(() => sent.filter((f) => f.type === 'auth').length).toBe(2)
-    expect(sent.at(-1)).toMatchObject({ type: 'auth', off: true })
+    expect(sent.filter((f) => f.type === 'auth').at(-1)).toMatchObject({ off: true })
+    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
 
     await page.mouse.move(500, 500)
     await toggle.click()

@@ -84,8 +84,6 @@ let wakeLock: WakeLockSentinel | null = null
 let gone = false
 /** Asked by the server, on this connection, to say where everyone is. Silent until then. */
 let asked = false
-/** The switch as the server has it for this connection. */
-let saidOff = false
 let reportTimer: ReturnType<typeof setInterval> | undefined
 const reporter = createSceneReporter()
 /** Sent on every connection of this page, so that it can take the lead back after a drop. */
@@ -101,8 +99,8 @@ function receive(message: GuestbookWallServerMessage) {
   model.apply(message)
   if (message.type === 'snapshot') {
     ready.value = true
-    // flicked while the connection was being made
-    if (saidOff === showRoom.value) saySwitch()
+    // said again now: the server drops a flick made while this snapshot was on its way
+    saySwitch()
     loadFonts(
       [
         message.title,
@@ -125,10 +123,12 @@ function receive(message: GuestbookWallServerMessage) {
 
 const socket = createGuestbookSocket<GuestbookWallServerMessage>({
   path: ApiRoute.GUESTBOOK.WS_WALL,
-  auth: () => {
-    saidOff = !showRoom.value
-    return { type: 'auth', key: key.value, screen: screenId, ...(saidOff && { off: true }) }
-  },
+  auth: () => ({
+    type: 'auth',
+    key: key.value,
+    screen: screenId,
+    ...(!showRoom.value && { off: true }),
+  }),
   onMessage: receive,
   onStatus: (s) => {
     status.value = s
@@ -140,8 +140,7 @@ const socket = createGuestbookSocket<GuestbookWallServerMessage>({
 })
 
 function saySwitch() {
-  const off = !showRoom.value
-  if (socket.send({ type: 'scene', v: SCENE_VERSION, off })) saidOff = off
+  socket.send({ type: 'scene', v: SCENE_VERSION, off: !showRoom.value })
 }
 
 function reportWhenAsked(on: boolean, lead = true) {
