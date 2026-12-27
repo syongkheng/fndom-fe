@@ -54,7 +54,10 @@ export interface GuestbookMe {
   guest: GuestbookGuest
   event: GuestbookState
   messages: GuestbookOwnMessage[]
+  /** For the screen. */
   messagesRemaining: number
+  /** Notes for the couple alone; absent from a server that counts them as messages. */
+  secretNotesRemaining?: number
 }
 
 export interface GuestbookWallMessage {

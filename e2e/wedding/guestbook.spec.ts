@@ -40,7 +40,12 @@ async function stubApi(page: Page) {
   page.on('request', (r) => {
     if (r.url().startsWith(API) && r.method() !== 'OPTIONS') urls.push(new URL(r.url()).pathname)
   })
-  let me: { guest: object; messages: object[]; messagesRemaining: number } | null = null
+  let me: {
+    guest: object
+    messages: object[]
+    messagesRemaining: number
+    secretNotesRemaining: number
+  } | null = null
 
   await page.route(`${API}/**`, async (route) => {
     const request = route.request()
@@ -65,7 +70,7 @@ async function stubApi(page: Page) {
         })
       }
       const joined = { guestbookId: 5, guest: { id: 1, ...body }, event }
-      me = { ...joined, messages: [], messagesRemaining: 3 }
+      me = { ...joined, messages: [], messagesRemaining: 3, secretNotesRemaining: 3 }
       return reply({ ...me, guestToken: 'b'.repeat(48) })
     }
     if (pathname === '/guestbook/me') return reply(me)
@@ -80,9 +85,12 @@ async function stubApi(page: Page) {
         hasPrivateText: !!body.privateText,
         createdAt: Date.now(),
       }
-      const messagesRemaining = me.messagesRemaining - 1
-      me = { ...me, messages: [...me.messages, message], messagesRemaining }
-      return reply({ message, messagesRemaining })
+      // notes for the couple are counted apart
+      const messagesRemaining = me.messagesRemaining - (body.publicText ? 1 : 0)
+      const secretNotesRemaining = me.secretNotesRemaining - (body.publicText ? 0 : 1)
+      const left = { messagesRemaining, secretNotesRemaining }
+      me = { ...me, messages: [...me.messages, message], ...left }
+      return reply({ message, ...left })
     }
     return reply({ code: 'entity_not_found' }, 404)
   })
@@ -99,11 +107,19 @@ async function stubApi(page: Page) {
 }
 
 /** The way in: tap someone, say a name, join. */
-async function join(page: Page, name: string) {
+async function enter(page: Page, name: string) {
   await page.locator('.cast button').first().click()
   await page.getByLabel('What should we call you?').fill(name)
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Join the party' }).click()
+}
+
+/** The secret note is asked for first: not this time. */
+const skipNote = (page: Page) => page.getByRole('button', { name: 'Skip' }).click()
+
+async function join(page: Page, name: string) {
+  await enter(page, name)
+  await skipNote(page)
 }
 
 test.describe('guest phone', () => {
@@ -147,6 +163,13 @@ test.describe('guest phone', () => {
     await consent.check()
     await shot(page, 'guest-name')
     await go.click()
+
+    // a note to the couple is asked for first, and can be left for another time
+    await expect(page.getByRole('heading', { name: 'A secret note for the couple?' })).toBeFocused()
+    await expect(page.getByLabel('My secret note')).toBeVisible()
+    expect(await tooSmall(page, '.guest button')).toEqual([])
+    await shot(page, 'guest-note')
+    await skipNote(page)
 
     // a wish is chosen already, so one tap sends it
     await expect(page.getByRole('radio', { name: 'Congrats to you both!' })).toBeChecked()
@@ -240,6 +263,9 @@ test.describe('guest phone', () => {
           await fits('name-unticked')
           await page.getByRole('checkbox').check()
           await next.click()
+          await expect(page.locator('textarea')).toBeVisible()
+          await fits('note')
+          await page.locator('.step-bar button[type=button]').click()
           await expect(page.getByRole('radio').first()).toBeChecked()
           await fits('wish')
           await next.click()
@@ -288,6 +314,9 @@ test.describe('guest phone', () => {
     await whole('name')
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Join the party' }).click()
+    await expect(page.getByLabel('My secret note')).toBeVisible()
+    await whole('note')
+    await skipNote(page)
     await expect(page.getByRole('radio').first()).toBeChecked()
     await whole('wish')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
@@ -318,7 +347,8 @@ test.describe('guest phone', () => {
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Join the party' }).click()
 
-    // once in, a wish can wait, and Back never asks for the name again
+    // once in, a note and a wish can wait, and Back never asks for the name again
+    await skipNote(page)
     await page.getByRole('button', { name: 'Later' }).click()
     await page.getByRole('button', { name: 'Change my look' }).click()
     await expect(page.getByRole('heading', { name: 'Make me look like you!' })).toBeVisible()
@@ -381,8 +411,56 @@ test.describe('guest phone', () => {
     await page.getByText('Write my own').click()
     await page.getByLabel('My message').fill('Be happy always')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
-    await expect(page.getByRole('button', { name: 'New message' })).toContainText('1 left')
+    // the secret took none of those for the screen
+    await expect(page.getByRole('button', { name: 'New message' })).toContainText('2 left')
     expect(sent.at(-1)?.body).toEqual({ publicText: 'Be happy always', privateText: '' })
+  })
+
+  test('asks a new guest for a secret note before anything else', async ({ page }) => {
+    const { sent } = await stubApi(page)
+    const messages = () => sent.filter((r) => r.path.endsWith('/messages'))
+    await page.goto(`/g/${TOKEN}`)
+    await enter(page, 'May')
+    const toCouple = page.getByRole('button', { name: 'Send to the couple' })
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await toCouple.click()
+    await expect(page.getByRole('alert')).toHaveText('Oops, nothing is written yet.')
+    await page.getByLabel('My secret note').fill('So glad to be here')
+    await toCouple.click()
+
+    // on to the message for the screen, told that the note is kept
+    await expect(page.getByRole('status')).toContainText('Your note is saved')
+    expect(messages()[0]?.body).toEqual({ publicText: '', privateText: 'So glad to be here' })
+    await shot(page, 'guest-note-saved')
+    await page.locator('.wish', { hasText: 'Best day ever!' }).click()
+    await expect(page.locator('.wish-preview')).toHaveText('Best day ever!')
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await expect(page.getByRole('button', { name: 'New message' })).toContainText('2 left')
+    expect(messages()).toHaveLength(2)
+
+    // one who comes back is not asked again
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
+  })
+
+  test('takes Back from the secret note to the controls, never to the name', async ({ page }) => {
+    await stubApi(page)
+    await page.goto(`/g/${TOKEN}`)
+    await enter(page, 'May')
+    await expect(page.getByLabel('My secret note')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('button', { name: 'Say hi' })).toBeVisible()
+  })
+
+  test('does not bring back a note that was skipped', async ({ page }) => {
+    await stubApi(page)
+    await page.goto(`/g/${TOKEN}`)
+    await enter(page, 'May')
+    await page.getByLabel('My secret note').fill('Never mind')
+    await skipNote(page)
+    await expect(page.getByRole('radio', { name: 'Congrats to you both!' })).toBeChecked()
+    await page.getByText('Secret note', { exact: true }).click()
+    await expect(page.getByLabel('My secret note')).toHaveValue('')
   })
 
   test('keeps what they have begun to write until it is sent', async ({ page }) => {
@@ -420,9 +498,10 @@ test.describe('guest phone', () => {
       waiting.pop()!()
     }
     await page.goto(`/g/${TOKEN}`)
-    await join(page, 'May')
+    await enter(page, 'May')
     await expect(page.getByRole('alert')).toContainText('I am on my way')
     await arrive()
+    await skipNote(page)
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     const busy = page.getByRole('button', { name: 'Sending…' })
     // however often it is tapped meanwhile, one wish is sent
@@ -603,7 +682,7 @@ test.describe('guest phone', () => {
       })
     })
     await page.goto(`/g/${TOKEN}?t=3`)
-    await join(page, 'May')
+    await enter(page, 'May')
     await expect(page.getByRole('alert')).toContainText('The guestbook is full')
   })
 

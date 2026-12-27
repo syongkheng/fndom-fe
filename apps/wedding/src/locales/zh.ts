@@ -194,6 +194,12 @@ export default {
       failed: '没有送出，请再试一次。',
       closed: '留言册已停止接收祝福。',
       none: '您的祝福都送出啦，谢谢！',
+      noteTitle: '给新人留句悄悄话？',
+      skip: '跳过',
+      noteSaved: '嘘！\n悄悄话收好啦。',
+      noteNone: '您的悄悄话都发完啦，谢谢！',
+      noMore: '上屏祝福发完啦，还可以写悄悄话。',
+      secretGone: '悄悄话发完啦',
     },
     controller: {
       hello: '带我走走吧！\n大屏幕上，\n金箭头指着我。',

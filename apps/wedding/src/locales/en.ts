@@ -195,6 +195,12 @@ export default {
       failed: 'That was not sent. Please try again.',
       closed: 'The guestbook is closed to new messages.',
       none: 'You have sent all your messages. Thank you!',
+      noteTitle: 'A secret note for the couple?',
+      skip: 'Skip',
+      noteSaved: 'Shh! Your note is saved.',
+      noteNone: 'You have sent all your secret notes. Thank you!',
+      noMore: 'Your messages for the screen are all sent. A secret note can still go.',
+      secretGone: 'Secret notes all sent',
     },
     controller: {
       hello: 'Walk me around!\nFind my gold arrow on the big screen.',

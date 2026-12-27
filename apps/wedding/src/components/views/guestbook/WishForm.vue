@@ -9,8 +9,10 @@ import PixelIcon from './PixelIcon.vue'
 
 /**
  * One card is chosen, and that is what is sent. It is a wish to begin with, so that one tap sends it;
- * writing something is for those who want to.
+ * writing something is for those who want to. `noteOnly` asks for nothing but a secret note to the
+ * couple, as soon as a guest has joined.
  */
+const props = defineProps<{ noteOnly?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const store = useGuestControls()
@@ -18,17 +20,33 @@ const store = useGuestControls()
 const ready = computed(() =>
   WISHES.map((icon) => ({ icon, text: t(`guestbook.wish.ready.${icon}`) })),
 )
-const cards = computed(() => [
-  ...ready.value,
-  { icon: 'own' as const, text: t('guestbook.wish.own') },
-  { icon: 'secret' as const, text: t('guestbook.wish.secret') },
-])
+/** What may still be sent. An older server counts both kinds together. */
+const allowed = computed(() => {
+  const screen = store.me?.messagesRemaining ?? 0
+  return { screen, secret: store.me?.secretNotesRemaining ?? screen }
+})
+const cards = computed(() => {
+  const noScreen = allowed.value.screen <= 0
+  const noSecret = allowed.value.secret <= 0
+  return [
+    ...ready.value.map((card) => ({ ...card, off: noScreen })),
+    { icon: 'own' as const, text: t('guestbook.wish.own'), off: noScreen },
+    {
+      icon: 'secret' as const,
+      text: t(`guestbook.wish.${noSecret ? 'secretGone' : 'secret'}`),
+      off: noSecret,
+    },
+  ]
+})
 type Choice = (typeof WISHES)[number] | 'own' | 'secret'
 
-/** Whatever they had begun to write, or else a wish they have not sent yet. */
+/** Whatever they had begun to write, or else a wish not sent yet: of what may still go. */
 function firstChoice(): Choice {
-  if (!isBlank(store.drafts.own)) return 'own'
-  if (!isBlank(store.drafts.secret)) return 'secret'
+  const { screen, secret } = allowed.value
+  if (props.noteOnly) return 'secret'
+  if (screen > 0 && !isBlank(store.drafts.own)) return 'own'
+  if (secret > 0 && !isBlank(store.drafts.secret)) return 'secret'
+  if (screen <= 0) return 'secret'
   const sent = store.me?.messages.map((m) => m.publicText)
   return ready.value.find(({ text }) => !sent?.includes(text))?.icon ?? 'own'
 }
@@ -45,6 +63,10 @@ const draft = computed({
 const words = computed(() =>
   (ready.value.find(({ icon }) => icon === choice.value)?.text ?? draft.value).trim(),
 )
+/** Their note has only just gone: the character says so, until they pick something. */
+const justNoted = !props.noteOnly && store.outcome === 'kept'
+const noted = ref(justNoted)
+watch(choice, () => (noted.value = false))
 
 const problem = ref<'empty' | 'long' | 'failed' | ''>('')
 watch([choice, draft], () => (problem.value = ''))
@@ -62,6 +84,13 @@ const field = ref<{ focus: () => void } | null>(null)
 /** A tap goes straight on to writing; the arrow keys may only be passing by. */
 const tapping = ref(false)
 watch(choice, () => tapping.value && field.value?.focus(), { flush: 'post' })
+// the last of a kind has been sent
+watch(cards, (now) => {
+  if (now.some((card) => card.icon === choice.value && !card.off)) return
+  // not a tap of theirs: the keyboard stays down
+  tapping.value = false
+  choice.value = firstChoice()
+})
 /** What opens is under the bar at the bottom: up to where it can be seen while writing. */
 const bringUp = ({ target }: FocusEvent) =>
   (target as HTMLElement).scrollIntoView({ block: 'center' })
@@ -76,8 +105,16 @@ const count = computed(() => {
 })
 const shut = computed(() => {
   if (!store.me?.event.isOpen) return t('guestbook.wish.closed')
-  return store.me.messagesRemaining > 0 ? '' : t('guestbook.wish.none')
+  const { screen, secret } = allowed.value
+  if (props.noteOnly) return secret > 0 ? '' : t('guestbook.wish.noteNone')
+  return screen > 0 || secret > 0 ? '' : t('guestbook.wish.none')
 })
+/** Everything the character may be saying, so that the picture does not change size. */
+const lines = computed(() => [
+  ...(props.noteOnly ? [] : ready.value.map(({ text }) => text)),
+  t('guestbook.wish.hush'),
+  ...(justNoted ? [t('guestbook.wish.noteSaved')] : []),
+])
 
 async function send() {
   if (store.sending) return
@@ -90,16 +127,22 @@ async function send() {
   const sent = await store.sendMessage(words.value, isSecret.value)
   if (sent && draftSent) store.drafts[draftSent] = ''
 }
+
+/**
+ * Not this time. A note begun and skipped is dropped, or the next screen would open on it again; one
+ * already on its way is kept until it has arrived.
+ */
+function putOff() {
+  if (props.noteOnly && !store.sending) store.drafts.secret = ''
+  emit('done')
+}
 </script>
 
 <template>
   <form v-if="store.me" class="step" novalidate @submit.prevent="send">
-    <GuestScene
-      :avatar="store.me.guest.avatar"
-      :name="store.me.guest.nickname"
-      :room="[...ready.map(({ text }) => text), t('guestbook.wish.hush')]"
-    >
-      <p class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
+    <GuestScene :avatar="store.me.guest.avatar" :name="store.me.guest.nickname" :room="lines">
+      <p v-if="noted" class="wish-preview" role="status">{{ t('guestbook.wish.noteSaved') }}</p>
+      <p v-else class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
     </GuestScene>
 
     <template v-if="shut">
@@ -110,17 +153,21 @@ async function send() {
     </template>
 
     <template v-else>
-      <fieldset class="wishes" @pointerdown="tapping = true" @keydown="tapping = false">
+      <div v-if="noteOnly" class="step-ask">
+        <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.noteTitle') }}</h2>
+      </div>
+      <fieldset v-else class="wishes" @pointerdown="tapping = true" @keydown="tapping = false">
         <legend class="step-ask">
           <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.title') }}</h2>
+          <p v-if="allowed.screen <= 0" class="step-note">{{ t('guestbook.wish.noMore') }}</p>
         </legend>
         <label
-          v-for="{ icon, text } in cards"
+          v-for="{ icon, text, off } in cards"
           :key="icon"
           class="wish"
-          :class="{ 'is-chosen': choice === icon }"
+          :class="{ 'is-chosen': choice === icon, 'is-off': off }"
         >
-          <input v-model="choice" type="radio" name="wish" :value="icon" />
+          <input v-model="choice" type="radio" name="wish" :value="icon" :disabled="off" />
           <PixelIcon :name="icon" />
           <span>{{ text }}</span>
         </label>
@@ -146,8 +193,8 @@ async function send() {
           {{ problem && t(`guestbook.wish.${problem}`) }}
         </p>
         <div class="wish-end">
-          <button type="button" class="bp-btn" @click="emit('done')">
-            {{ t('guestbook.wish.later') }}
+          <button type="button" class="bp-btn" @click="putOff">
+            {{ t(`guestbook.wish.${noteOnly ? 'skip' : 'later'}`) }}
           </button>
           <button type="submit" class="bp-btn bp-btn--primary">
             {{
@@ -207,6 +254,11 @@ async function send() {
 .wish.is-chosen {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
+}
+
+.wish.is-off {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .wish:has(:focus-visible) {

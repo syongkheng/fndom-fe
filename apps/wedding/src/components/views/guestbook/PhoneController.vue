@@ -31,6 +31,8 @@ const ready = computed(() => store.connection === 'open' && !store.me?.event.isP
 const isOpen = computed(() => !!store.me?.event.isOpen)
 const hasWish = computed(() => !!store.me?.messages.some((m) => m.publicText))
 const left = computed(() => store.me?.messagesRemaining ?? 0)
+/** Notes to the couple are counted apart, but not by an older server. */
+const notesLeft = computed(() => store.me?.secretNotesRemaining ?? left.value)
 
 const waving = ref(false)
 const walking = ref(false)
@@ -195,13 +197,14 @@ onUnmounted(() => {
         v-if="hasWish"
         type="button"
         class="bp-btn"
-        :disabled="!isOpen || !left"
+        :disabled="!isOpen || (!left && !notesLeft)"
         @click="emit('wish')"
       >
         <span v-if="left">
           {{ t('guestbook.controller.moreWishes') }}
           <small>{{ t('guestbook.controller.wishesLeft', { n: left }) }}</small>
         </span>
+        <template v-else-if="notesLeft">{{ t('guestbook.wish.secret') }}</template>
         <template v-else>{{ t('guestbook.controller.noWishes') }}</template>
       </button>
       <button type="button" class="bp-btn" :disabled="!isOpen" @click="emit('look')">

@@ -41,8 +41,9 @@ const step = computed(() => {
   if (store.phase !== 'live') return store.phase
   if (store.replaced) return 'replaced'
   if (asked === 'look') return 'look'
-  // straight on from their name
-  return asked === 'wish' || asked === 'name' ? 'wish' : 'play'
+  // straight on from their name: a note to the couple first, then a message for the screen
+  if (asked === 'secret' || asked === 'name') return 'secret'
+  return asked === 'wish' ? 'wish' : 'play'
 })
 
 function go(to: string, how: 'push' | 'replace' = 'push') {
@@ -50,6 +51,11 @@ function go(to: string, how: 'push' | 'replace' = 'push') {
 }
 /** Back to the screen this one was opened from. */
 const leave = () => (window.history.state?.back ? router.back() : go('', 'replace'))
+/**
+ * Sent or skipped: on to the message. Not while a note is still on its way, or its answer would take
+ * them off the message form; nor once the guestbook has closed.
+ */
+const noteDone = () => go(store.me?.event.isOpen && !store.sending ? 'wish' : '', 'replace')
 
 function pick(avatar: GuestbookAvatar) {
   chosen.value = avatar
@@ -62,12 +68,12 @@ function dressed(avatar: GuestbookAvatar) {
   go('name', 'replace')
 }
 
-// just joined: a wish comes next, unless another tab of this phone has sent one already
+// just joined: a note to the couple comes next, unless another tab of this phone has sent something
 watch(
   () => store.phase,
   (now, before) => {
     if (now !== 'live' || before !== 'join') return
-    go(store.me?.messages.length ? '' : 'wish', 'replace')
+    go(store.me?.messages.length ? '' : 'secret', 'replace')
   },
 )
 
@@ -154,6 +160,7 @@ onUnmounted(() => {
       @back="leave"
     />
     <!-- once: an answer that comes as they leave must not take them back a page further -->
+    <WishForm v-else-if="step === 'secret'" note-only @done.once="noteDone" />
     <WishForm v-else-if="step === 'wish'" @done.once="leave" />
     <PhoneController v-else-if="step === 'play'" @wish="go('wish')" @look="go('look')" />
 

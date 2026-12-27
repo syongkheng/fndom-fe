@@ -289,9 +289,15 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         { publicText: isSecret ? '' : text, privateText: isSecret ? text : '' },
         headers(),
       )
-      const data = res.data.data as { message: GuestbookOwnMessage; messagesRemaining: number }
+      const data = res.data.data as { message: GuestbookOwnMessage } & Pick<
+        GuestbookMe,
+        'messagesRemaining' | 'secretNotesRemaining'
+      >
       me.value?.messages.push(data.message)
-      if (me.value) me.value.messagesRemaining = data.messagesRemaining
+      if (me.value) {
+        me.value.messagesRemaining = data.messagesRemaining
+        me.value.secretNotesRemaining = data.secretNotesRemaining
+      }
       // it goes straight up on the wall, which ignores a greeting while it shows
       if (!isSecret) holdGreeting(BUBBLE_MS)
       settle(isSecret ? 'kept' : 'shown')

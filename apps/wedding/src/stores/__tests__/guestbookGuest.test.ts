@@ -166,6 +166,23 @@ describe('guestbook guest store', () => {
     store.disconnect()
   })
 
+  it('counts secret notes apart, where the server does', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    post.mockReturnValueOnce(
+      ok({ message: { id: 1 }, messagesRemaining: 3, secretNotesRemaining: 2 }),
+    )
+    await store.sendMessage('Between us', true)
+    expect([store.me?.messagesRemaining, store.me?.secretNotesRemaining]).toEqual([3, 2])
+    // an older one counts them together, and says nothing of them
+    post.mockReturnValueOnce(ok({ message: { id: 2 }, messagesRemaining: 1 }))
+    await store.sendMessage('Be happy', false)
+    expect([store.me?.messagesRemaining, store.me?.secretNotesRemaining]).toEqual([1, undefined])
+    store.disconnect()
+  })
+
   it('says that a secret note is kept for a while, or until they show their wish', async () => {
     vi.useFakeTimers()
     store_({ 5: session('tok') })
