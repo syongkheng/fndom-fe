@@ -38,11 +38,7 @@ const isActive = (path: string) => isActivePath(route.path, path)
   <header class="header">
     <nav class="nav-container">
       <div class="brand clickable" role="link" tabindex="0" @click="redirectTo('/')" @keydown.enter="redirectTo('/')">
-        <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-          <rect width="32" height="32" rx="10" fill="var(--color-primary)" />
-          <path d="M8 16.2 16 9l8 7.2V23a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 8 23z" fill="#fff" />
-          <circle cx="16" cy="18" r="2.6" fill="var(--color-accent)" />
-        </svg>
+        <img class="brand-mark" :src="`/brand/${site.brand}/favicon.svg`" width="30" height="30" alt="" />
         <span v-if="site.nameKey" class="brand-name brand-name--long">{{ t(site.nameKey) }}</span>
         <span v-else class="brand-name">AWENSE</span>
       </div>

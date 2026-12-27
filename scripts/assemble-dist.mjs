@@ -2,7 +2,7 @@
 // into one dist/:
 //   dist/assets/<app>/…    each app's own bundles (build.assetsDir in packages/shared/vite.base.ts)
 //   dist/sites/<app>.html  each app's page; vercel.json picks one by host name
-//   dist/<file>            the shared public files (favicon, logo…), once
+//   dist/<file>            the shared public files (favicon, brand icons…), once
 // There is deliberately no dist/index.html: Vercel serves a file before it tries a rewrite, so '/'
 // would show that one page on every host.
 //

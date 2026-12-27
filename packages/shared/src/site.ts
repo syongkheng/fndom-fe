@@ -16,6 +16,8 @@ export interface SiteTab extends SiteLink {
  * footer. Each app provides its own in main.ts.
  */
 export interface SiteConfig {
+  /** The folder under /brand/ with this site's icons. */
+  brand: 'main' | 'house' | 'wedding' | 'budget' | 'admin'
   /** Locale key of the site's name. Without one the header and footer show the AWENSE wordmark. */
   nameKey?: string
   /** Locale key of the line under the footer's brand. */

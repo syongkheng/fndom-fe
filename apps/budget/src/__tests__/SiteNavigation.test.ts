@@ -58,6 +58,12 @@ describe('navigation on the budget site', () => {
     document.body.innerHTML = ''
   })
 
+  it("has the budget site's icon beside its name in the header", async () => {
+    await textOf(TopNavigation)
+
+    expect(wrapper!.get('img.brand-mark').attributes('src')).toBe('/brand/budget/favicon.svg')
+  })
+
   it('has its name in the header, with language, theme and profile and no page links', async () => {
     const text = await textOf(TopNavigation)
 

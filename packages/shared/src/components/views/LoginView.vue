@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useToast } from '@shared/composables/useToast'
 import { useNav } from '@shared/hooks/useNav'
+import { useSite } from '@shared/site'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useLayoutStateStore } from '@shared/stores/layoutState'
 import { Message, Lock, User } from '@element-plus/icons-vue'
@@ -17,6 +18,7 @@ const toast = useToast()
 const layoutStore = useLayoutStateStore()
 const authStore = useAuthenticationStore()
 const navigate = useNav()
+const site = useSite()
 
 const { authenticationStep, form, loading, registerError, rules, registerRules, consentMissing } =
   storeToRefs(authStore)
@@ -155,7 +157,7 @@ const handleOnClose = () => {
 
       <!-- Brand header -->
       <div class="dlg-brand">
-        <img src="/awense-logo.png" alt="Awense" width="32" class="dlg-logo" />
+        <img :src="`/brand/${site.brand}/favicon.svg`" width="32" height="32" alt="" class="dlg-logo" />
         <span class="dlg-brand-name">Awense</span>
       </div>
 

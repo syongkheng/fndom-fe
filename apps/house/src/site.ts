@@ -5,6 +5,7 @@ const AWENSE: SiteLink = { key: 'awense', labelKey: 'footer.links.awense', path:
 
 /** house.awense.com: the floor planner. It fills the screen, so there is no tab bar and no page links. */
 export const houseSite: SiteConfig = {
+  brand: 'house',
   nameKey: 'house.name',
   useLinks: () => computed(() => ({ header: [], modules: [] })),
   // the planner hides the footer, so the way back to awense.com is in the menu, on every screen

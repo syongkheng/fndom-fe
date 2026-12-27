@@ -60,6 +60,12 @@ describe('navigation on the house site', () => {
     document.body.innerHTML = ''
   })
 
+  it("has the house site's icon beside its name in the header", async () => {
+    await textOf(TopNavigation)
+
+    expect(wrapper!.get('img.brand-mark').attributes('src')).toBe('/brand/house/favicon.svg')
+  })
+
   it('has its name in the header, with language, theme and profile and no page links', async () => {
     const text = await textOf(TopNavigation)
 
