@@ -136,7 +136,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     guestbook" (sign-in), "Watch a demo" (/guestbook/wall?demo&show, new tab), art = GuestScene +
 │   │     AvatarSprite. `guestbook.landing.*`.
 │   │     Try it yourself (`#cards`, TryDemo): the big screen beside a guest's phone, all in the browser (no API or
-│   │     socket, nothing stored). 900px up it is in the page; narrower, a "Try it" button opens it full screen
+│   │     socket, nothing stored). 1000px up it is in the page (screen and phone frame both 560px tall; any
+│   │     narrower and the screen's drawing gets too thin), else a "Try it" button opens it full screen
 │   │     under the hash `#try` (Close / Esc / Back; the page behind is locked by `html.try-open`). DemoBoard is
 │   │     lazy, so a phone fetches it on the tap. DemoWall draws the wall's render at a fixed TRY_HEIGHT (430: the
 │   │     ribbon clears the couple) with a lower front row (tryFloor: the longest note fits between a guest and the

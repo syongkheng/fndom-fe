@@ -93,7 +93,6 @@ onUnmounted(() => {
       <div class="board-tv">
         <DemoWall :key="serial" :party="party" :running="onScreen" />
       </div>
-      <span v-if="!full" class="board-stand" aria-hidden="true" />
     </div>
 
     <div class="board-phone">
@@ -107,6 +106,9 @@ onUnmounted(() => {
 
 <style scoped>
 .board {
+  /* the big screen and the phone stand the same height, enough for all the phone's first screen */
+  --device: 560px;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -130,7 +132,7 @@ onUnmounted(() => {
 
 .board-tv {
   position: relative;
-  aspect-ratio: 4 / 3;
+  height: var(--device);
   border: 8px solid #2b1b14;
   border-radius: 16px;
   overflow: hidden;
@@ -142,18 +144,10 @@ onUnmounted(() => {
   inset: 0;
 }
 
-.board-stand {
-  align-self: center;
-  width: 32%;
-  height: 8px;
-  border-radius: 0 0 8px 8px;
-  background: #2b1b14;
-}
-
 /* a small phone's screen, 320 wide */
 .board-frame {
   width: 336px;
-  height: 632px;
+  height: var(--device);
   border: 8px solid #2b1b14;
   border-radius: 36px;
   overflow: hidden;
@@ -194,7 +188,7 @@ html.dark .board:not(.board--full) .board-frame {
 
 .board--full .board-tv {
   flex: 1;
-  aspect-ratio: auto;
+  height: auto;
   border-width: 4px;
   border-radius: 12px;
 }

@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
  * The landing page's way into the demo. A wide window shows it in the page; a narrower one offers a
  * button that opens it over the whole screen, and only then is its code fetched.
  */
-const WIDE = '(min-width: 900px)'
+const WIDE = '(min-width: 1000px)'
 /** The full screen is a step in the address, so that the phone's own Back button closes it. */
 const HASH = '#try'
 
