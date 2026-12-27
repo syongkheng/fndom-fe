@@ -529,7 +529,9 @@ export function drawFrame(
   const quiet = model.state.isPaused || director.holdsNotes
   // one art pixel under the couple's feet: their art ends just below where they stand
   const ceiling = notesBelowCouple ? (stageMarks.home.y + 1) * u : -Infinity
-  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale, ceiling)
+  const cards = quiet
+    ? []
+    : placeCards(ctx, model.bubbles.visible, anchors, size, obstacles, scale, ceiling)
   const beside = (name: NameTag, box: Box) =>
     Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
     name.y >= box.y + box.height ||
@@ -734,7 +736,7 @@ export interface Card {
  */
 export function placeCards(
   ctx: CanvasRenderingContext2D,
-  model: WallModel,
+  bubbles: Bubble[],
   anchors: Map<number, Anchor>,
   size: { width: number; height: number },
   obstacles: Obstacle[],
@@ -742,6 +744,8 @@ export function placeCards(
   /** The highest a note may reach. */
   ceiling: number,
   font = noteSize(size),
+  /** A longer note is cut off with "…". */
+  maxLines = Infinity,
 ): Card[] {
   const line = font * 1.2
   const pad = Math.round(font * PAD)
@@ -754,7 +758,7 @@ export function placeCards(
 
   ctx.font = `700 ${font}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
-  const notes = model.bubbles.visible.flatMap((bubble) => {
+  const notes = bubbles.flatMap((bubble) => {
     const anchor = anchors.get(bubble.guestId)
     if (!anchor) return []
     // narrow where the words allow; long notes, Chinese ones above all, get a wider card instead
@@ -762,6 +766,10 @@ export function placeCards(
     for (const ems of [15, 20, 26]) {
       lines = wrapText(bubble.text, Math.min(font * ems, size.width * 0.6), measure)
       if (lines.length <= 3) break
+    }
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines)
+      lines[maxLines - 1] += '…'
     }
     const width = Math.max(...lines.map(measure)) + corner + pad * 2
     const height = pad * 2 + line * lines.length

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiRoute } from '@shared/constants/ApiRoute'
+import { StorageKey, StorageUtils } from '@shared/utilities/StorageUtils'
 import { MOMENTS } from '@/constants/Guestbook'
 import type {
   GuestbookCue,
@@ -11,6 +12,7 @@ import type {
 } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
+import { createSceneReporter, REPORT_MS, SCENE_VERSION } from '@/utilities/guestbook/scene'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import { WallModel } from '@/utilities/guestbook/wallModel'
 import {
@@ -24,6 +26,8 @@ import {
 
 const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
+/** With more than this still waiting to leave, the next report is left for later. */
+const REPORT_BACKLOG = 32 * 1024
 
 /** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
 type Command = GuestbookCue | 'all'
@@ -50,6 +54,8 @@ const paused = ref(false)
 const controls = ref(true)
 const playing = ref<GuestbookMoment | null>(null)
 const evening = ref(false)
+/** Whether guests' phones may show the room: the organiser's switch for the day, remembered. */
+const showRoom = ref(StorageUtils.get<boolean>(StorageKey.GUESTBOOK_ROOM) !== false)
 
 const demo = computed(() => route.query.demo !== undefined)
 const key = computed(() => route.hash.slice(1))
@@ -74,6 +80,12 @@ let resizeTimer: ReturnType<typeof setTimeout> | undefined
 let controlsTimer: ReturnType<typeof setTimeout> | undefined
 let wakeLock: WakeLockSentinel | null = null
 let gone = false
+/** Asked by the server, on this connection, to say where everyone is. Silent until then. */
+let asked = false
+let reportTimer: ReturnType<typeof setInterval> | undefined
+const reporter = createSceneReporter()
+/** Sent on every connection of this page, so that it can take the lead back after a drop. */
+const screenId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 /** Chinese fonts arrive in slices, only when asked for by the characters that need them. */
 function loadFonts(text: string) {
@@ -81,6 +93,7 @@ function loadFonts(text: string) {
 }
 
 function receive(message: GuestbookWallServerMessage) {
+  if (message.type === 'report') return reportWhenAsked(message.on)
   model.apply(message)
   if (message.type === 'snapshot') {
     ready.value = true
@@ -106,11 +119,42 @@ function receive(message: GuestbookWallServerMessage) {
 
 const socket = createGuestbookSocket<GuestbookWallServerMessage>({
   path: ApiRoute.GUESTBOOK.WS_WALL,
-  auth: () => ({ type: 'auth', key: key.value }),
+  auth: () => ({ type: 'auth', key: key.value, screen: screenId }),
   onMessage: receive,
-  onStatus: (s) => (status.value = s),
+  onStatus: (s) => {
+    status.value = s
+    if (s !== 'open') asked = false
+  },
   onRefused: () => (refused.value = true),
 })
+
+const sayOff = () => socket.send({ type: 'scene', v: SCENE_VERSION, off: true })
+
+function reportWhenAsked(on: boolean) {
+  asked = on
+  reporter.reset()
+  if (on && !showRoom.value) sayOff()
+}
+
+/** Apart from the drawing, and never able to stop it. */
+function report() {
+  if (!asked || !showRoom.value || !layout || socket.bufferedAmount > REPORT_BACKLOG) return
+  try {
+    const frame = reporter.next(model, [layout.width, layout.height], performance.now())
+    if (frame && socket.send(frame)) reporter.commit()
+  } catch (error) {
+    console.error('Could not report the room', error)
+  }
+}
+
+function toggleRoom(event: MouseEvent) {
+  release(event)
+  if (event.detail && revealing) return
+  showRoom.value = !showRoom.value
+  StorageUtils.set(StorageKey.GUESTBOOK_ROOM, showRoom.value)
+  reporter.reset()
+  if (asked && !showRoom.value) sayOff()
+}
 
 function relayout() {
   const el = canvas.value
@@ -211,6 +255,7 @@ function onKey(event: KeyboardEvent) {
 
 function start() {
   socket.close()
+  asked = false
   clearInterval(demoTimer)
   model = new WallModel()
   refused.value = false
@@ -282,6 +327,7 @@ onMounted(async () => {
   void keepAwake()
   showControls()
   start()
+  reportTimer = setInterval(report, REPORT_MS)
   await document.fonts?.ready
   if (gone) return
   relayout()
@@ -295,6 +341,7 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', keepAwake)
   cancelAnimationFrame(frame)
   clearInterval(demoTimer)
+  clearInterval(reportTimer)
   clearTimeout(resizeTimer)
   clearTimeout(controlsTimer)
   socket.close()
@@ -336,6 +383,15 @@ onUnmounted(() => {
         >
           <kbd aria-hidden="true">{{ shortcut }}</kbd>
           {{ t(`guestbook.moments.name.${command}`) }}
+        </button>
+        <button
+          v-if="index && !demo"
+          type="button"
+          class="wall-cue"
+          :aria-pressed="showRoom"
+          @click="toggleRoom($event)"
+        >
+          {{ t('guestbook.wall.phones') }}
         </button>
         <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
           {{ t('guestbook.wall.fullscreen') }}

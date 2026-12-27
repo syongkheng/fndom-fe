@@ -216,6 +216,12 @@ export default {
       wishesLeft: '还剩 {n} 句',
       noWishes: '祝福都送出啦',
       closed: '留言册已关闭，\n还可以带我走走。',
+      room: {
+        tap: '带我走走吧！点一下画面，看看全场。',
+        back: '再点一下画面，回到我身边。',
+        whole: '看整个大屏幕',
+        close: '回到我的小人',
+      },
       moment: {
         march: '新人入场啦，快看大屏幕！',
         rings: '新人正在交换戒指。',
@@ -232,6 +238,7 @@ export default {
       welcome: '欢迎光临',
       hi: '嗨！',
       fullscreen: '全屏',
+      phones: '在手机上显示现场',
       banner: {
         march: '新人入场！',
         rings: '执子之手',

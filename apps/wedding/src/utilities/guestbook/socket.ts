@@ -78,5 +78,9 @@ export function createGuestbookSocket<T>(options: GuestbookSocketOptions<T>) {
       socket.send(JSON.stringify(message))
       return true
     },
+    /** Bytes still waiting to leave. */
+    get bufferedAmount(): number {
+      return socket?.bufferedAmount ?? 0
+    },
   }
 }
