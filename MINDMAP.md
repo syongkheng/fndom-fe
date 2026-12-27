@@ -194,8 +194,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── /g/:token              (wedding) guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
 │   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
 │   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
-│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #wish WishForm (a ready-made wish is
-│   │     already chosen; own words 100 / secret note 500, 3 sends) → '' PhoneController (hold-to-walk, say hi,
+│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #secret WishForm `note-only` (a
+│   │     note to the couple, or Skip) → #wish WishForm (a message is already chosen: the owner's choices
+│   │     (`event.wishes`, utilities/guestbook/wishes) or the standard six; own words 100 / secret note 500; 3
+│   │     messages and 3 secret notes, counted apart) → '' PhoneController (hold-to-walk, say hi,
 │   │     jump: one HOP_MS hop on the wall and on the phone's GuestScene, no restart while airborne,
 │   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
 │   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
@@ -214,7 +216,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
 │   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
 │   │     gives the lead to another screen; one that phones are not following says so beside the switch.
-│   │     Contract: qindom/docs/guestbook-protocol.md.
+│   │     It also tells the server what it plays (`played`: moments, lights, stop; kept while offline, never from
+│   │     a demo), for the replay. Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
 │   │     and clears on sign-out. /guestbook redirects here.
@@ -222,13 +225,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
 │   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), ModerationList (incl. secret notes, CSV;
-│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
+│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), "Replay the day"
+│   │     (→ /guestbook/:id/replay), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the
+│   │     phones: ready-made ones or their own with an icon; POST event `wishes`, null = the standard six; both
+│   │     hidden when the server sends no `wishes`),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
 │   │     outside, `qrcode`), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (shared composables/useBareRoute). Join token is redacted from analytics (shared utilities/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
 │     policy without chrome, for guests.
+│   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — owner only (authGuard),
+│   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
+│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, progress with the time of day). Data: GET
+│   │     /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run 4am–4am, the busiest
+│   │     first; quiet cut to 3 s, moments whole; 3.5 s between messages). WallModel is `lively` there: guests
+│   │     stroll, wave and jump by themselves.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
@@ -272,7 +284,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
 │     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
 │     4000/4401), sessions, demo, tryParty (the landing page's demo: pretend room + phone stand-in), text,
-│     links. Constants: constants/Guestbook.ts
+│     links, wishes (the message choices a phone shows), replay (a day → timeline → player that feeds the wall).
+│     Constants: constants/Guestbook.ts (WISH_TEMPLATES, MAX_WISHES and the lengths, as qindom has them)
 │   The room on a phone: the wall alone decides, the phone only mirrors. scene (what the wall reports; positions
 │     in ten-thousandths of the floor), mirror (MirrorModel: a WallModel fed by `room` frames, gliding), camera
 │     (follow, turn to the couple; NEVER cuts the couple in half), phoneView (draws drawWorld zoomed, then names,
@@ -283,6 +296,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   blank). It walks in unannounced (no arch welcome or arrow), has no name tab on wall or phone, never catches the
 │   bouquet, and strolls by itself in WallModel.tick (rest 3–10 s, 2–6 steps of 250 ms; never into a pond or onto or
 │   across the carpet; not while paused or marching; `random` through the constructor for tests). Phones only mirror.
+│   The constructor's `lively` (replay only) gives every guest the same stroll, and a wave or a jump now and then.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
@@ -310,7 +324,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
 │   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
-│   │         extras, rotate links, CSV export built by the server).
+│   │         extras, message choices, rotate links, CSV export built by the server), and the replay's data.
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)
