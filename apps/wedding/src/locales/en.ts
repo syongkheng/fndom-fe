@@ -9,6 +9,18 @@ export default {
       title: 'Your guests’ wishes, live on the big screen',
       create: 'Create your guestbook',
       demo: 'Watch a demo',
+      try: {
+        title: 'Try it yourself',
+        line: 'No sign-up needed.',
+        demo: 'It is only a demo: nothing is saved or sent.',
+        open: 'Try it',
+        close: 'Close',
+        screen: 'The big screen',
+        phone: 'A guest’s phone',
+        you: 'You',
+        back: 'Back',
+        failed: 'We could not open the demo. Please reload the page.',
+      },
       features: {
         wishes: {
           title: 'Wishes on the big screen',

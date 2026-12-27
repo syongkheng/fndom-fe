@@ -135,6 +135,14 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── wedding views/guestbook/GuestbookLanding (from GuestbookListView while signed out): "Create your
 │   │     guestbook" (sign-in), "Watch a demo" (/guestbook/wall?demo&show, new tab), art = GuestScene +
 │   │     AvatarSprite. `guestbook.landing.*`.
+│   │     Try it yourself (`#cards`, TryDemo): the big screen beside a guest's phone, all in the browser (no API or
+│   │     socket, nothing stored). 900px up it is in the page; narrower, a "Try it" button opens it full screen
+│   │     under the hash `#try` (Close / Esc / Back; the page behind is locked by `html.try-open`). DemoBoard is
+│   │     lazy, so a phone fetches it on the tap. DemoWall draws the wall's render at a fixed TRY_HEIGHT (430: the
+│   │     ribbon clears the couple) with a lower front row (tryFloor: the longest note fits between a guest and the
+│   │     couple). DemoPhone is the REAL PhoneController / WishForm / CharacterPicker on a stand-in
+│   │     (stores/guestControls + utilities/guestbook/tryParty), so it never touches a real guest's session. Secret
+│   │     note and "Make my own" are hidden by CSS. `guestbook.landing.try.*`.
 │   ├── budget  views/home/BudgetLanding (from HomeView while signed out): "How to set it up" opens and scrolls to
 │   │     SetupGuide (with its consent line), which is folded away in a shared Collapsible. `budget.landing.*`.
 │   ├── house   views/house/HouseHomeView at `/`: the planner, or HouseLanding on a first visit = signed out, no
@@ -246,7 +254,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     avatar in letter grids, outlined; each look painted once and cached), cast (the ready-made characters),
 │     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
 │     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
-│     4000/4401), sessions, demo, text, links. Constants: constants/Guestbook.ts
+│     4000/4401), sessions, demo, tryParty (the landing page's demo: pretend room + phone stand-in), text,
+│     links. Constants: constants/Guestbook.ts
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
@@ -267,6 +276,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     Screens under ~430px high (~570px past 24 tables) paint at 1x.
 │
 ├── STORES (Pinia; apps/<site>/src/stores and packages/shared/src/stores)
+│   ├── guestControls.ts    — (wedding) not a store: useGuestControls() = what PhoneController / WishForm read
+│   │         (`me, connection, greetWait, outcome, drafts, sending, act, sendMessage`), injected, else the store
+│   │         below. Only the landing page's demo provides it; keep those two screens going through it
 │   ├── guestbookGuest.ts   — (wedding) guest phone: phases (join/live/closed/invalid), one stored session
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
@@ -508,7 +520,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── usePermission.ts       — role-based access (module + system level)
 │   ├── useBareRoute.ts        — whether the current page is meta.bare
 │   ├── useLocale.ts           — language switch
-│   ├── usePageTracking.ts     — router.afterEach → Analytics.pageView; called in App.vue
+│   ├── usePageTracking.ts     — router.afterEach → Analytics.pageView; called in App.vue. Skips bare pages, and a
+│   │         change of only the #part of the page on screen (the wedding demo's `#try`)
 │   ├── useKeyboardViewport.ts — called once in App.vue. Mirrors window.visualViewport into
 │   │         <html> CSS vars --vv-height / --kb-inset (+ `kb-open` class) so `.el-drawer.btt`
 │   │         sheets (main.css) sit ON the iOS keyboard and cap to the visible height; focusin

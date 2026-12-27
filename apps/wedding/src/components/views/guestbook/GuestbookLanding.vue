@@ -7,6 +7,7 @@ import { SKIN_PALETTE } from '@/constants/Guestbook'
 import { character } from '@/utilities/guestbook/cast'
 import AvatarSprite from './AvatarSprite.vue'
 import GuestScene from './GuestScene.vue'
+import TryDemo from './TryDemo.vue'
 
 /** The wedding site for someone who is not signed in: what the guestbook is and how to start one. */
 const { t } = useI18n()
@@ -64,6 +65,9 @@ const steps = computed(() =>
       <a class="bp-btn demo" :href="DEMO_HREF" target="_blank" rel="noopener">
         {{ t('guestbook.landing.demo') }}
       </a>
+    </template>
+    <template #cards>
+      <TryDemo />
     </template>
     <template #art>
       <!-- the big screen, drawn by the guestbook's own art -->

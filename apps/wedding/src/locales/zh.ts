@@ -9,6 +9,18 @@ export default {
       title: '宾客的祝福，实时登上大屏幕',
       create: '创建我的留言册',
       demo: '观看演示',
+      try: {
+        title: '亲自试试',
+        line: '无需注册。',
+        demo: '这只是演示，不会保存或发送任何内容。',
+        open: '试一试',
+        close: '关闭',
+        screen: '大屏幕',
+        phone: '宾客的手机',
+        you: '你',
+        back: '返回',
+        failed: '演示打不开，请刷新页面再试。',
+      },
       features: {
         wishes: {
           title: '祝福登上大屏幕',

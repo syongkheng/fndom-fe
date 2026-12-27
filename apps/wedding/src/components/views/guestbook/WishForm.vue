@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH, WISHES } from '@/constants/Guestbook'
-import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
+import { useGuestControls } from '@/stores/guestControls'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
@@ -13,7 +13,7 @@ import PixelIcon from './PixelIcon.vue'
  */
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
-const store = useGuestbookGuestStore()
+const store = useGuestControls()
 
 const ready = computed(() =>
   WISHES.map((icon) => ({ icon, text: t(`guestbook.wish.ready.${icon}`) })),
