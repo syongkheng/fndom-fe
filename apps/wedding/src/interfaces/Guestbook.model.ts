@@ -82,6 +82,17 @@ export interface GuestbookWallSnapshot extends GuestbookState {
   messages: GuestbookWallMessage[]
 }
 
+/** What a guestbook keeps of its days, for playing one back to its owner. */
+export interface GuestbookReplay {
+  title: string
+  tableCount: number
+  /** Those still here, extras among them. */
+  guests: (GuestbookGuest & { createdAt: number })[]
+  /** What the screen may show: never a secret note. */
+  messages: GuestbookWallMessage[]
+  moments: { cue: GuestbookPlayedCue; catcherId: number | null; createdAt: number }[]
+}
+
 export type GuestbookWallServerMessage =
   | ({ type: 'snapshot' } & GuestbookWallSnapshot)
   | { type: 'guest_joined' | 'guest_updated'; guest: GuestbookGuest }

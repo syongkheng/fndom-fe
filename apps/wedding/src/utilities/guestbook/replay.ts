@@ -1,0 +1,198 @@
+/**
+ * A day of a guestbook played back on the screen: what was there before it began, and what happened
+ * in it, at the replay's own pace. No DOM in here.
+ */
+import { BUBBLE_MS, MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
+import type {
+  GuestbookGuest,
+  GuestbookMoment,
+  GuestbookPlayedCue,
+  GuestbookReplay,
+  GuestbookWallMessage,
+  GuestbookWallServerMessage,
+} from '@/interfaces/Guestbook.model'
+import { isExtra, type WallModel } from './wallModel'
+
+/** A day runs from 4 in the morning to 4 the next, so that a party past midnight is still one. */
+const DAY_STARTS_MS = 4 * 3_600_000
+/** A quiet stretch takes no longer than this to sit through. */
+export const QUIET_MS = 3000
+export const BETWEEN_MESSAGES_MS = 3500
+export const BETWEEN_ARRIVALS_MS = 400
+/** A look at the room before anything happens. */
+const LEAD_MS = 1500
+/** For the last to walk in, and for what is up at the end to be read. */
+const TAIL_MS = 6000
+/** The model moves on in steps no longer than this, however fast the replay goes. */
+const STEP_MS = 100
+
+export function dayOf(time: number): string {
+  const day = new Date(time - DAY_STARTS_MS)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
+}
+
+export interface ReplayDay {
+  day: string
+  /** The first arrival or message of it. */
+  from: number
+  /** How many arrivals and messages it had. */
+  count: number
+}
+
+/** The days on which a guest arrived or wrote, in order. */
+export function replayDays({ guests, messages }: GuestbookReplay): ReplayDay[] {
+  const days = new Map<string, ReplayDay>()
+  const times = [...guests.filter((g) => !isExtra(g)), ...messages].map((one) => one.createdAt)
+  for (const time of times.sort((a, b) => a - b)) {
+    const day = dayOf(time)
+    const known = days.get(day)
+    if (known) known.count++
+    else days.set(day, { day, from: time, count: 1 })
+  }
+  return [...days.values()]
+}
+
+/** The day with the most going on; of two alike, the later. */
+export const busiestDay = (days: ReplayDay[]): string =>
+  days.reduce((best, day) => (day.count >= best.count ? day : best)).day
+
+type Happening =
+  | { kind: 'join'; time: number; guest: GuestbookGuest }
+  | { kind: 'message'; time: number; message: GuestbookWallMessage }
+  | { kind: 'moment'; time: number; cue: GuestbookPlayedCue; catcherId: number | null }
+
+/** Something that happened, and how far into the replay it happens again. */
+export type ReplayEvent = Happening & { at: number }
+
+export interface Timeline {
+  /** What the screen showed before the day began. */
+  snapshot: GuestbookWallServerMessage
+  events: ReplayEvent[]
+  duration: number
+}
+
+const isMoment = (cue: string): cue is GuestbookMoment =>
+  (MOMENTS as readonly string[]).includes(cue)
+
+/** Quiet stretches are cut short, but never a moment; and arrivals and messages come one by one. */
+function paced(happenings: Happening[]): { events: ReplayEvent[]; duration: number } {
+  const events: ReplayEvent[] = []
+  let at = 0
+  let message = -Infinity
+  let arrival = -Infinity
+  let moment: { at: number; time: number; length: number } | null = null
+  for (const one of happenings) {
+    const last = events.at(-1)
+    let next = last ? at + Math.min(one.time - last.time, QUIET_MS) : LEAD_MS
+    // what happened during a moment happens as far into it again; what came after waits for its end
+    if (moment) next = Math.max(next, moment.at + Math.min(one.time - moment.time, moment.length))
+    if (one.kind === 'message') next = message = Math.max(next, message + BETWEEN_MESSAGES_MS)
+    if (one.kind === 'join') next = arrival = Math.max(next, arrival + BETWEEN_ARRIVALS_MS)
+    at = next
+    if (one.kind === 'moment') {
+      if (isMoment(one.cue)) moment = { at, time: one.time, length: MOMENT_MS[one.cue] }
+      else if (one.cue === 'stop') moment = null
+    }
+    events.push({ ...one, at })
+  }
+  const played = moment ? moment.at + moment.length + 2000 : 0
+  return { events, duration: Math.max(at + TAIL_MS, message + BUBBLE_MS, played) }
+}
+
+export function buildTimeline(replay: GuestbookReplay, day: string): Timeline {
+  const before = (time: number) => dayOf(time) < day
+  const during = (time: number) => dayOf(time) === day
+  // extras were set out for the day, whenever that was
+  const here = replay.guests.filter((g) => isExtra(g) || before(g.createdAt))
+  const joins: Happening[] = replay.guests
+    .filter((g) => !isExtra(g) && during(g.createdAt))
+    .map(({ createdAt, ...guest }) => ({ kind: 'join', time: createdAt, guest }))
+  const messages: Happening[] = replay.messages
+    .filter((m) => during(m.createdAt))
+    .map((message) => ({ kind: 'message', time: message.createdAt, message }))
+  // moments tried out before anyone was there are left out
+  const first = Math.min(...joins.map((j) => j.time), ...messages.map((m) => m.time))
+  const moments: Happening[] = replay.moments
+    .filter((m) => during(m.createdAt) && m.createdAt >= first)
+    .map((m) => ({ kind: 'moment', time: m.createdAt, cue: m.cue, catcherId: m.catcherId }))
+  // of two at once, a guest is there before they speak
+  const happenings = [...joins, ...messages, ...moments].sort((a, b) => a.time - b.time)
+  return {
+    snapshot: {
+      type: 'snapshot',
+      title: replay.title,
+      tableCount: replay.tableCount,
+      isOpen: true,
+      isPaused: false,
+      guests: here.map(({ createdAt: _, ...guest }) => guest),
+      messages: replay.messages.filter((m) => before(m.createdAt)),
+    },
+    ...paced(happenings),
+  }
+}
+
+/** When in the day `position` of the replay is. */
+export function timeAt({ events }: Timeline, position: number): number {
+  let i = 0
+  while (i + 1 < events.length && events[i + 1]!.at <= position) i++
+  const { at, time } = events[i]!
+  const passed = time + (position - at)
+  const next = events[i + 1]
+  return next ? Math.min(passed, next.time) : passed
+}
+
+/** What a screen is told and shown from, where there is no server: see `WallView`. */
+export interface WallSource {
+  /** Begins on a new model: hands over the picture from before the day. */
+  start(model: WallModel, receive: (message: GuestbookWallServerMessage) => void): void
+  /** `ms` of the screen's time pass. Answers the time to draw the picture for. */
+  advance(ms: number): number
+}
+
+/** Plays a timeline into a model, as the server and its senders once did into the screen. */
+export function createPlayer(timeline: Timeline) {
+  let model: WallModel | null = null
+  let receive: (message: GuestbookWallServerMessage) => void = () => {}
+  let next = 0
+  let position = 0
+
+  function play(event: ReplayEvent) {
+    if (event.kind === 'join') return receive({ type: 'guest_joined', guest: event.guest })
+    if (event.kind === 'message') {
+      return receive({ type: 'message_added', message: event.message })
+    }
+    const { cue, catcherId } = event
+    if (cue === 'lights_on' || cue === 'lights_off') {
+      if (model!.director.evening !== (cue === 'lights_on')) model!.play('lights')
+      return
+    }
+    model!.play(cue)
+    // the flowers go to whoever caught them then
+    if (cue === 'bouquet' && catcherId !== null) model!.director.catcher = catcherId
+  }
+
+  return {
+    start(on: WallModel, send: (message: GuestbookWallServerMessage) => void) {
+      model = on
+      receive = send
+      next = 0
+      position = 0
+      receive(timeline.snapshot)
+    },
+    /** `ms` of the replay pass. Answers how far in it now is, up to its end. */
+    advance(ms: number): number {
+      let left = Math.min(ms, timeline.duration - position)
+      while (model && left > 0) {
+        const step = Math.min(left, STEP_MS)
+        position += step
+        left -= step
+        while (next < timeline.events.length && timeline.events[next]!.at <= position) {
+          play(timeline.events[next++]!)
+        }
+        model.tick(step)
+      }
+      return position
+    },
+  }
+}

@@ -397,3 +397,50 @@ describe('WallModel', () => {
     expect([...model.actors.values()].map((a) => a.nameRemaining)).toEqual([0, 0])
   })
 })
+
+describe('a day played back', () => {
+  const layout = layoutWorld(12, 1512, 982)
+  const carpet = aisle(layout)
+  /** The same draws every time. */
+  const random = () => {
+    let seed = 1
+    return () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  }
+  function room(lively: boolean) {
+    const model = new WallModel(random(), lively)
+    model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), carpet)
+    const guests = Array.from({ length: 30 }, (_, i) => guest(i + 1))
+    model.apply({ type: 'snapshot', ...state, guests, messages: [] })
+    return model
+  }
+
+  it('has guests stroll, wave and jump by themselves, and keep off the carpet', () => {
+    const model = room(true)
+    const start = [...model.actors.values()].map((actor) => model.target(actor))
+    let waved = false
+    let jumped = false
+    for (let t = 0; t < 60_000; t += 100) {
+      model.tick(100)
+      for (const actor of model.actors.values()) {
+        waved ||= actor.hiRemaining > 0
+        jumped ||= actor.hopRemaining > 0
+        const at = model.target(actor)
+        expect(walls(layout).some((wall) => inside(at, wall))).toBe(false)
+        if (actor.walkedTo) expect(inside(at, carpet)).toBe(false)
+      }
+    }
+    const moved = [...model.actors.values()].filter(
+      (actor, i) => stepsApart(model.target(actor), start[i]!) > 0,
+    )
+    expect(moved.length).toBeGreaterThan(20)
+    expect([waved, jumped]).toEqual([true, true])
+  })
+
+  it('leaves them be at the wedding itself, where they steer their own', () => {
+    const model = room(false)
+    for (let t = 0; t < 60_000; t += 100) model.tick(100)
+    for (const actor of model.actors.values()) {
+      expect([actor.walkedTo, actor.hiRemaining, actor.hopRemaining]).toEqual([null, 0, 0])
+    }
+  })
+})

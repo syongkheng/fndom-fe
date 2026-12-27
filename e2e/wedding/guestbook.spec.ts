@@ -246,7 +246,11 @@ test.describe('guest phone', () => {
           ['Endless joy to you both!', '天作之合真是太般配啦！'],
           ['A lifetime of happiness!', '执子之手与子偕老祝福！'],
           ['We love you so very much', '甜甜蜜蜜和和美美一辈子'],
-        ].map(([en, zh]) => ({ icon: 'love', en: en!.slice(0, 24), zh: [...zh!].slice(0, 10).join('') }))
+        ].map(([en, zh]) => ({
+          icon: 'love',
+          en: en!.slice(0, 24),
+          zh: [...zh!].slice(0, 10).join(''),
+        }))
         await stubApi(page, { wishes })
         await page.setViewportSize({ width: 320, height: 568 })
         await page.goto(`/g/${TOKEN}`)
@@ -264,7 +268,8 @@ test.describe('guest phone', () => {
           await page.setViewportSize({ width: width!, height: height! })
           await shot(page, `guest-wish-longest-${width}x${height}-${locale}`)
           const over = await page.evaluate(() => {
-            const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement
+            const { scrollWidth, clientWidth, scrollHeight, clientHeight } =
+              document.documentElement
             return [scrollWidth - clientWidth, scrollHeight - clientHeight]
           })
           expect(over, `${width}×${height}`).toEqual([0, 0])
@@ -272,7 +277,9 @@ test.describe('guest phone', () => {
             .locator('.wish')
             .evaluateAll((els) =>
               els
-                .filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)
+                .filter(
+                  (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
+                )
                 .map((el) => el.textContent?.trim()),
             )
           expect(cut, `${width}×${height}`).toEqual([])
@@ -1025,6 +1032,65 @@ test.describe('owner', () => {
     await expect(page.getByText('Love you lots')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Update the screen' })).toHaveCount(0)
     await expect(page.locator('summary', { hasText: 'Message choices' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Replay the day' })).toHaveCount(0)
+  })
+
+  test('plays the day back on the screen, from the manage page', async ({ page }) => {
+    await stubOwner(page, 1, [], { wishes: null })
+    const time = (day: number, second: number) => new Date(2027, 5, day, 18, 0, second).getTime()
+    const guests = [1, 2, 3, 4].map((id) => ({ id, nickname: `Guest ${id}`, avatar }))
+    await page.route(`${API}/guestbook/admin/events/5/replay`, (route) =>
+      route.fulfill({
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true',
+        },
+        json: {
+          data: {
+            title: 'Mei & Jun',
+            tableCount: 6,
+            guests: guests.map((g) => ({ ...g, createdAt: time(g.id > 3 ? 13 : 12, g.id) })),
+            messages: [{ id: 1, guestId: 1, publicText: 'Be happy', createdAt: time(12, 9) }],
+            moments: [{ cue: 'cake', catcherId: null, createdAt: time(12, 12) }],
+          },
+        },
+      }),
+    )
+    await page.goto('/guestbook/5')
+    await page.getByRole('link', { name: 'Replay the day' }).click()
+    await expect(page).toHaveURL(/\/guestbook\/5\/replay$/)
+    await expect(page.getByRole('toolbar', { name: 'Replay controls' })).toBeVisible()
+    await expect(page.locator('.header, .tabbar, footer')).toHaveCount(0)
+    /** The bar leaves by itself: a move of the mouse brings it back. */
+    const press = async (name: string) => {
+      await page.mouse.move(200, 100 + Math.random() * 100)
+      await page.getByRole('button', { name, exact: true }).click()
+    }
+    const progress = page.getByRole('progressbar', { name: 'How far through the day' })
+    const passed = async () => Number(await progress.getAttribute('value'))
+    await expect.poll(passed).toBeGreaterThan(500)
+    await press('Pause')
+    const held = await passed()
+    await page.keyboard.press('1')
+    await page.waitForTimeout(300)
+    expect(await passed()).toBe(held)
+    await expect(page.locator('.wall [aria-live]')).toHaveText('')
+
+    // the busier day was chosen, and the other is there to choose
+    const day = page.getByRole('combobox', { name: 'Day' })
+    await expect(day.locator('option')).toHaveCount(2)
+    await press('4×')
+    await press('Play')
+    await expect(page.locator('.wall [aria-live]')).toHaveText('Cake cutting', { timeout: 10_000 })
+    await press('Start again')
+    await expect.poll(passed).toBeLessThan(held + 1000)
+    await page.mouse.move(300, 200)
+    await day.selectOption({ index: 1 })
+    await expect.poll(passed).toBeGreaterThan(200)
+    await shot(page, 'replay-controls')
+    await page.mouse.move(300, 250)
+    await page.getByRole('link', { name: 'Back to the guestbook' }).click()
+    await expect(page).toHaveURL(/\/guestbook\/5$/)
   })
 
   test('chooses the message choices, and goes back to the standard six', async ({ page }) => {

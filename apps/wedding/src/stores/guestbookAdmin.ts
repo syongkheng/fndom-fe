@@ -8,6 +8,7 @@ import type {
   GuestbookAdminGuest,
   GuestbookAdminMessage,
   GuestbookCue,
+  GuestbookReplay,
   GuestbookSummary,
   GuestbookWish,
 } from '@/interfaces/Guestbook.model'
@@ -150,6 +151,10 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     await loadPeople()
   }
 
+  /** A guestbook's days, for playing one back: the one asked for, not the one being managed. */
+  const loadReplay = async (id: number): Promise<GuestbookReplay> =>
+    (await HttpClient.get(ADMIN.REPLAY(id))).data.data
+
   /** The server builds the CSV and neutralises cells that a spreadsheet would run as formulas. */
   async function exportCsv(): Promise<Blob> {
     const res = await HttpClient.get(ADMIN.EXPORT(event.value!.id), { responseType: 'blob' })
@@ -178,5 +183,6 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     deleteMessage,
     removeGuest,
     exportCsv,
+    loadReplay,
   }
 })

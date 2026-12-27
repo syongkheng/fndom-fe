@@ -42,6 +42,8 @@ const REST_MS = { from: 3000, to: 10_000 }
 const STEPS = { from: 2, to: 6 }
 const STEP_MS = 250
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
+/** Between the waves and jumps of a guest nobody is steering. */
+const GESTURE_MS = { from: 8000, to: 40_000 }
 
 /** A character the owner added for atmosphere: nameless, which no guest can be. */
 export const isExtra = (guest: GuestbookGuest) => !guest.nickname
@@ -64,8 +66,10 @@ export interface WallActor {
   hopRemaining: number
   nameRemaining: number
   pointRemaining: number
-  /** An extra's stroll: the time to its next step and the steps left, none while it rests. */
+  /** A stroll of its own, as an extra takes: the time to its next step and the steps left. */
   wander?: { wait: number; steps: number; direction: (typeof DIRECTIONS)[number] }
+  /** The time to a wave or a jump of its own. */
+  whim?: number
 }
 
 export class WallModel {
@@ -85,7 +89,16 @@ export class WallModel {
   private walls: Area[] = []
   private aisle: Area | null = null
 
-  constructor(private random: () => number = Math.random) {}
+  /** `lively`: guests stroll, wave and jump by themselves, as for a day played back. */
+  constructor(
+    private random: () => number = Math.random,
+    private lively = false,
+  ) {}
+
+  /** Whether this one goes about by itself. */
+  private strolls({ guest }: WallActor): boolean {
+    return this.lively || isExtra(guest)
+  }
 
   setFloor(spots: Point[], top: number, walls: Area[] = [], aisle: Area | null = null): void {
     this.spots = spots
@@ -93,8 +106,8 @@ export class WallModel {
     this.walls = walls
     this.aisle = aisle
     for (const actor of this.actors.values()) {
-      // a resized screen can leave an extra on the carpet or in a pond: back to its own place
-      if (isExtra(actor.guest) && actor.walkedTo && this.barred(this.target(actor))) {
+      // a resized screen can leave a stroller on the carpet or in a pond: back to its own place
+      if (this.strolls(actor) && actor.walkedTo && this.barred(this.target(actor))) {
         actor.walkedTo = null
       }
       if (!actor.strolling) actor.position = this.target(actor)
@@ -269,8 +282,8 @@ export class WallModel {
   }
 
   /**
-   * One step of an extra's stroll, when its time has come. It never steps into a pond or a hedge,
-   * nor onto or across the carpet, which is the couple's.
+   * One step of a stroll, when its time has come. It never steps into a pond or a hedge, nor onto or
+   * across the carpet, which is the couple's.
    */
   private wander(actor: WallActor, elapsedMs: number): void {
     const rest = () => REST_MS.from + this.random() * (REST_MS.to - REST_MS.from)
@@ -290,6 +303,16 @@ export class WallModel {
     stroll.wait = stroll.steps ? STEP_MS : rest()
   }
 
+  /** A wave or a jump now and then, of its own accord. */
+  private gesture(actor: WallActor, elapsedMs: number): void {
+    const wait = () => GESTURE_MS.from + this.random() * (GESTURE_MS.to - GESTURE_MS.from)
+    actor.whim = (actor.whim ?? wait()) - elapsedMs
+    if (actor.whim > 0) return
+    if (this.random() < 0.5) actor.hiRemaining = HI_MS
+    else actor.hopRemaining ||= HOP_MS
+    actor.whim = wait()
+  }
+
   /** The arch's sign: each arrival in turn, leaving out whoever has been removed since. */
   private greetArrivals(elapsedMs: number): void {
     const here = (actor: WallActor) => this.actors.get(actor.guest.id) === actor
@@ -306,9 +329,10 @@ export class WallModel {
     const glide = Math.min(1, elapsedMs / 180)
     for (const actor of this.actors.values()) {
       if (this.marching) this.makeWay(actor)
-      else if (isExtra(actor.guest) && !actor.strolling && !this.state.isPaused) {
+      else if (this.strolls(actor) && !actor.strolling && !this.state.isPaused) {
         this.wander(actor, elapsedMs)
       }
+      if (this.lively && !actor.strolling) this.gesture(actor, elapsedMs)
       const goal = this.target(actor)
       const to = actor.strolling ? wayTo(actor.position, goal, this.walls) : goal
       const dx = to.x - actor.position.x

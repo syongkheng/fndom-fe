@@ -35,6 +35,14 @@ export const routes: RouteRecordRaw[] = [
     beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
   },
   {
+    // The day played back to its owner: the screen as it was, so the whole of this one too.
+    path: '/guestbook/:id(\\d+)/replay',
+    name: 'guestbook-replay',
+    component: () => import('@/components/views/guestbook/ReplayView.vue'),
+    meta: { bare: true },
+    beforeEnter: async (to, from, next) => useRouteGuards().authGuard({ next }),
+  },
+  {
     // The privacy policy, opened from a guest's phone: no sign-in check or analytics on the venue's Wi-Fi.
     path: '/guestbook/privacy',
     name: 'guestbook-privacy',

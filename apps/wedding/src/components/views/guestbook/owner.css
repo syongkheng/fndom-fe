@@ -48,8 +48,26 @@
 }
 
 .failed,
+.replay,
 .danger {
   padding: 16px;
+}
+
+.replay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.replay p {
+  margin: 0;
+}
+
+.replay-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .danger {

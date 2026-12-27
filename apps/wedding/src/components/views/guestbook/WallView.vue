@@ -13,6 +13,7 @@ import type {
 } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
 import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
+import type { WallSource } from '@/utilities/guestbook/replay'
 import { createSceneReporter, REPORT_MS, SCENE_VERSION } from '@/utilities/guestbook/scene'
 import { createGuestbookSocket, type SocketStatus } from '@/utilities/guestbook/socket'
 import { WallModel } from '@/utilities/guestbook/wallModel'
@@ -46,6 +47,8 @@ const ROWS: { command: Command; key: string }[][] = [
 const COMMANDS = ROWS.flat()
 const ALSO: Record<string, Command> = { l: 'lights', escape: 'stop' }
 
+/** Where the screen is told from instead of the server, for a replay; its bar is the `bar` slot. */
+const props = defineProps<{ source?: WallSource }>()
 const route = useRoute()
 const { t, tm, rt } = useI18n()
 
@@ -65,7 +68,7 @@ const followed = ref(true)
 const demo = computed(() => route.query.demo !== undefined)
 const key = computed(() => route.hash.slice(1))
 const problem = computed(() => {
-  if (demo.value) return ''
+  if (demo.value || props.source) return ''
   if (!key.value || refused.value) return t('guestbook.wall.badLink')
   if (status.value !== 'open') {
     return t(ready.value ? 'guestbook.wall.reconnecting' : 'guestbook.wall.connecting')
@@ -214,13 +217,17 @@ function loop(now: number) {
   const ctx = canvas.value?.getContext('2d')
   if (!ctx || !layout || !backdrop) return
   // a hidden tab stops the loop; do not let the first frame back skip every bubble
-  model.tick(Math.min(elapsed, 250))
+  const passed = Math.min(elapsed, 250)
+  // a replay keeps its own time, and moves the model on itself
+  let time = now
+  if (props.source) time = props.source.advance(passed)
+  else model.tick(passed)
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.drawImage(backdrop, 0, 0)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.imageSmoothingEnabled = false
   sync()
-  drawFrame(ctx, model, layout, size, now, {
+  drawFrame(ctx, model, layout, size, time, {
     welcome: t('guestbook.wall.welcome'),
     hi: t('guestbook.wall.hi'),
     say: (key, params) => t(`guestbook.wall.banner.${key}`, params ?? {}),
@@ -244,8 +251,8 @@ function record() {
 }
 
 function note(cue: GuestbookPlayedCue, catcher: number | null = null) {
-  // nothing of a demo is kept
-  if (demo.value) return
+  // nothing of a demo, or of a replay, is kept
+  if (demo.value || props.source) return
   untold.push({ cue, ...(catcher !== null && { catcher }), at: Date.now() })
   if (untold.length > UNTOLD_MAX) untold.shift()
   tell()
@@ -269,6 +276,11 @@ function run(command: Command) {
 
 /** A tap that brought the hidden bar up: nobody meant whichever button turned out to be under it. */
 let revealing = false
+/** For the buttons of the `bar` slot: whether a click was meant for the one it landed on. */
+function meant(event: MouseEvent): boolean {
+  release(event)
+  return !(event.detail && revealing)
+}
 
 function onPointerDown() {
   revealing = !controls.value
@@ -295,6 +307,8 @@ function onFullscreen(event: MouseEvent) {
 }
 
 function onKey(event: KeyboardEvent) {
+  // nothing to be played by hand over a replay
+  if (props.source) return showControls()
   const pressed = event.key.toLowerCase()
   const command =
     event.metaKey || event.ctrlKey || event.altKey
@@ -310,13 +324,15 @@ function start() {
   asked = false
   followed.value = true
   clearInterval(demoTimer)
-  model = new WallModel()
+  model = new WallModel(Math.random, !!props.source)
   refused.value = false
   ready.value = false
   listening = false
   untold = []
   seen = { serial: 0, stops: 0, evening: false }
-  if (demo.value) {
+  if (props.source) {
+    props.source.start(model, receive)
+  } else if (demo.value) {
     const list = (path: string) => (tm(path) as string[]).map((entry) => rt(entry))
     const tables = Number(route.query.tables) || 12
     const count = Math.min(50, Math.max(1, Math.round(tables)))
@@ -425,8 +441,13 @@ onUnmounted(() => {
     <p class="sr-only" aria-live="polite">
       {{ playing ? t(`guestbook.moments.name.${playing}`) : '' }}
     </p>
-    <div class="wall-bar" role="toolbar" :aria-label="t('guestbook.moments.heading')">
-      <div v-for="(row, index) in ROWS" :key="index" class="wall-row">
+    <div
+      class="wall-bar"
+      role="toolbar"
+      :aria-label="t(source ? 'guestbook.replay.controls' : 'guestbook.moments.heading')"
+    >
+      <slot v-if="source" name="bar" :meant="meant" :fullscreen="toggleFullscreen" />
+      <div v-for="(row, index) in source ? [] : ROWS" :key="index" class="wall-row">
         <button
           v-for="{ command, key: shortcut } in row"
           :key="command"
@@ -529,7 +550,8 @@ onUnmounted(() => {
   transition: opacity 0.4s;
 }
 
-.wall-row {
+.wall-row,
+:slotted(.wall-row) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -541,7 +563,8 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.wall-cue {
+.wall-cue,
+:slotted(.wall-cue) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -557,12 +580,14 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.wall-cue:hover {
+.wall-cue:hover,
+:slotted(.wall-cue:hover) {
   background: rgba(251, 239, 227, 0.22);
 }
 
 .wall-cue[aria-current],
-.wall-cue[aria-pressed='true'] {
+.wall-cue[aria-pressed='true'],
+:slotted(.wall-cue[aria-pressed='true']) {
   background: #fbefe3;
   color: #161426;
 }

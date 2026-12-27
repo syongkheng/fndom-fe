@@ -35,11 +35,7 @@ describe('the message choices on a phone', () => {
   })
 
   it('leave out what this phone has no words for, and draw an unknown icon as words', () => {
-    const wishes = [
-      { id: 'from-the-future' },
-      { icon: 'love' },
-      { icon: 'dragon', en: 'Rawr' },
-    ]
+    const wishes = [{ id: 'from-the-future' }, { icon: 'love' }, { icon: 'dragon', en: 'Rawr' }]
     expect(wishCards(wishes, 'en', ready)).toMatchObject([{ icon: 'wish', text: 'Rawr' }])
     // nothing left to show is as good as nothing chosen
     expect(wishCards([{ id: 'from-the-future' }], 'en', ready)).toHaveLength(WISHES.length)

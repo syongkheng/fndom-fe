@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import type { GuestbookReplay } from '@/interfaces/Guestbook.model'
+import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
+import {
+  buildTimeline,
+  busiestDay,
+  createPlayer,
+  replayDays,
+  timeAt,
+  type Timeline,
+  type WallSource,
+} from '@/utilities/guestbook/replay'
+import WallView from './WallView.vue'
+
+/** A day of the guestbook played back to its owner, on the screen as the guests saw it. */
+const SPEEDS = [1, 2, 4]
+
+const route = useRoute()
+const { t, locale } = useI18n()
+const store = useGuestbookAdminStore()
+const id = computed(() => Number(route.params.id))
+
+const state = ref<'loading' | 'failed' | 'empty' | 'ready'>('loading')
+const replay = shallowRef<GuestbookReplay | null>(null)
+const days = computed(() => (replay.value ? replayDays(replay.value) : []))
+const day = ref('')
+const playing = ref(true)
+const speed = ref(1)
+/** How far in, in ms. */
+const position = ref(0)
+/** Counts the starts, so that each has a screen of its own. */
+const run = ref(0)
+const timeline = shallowRef<Timeline | null>(null)
+const source = shallowRef<WallSource | null>(null)
+
+function start() {
+  const now = buildTimeline(replay.value!, day.value)
+  const player = createPlayer(now)
+  timeline.value = now
+  position.value = 0
+  playing.value = true
+  run.value++
+  source.value = {
+    start: player.start,
+    advance(ms) {
+      const at = player.advance(playing.value ? ms * speed.value : 0)
+      // over: the last of it stays up
+      if (at >= now.duration) playing.value = false
+      position.value = at
+      return at
+    },
+  }
+}
+
+async function load() {
+  state.value = 'loading'
+  try {
+    replay.value = await store.loadReplay(id.value)
+    if (!days.value.length) {
+      state.value = 'empty'
+      return
+    }
+    day.value = busiestDay(days.value)
+    start()
+    state.value = 'ready'
+  } catch {
+    state.value = 'failed'
+  }
+}
+watch(id, load, { immediate: true })
+
+function toggle() {
+  // once it is over, play means from the start
+  if (position.value >= timeline.value!.duration) return start()
+  playing.value = !playing.value
+}
+
+function pickDay(event: Event) {
+  day.value = (event.target as HTMLSelectElement).value
+  start()
+}
+
+const dayName = (day: string) =>
+  new Date(`${day}T12:00`).toLocaleDateString(locale.value, { dateStyle: 'medium' })
+
+const clock = computed(() =>
+  timeline.value
+    ? new Date(timeAt(timeline.value, position.value)).toLocaleTimeString(locale.value, {
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : '',
+)
+</script>
+
+<template>
+  <WallView v-if="state === 'ready' && source" :key="run" :source="source">
+    <template #bar="{ meant, fullscreen }">
+      <div class="wall-row">
+        <button type="button" class="wall-cue replay-play" @click="meant($event) && toggle()">
+          {{ t(playing ? 'guestbook.replay.pause' : 'guestbook.replay.play') }}
+        </button>
+        <button type="button" class="wall-cue" @click="meant($event) && start()">
+          {{ t('guestbook.replay.restart') }}
+        </button>
+        <button
+          v-for="n in SPEEDS"
+          :key="n"
+          type="button"
+          class="wall-cue"
+          :aria-pressed="speed === n"
+          @click="meant($event) && (speed = n)"
+        >
+          {{ t('guestbook.replay.speed', { n }) }}
+        </button>
+        <select
+          v-if="days.length > 1"
+          class="wall-cue"
+          :value="day"
+          :aria-label="t('guestbook.replay.day')"
+          @change="pickDay"
+        >
+          <option v-for="one in days" :key="one.day" :value="one.day">
+            {{ dayName(one.day) }}
+          </option>
+        </select>
+        <button type="button" class="wall-cue" @click="meant($event) && fullscreen()">
+          {{ t('guestbook.wall.fullscreen') }}
+        </button>
+        <RouterLink class="wall-cue" :to="`/guestbook/${id}`">
+          {{ t('guestbook.replay.back') }}
+        </RouterLink>
+      </div>
+      <div class="wall-row replay-progress">
+        <progress
+          :value="position"
+          :max="timeline!.duration"
+          :aria-label="t('guestbook.replay.progress')"
+        />
+        <time>{{ clock }}</time>
+      </div>
+    </template>
+  </WallView>
+
+  <main v-else class="replay-state">
+    <p v-if="state === 'loading'" role="status">{{ t('guestbook.replay.loading') }}</p>
+    <template v-else>
+      <p role="status">
+        {{ t(state === 'empty' ? 'guestbook.replay.empty' : 'guestbook.replay.failed') }}
+      </p>
+      <button v-if="state === 'failed'" type="button" class="bp-btn replay-btn" @click="load">
+        {{ t('guestbook.state.retry') }}
+      </button>
+      <RouterLink class="bp-btn replay-btn" :to="`/guestbook/${id}`">
+        {{ t('guestbook.replay.back') }}
+      </RouterLink>
+    </template>
+  </main>
+</template>
+
+<style scoped>
+/* the bar's buttons are dressed by the screen; these are only what is theirs */
+a.wall-cue {
+  text-decoration: none;
+}
+
+.replay-play {
+  justify-content: center;
+  min-width: 6.5em;
+}
+
+option {
+  background: #fbefe3;
+  color: #161426;
+}
+
+.replay-progress {
+  align-items: center;
+}
+
+.replay-progress progress {
+  flex: 1;
+  min-width: 160px;
+  accent-color: #fbefe3;
+}
+
+.replay-progress time {
+  color: #fbefe3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 16px;
+  text-align: center;
+}
+
+.replay-state p {
+  margin: 0;
+}
+
+.replay-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+</style>
