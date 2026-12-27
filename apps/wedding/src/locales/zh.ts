@@ -226,6 +226,7 @@ export default {
       remove: '删除',
       long: '太长了：英文最多 {en} 个字母，中文最多 {zh} 个字。',
       standard: '用回默认的六句',
+      confirmStandard: '用回默认的六句？您自己写的句子会被删除。',
       empty: '请写英文、中文，或两种都写。',
       unsaved: '还没保存。',
       icons: {
@@ -427,6 +428,8 @@ export default {
       noGuests: '暂无宾客',
       hidden: '已隐藏',
       privateNote: '悄悄话',
+      readNote: '查看悄悄话',
+      closeNote: '收起悄悄话',
       hide: '隐藏',
       show: '显示',
       removeGuest: '移除宾客',

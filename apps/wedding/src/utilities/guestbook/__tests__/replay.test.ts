@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOMENT_MS } from '@/constants/Guestbook'
+import { BUBBLE_MS, MOMENT_MS } from '@/constants/Guestbook'
 import type { GuestbookReplay, GuestbookWallServerMessage } from '@/interfaces/Guestbook.model'
 import { character, EVERYONE } from '../cast'
 import {
@@ -147,7 +147,11 @@ describe('a day of the guestbook', () => {
     expect([model.director.moment, model.director.catcher]).toEqual(['bouquet', 3])
     upTo(lights!.at)
     expect(model.director.evening).toBe(true)
-    expect(upTo(Infinity)).toBe(timeline.duration)
+    // past the end only while the last note, kept waiting by the one before it, has its time
+    const end = upTo(Infinity)
+    expect(end).toBeGreaterThanOrEqual(timeline.duration)
+    expect(end).toBeLessThan(timeline.duration + BUBBLE_MS)
+    expect(player.over).toBe(true)
     expect(heard.map((m) => m.type)).toEqual([
       'snapshot',
       'guest_joined',
@@ -156,6 +160,36 @@ describe('a day of the guestbook', () => {
       'message_added',
       'message_added',
     ])
+  })
+
+  it('does not end while a note is still waiting its turn', () => {
+    // three at once from one guest: each waits for the one before to come down
+    const chatty = {
+      ...day,
+      guests: [guest(2, at(17, 0))],
+      messages: [1, 2, 3].map((id) => message(id, 2, at(17, 30, id))),
+      moments: [],
+    }
+    const timeline = buildTimeline(chatty, wedding)
+    const model = new WallModel()
+    const player = createPlayer(timeline)
+    player.start(model, (m) => model.apply(m))
+    const up = () => model.bubbles.visible.map((b) => b.messageId)
+
+    expect(player.advance(timeline.duration)).toBe(timeline.duration)
+    expect(player.over).toBe(false)
+    expect(up()).not.toContain(3)
+    const seen = new Set<number>()
+    let end = timeline.duration
+    for (let i = 0; i < 1000 && !player.over; i++) {
+      end = player.advance(100)
+      up().forEach((id) => seen.add(id))
+    }
+    expect(seen).toContain(3)
+    expect(player.over).toBe(true)
+    // the third had its whole time, and then the replay stopped
+    expect(end).toBeGreaterThan(timeline.duration + BUBBLE_MS)
+    expect(player.advance(5000)).toBe(end)
   })
 
   it('stops a moment where it was stopped', () => {

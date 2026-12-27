@@ -83,14 +83,15 @@ watch(
       <SessionControls />
       <MomentsPanel />
       <ExtrasPanel />
-      <ModerationList />
-      <!-- a server that knows no choices keeps nothing to play back either -->
+      <!-- above the messages, so that going to and from the replay shows none of them;
+           a server that knows no choices keeps nothing to play back either -->
       <section v-if="store.event.wishes !== undefined" class="bp-panel replay">
         <p>{{ t('guestbook.replay.hint') }}</p>
         <RouterLink class="bp-btn retry replay-link" :to="`/guestbook/${store.event.id}/replay`">
           {{ t('guestbook.replay.button') }}
         </RouterLink>
       </section>
+      <ModerationList />
       <SessionSettings />
       <ChoicesPanel />
       <SessionLinks />

@@ -16,6 +16,7 @@ import type { GuestbookWish } from '@/interfaces/Guestbook.model'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
 import { isTemplate } from '@/utilities/guestbook/wishes'
+import ConfirmDialog from './ConfirmDialog.vue'
 import PixelIcon from './PixelIcon.vue'
 
 /** The message choices guests tap on their phones: ready-made ones, and the owner's own. */
@@ -69,8 +70,16 @@ function add() {
   draft.en = draft.zh = ''
 }
 
+const confirming = ref(false)
+/** What the owner typed is not to be lost to one press, saved yet or not. */
+function useStandard() {
+  if ([...chosen.value, ...list()].some((w) => !('id' in w))) confirming.value = true
+  else void save(null)
+}
+
 const saving = ref(false)
 async function save(wishes: GuestbookWish[] | null) {
+  confirming.value = false
   saving.value = true
   try {
     await store.save({ wishes })
@@ -194,12 +203,18 @@ async function save(wishes: GuestbookWish[] | null) {
           type="button"
           class="bp-btn choices-btn"
           :disabled="(saved === null && !dirty) || saving"
-          @click="save(null)"
+          @click="useStandard"
         >
           {{ t('guestbook.choices.standard') }}
         </button>
       </div>
     </Collapsible>
+    <ConfirmDialog
+      :open="confirming"
+      :message="t('guestbook.choices.confirmStandard')"
+      @confirm="save(null)"
+      @cancel="confirming = false"
+    />
   </section>
 </template>
 

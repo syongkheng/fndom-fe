@@ -30,8 +30,8 @@ const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
 /** With more than this still waiting to leave, the next report is left for later. */
 const REPORT_BACKLOG = 32 * 1024
-/** Far more than a wedding's worth of moments, for a screen that stays cut off. */
-const UNTOLD_MAX = 200
+/** For a screen that stays cut off: the latest, and no more than the server takes at once. */
+const UNTOLD_MAX = 60
 
 /** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
 type Command = GuestbookCue | 'all'

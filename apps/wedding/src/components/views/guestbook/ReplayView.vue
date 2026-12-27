@@ -36,51 +36,69 @@ const run = ref(0)
 const timeline = shallowRef<Timeline | null>(null)
 const source = shallowRef<WallSource | null>(null)
 
+/** It has played to its end. */
+const over = ref(false)
+
 function start() {
   const now = buildTimeline(replay.value!, day.value)
   const player = createPlayer(now)
   timeline.value = now
   position.value = 0
   playing.value = true
+  over.value = false
   run.value++
   source.value = {
     start: player.start,
     advance(ms) {
       const at = player.advance(playing.value ? ms * speed.value : 0)
       // over: the last of it stays up
-      if (at >= now.duration) playing.value = false
-      position.value = at
+      over.value = player.over
+      if (over.value) playing.value = false
+      position.value = Math.min(at, now.duration)
       return at
     },
   }
 }
 
+/**
+ * Fetches the day and plays it from the start. Every start fetches anew, so that what has been hidden
+ * or removed since is not played again. The screen stays up meanwhile.
+ */
 async function load() {
-  state.value = 'loading'
+  if (state.value !== 'ready') state.value = 'loading'
   try {
     replay.value = await store.loadReplay(id.value)
     if (!days.value.length) {
       state.value = 'empty'
       return
     }
-    day.value = busiestDay(days.value)
+    // the day being watched, while there is still such a day
+    if (!days.value.some((one) => one.day === day.value)) day.value = busiestDay(days.value)
     start()
     state.value = 'ready'
   } catch {
     state.value = 'failed'
   }
 }
-watch(id, load, { immediate: true })
+watch(
+  id,
+  () => {
+    state.value = 'loading'
+    day.value = ''
+    void load()
+  },
+  { immediate: true },
+)
 
 function toggle() {
   // once it is over, play means from the start
-  if (position.value >= timeline.value!.duration) return start()
+  if (over.value) return void load()
   playing.value = !playing.value
 }
 
 function pickDay(event: Event) {
   day.value = (event.target as HTMLSelectElement).value
-  start()
+  void load()
 }
 
 const dayName = (day: string) =>
@@ -103,7 +121,7 @@ const clock = computed(() =>
         <button type="button" class="wall-cue replay-play" @click="meant($event) && toggle()">
           {{ t(playing ? 'guestbook.replay.pause' : 'guestbook.replay.play') }}
         </button>
-        <button type="button" class="wall-cue" @click="meant($event) && start()">
+        <button type="button" class="wall-cue" @click="meant($event) && load()">
           {{ t('guestbook.replay.restart') }}
         </button>
         <button

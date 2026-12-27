@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
 import { useGuestControls } from '@/stores/guestControls'
@@ -12,6 +12,8 @@ import PixelIcon from './PixelIcon.vue'
 const LONG_CARD = 16
 /** And a word longer than this can be broken in two on one. */
 const LONG_WORD = 11
+/** A screen reader reads what arrives in a live region, not what one arrives with. */
+const ANNOUNCE_MS = 500
 
 /**
  * One card is chosen, and that is what is sent. It is a message to begin with, so that one tap sends it;
@@ -42,6 +44,13 @@ const allowed = computed(() => {
   const screen = store.me?.messagesRemaining ?? 0
   return { screen, secret: store.me?.secretNotesRemaining ?? screen }
 })
+/**
+ * Only the note to the couple: as a guest is asked on joining, or once the screen has had all their
+ * messages, and then without a screenful of cards that cannot be picked above the box.
+ */
+const noteAlone = computed(
+  () => props.noteOnly || (allowed.value.screen <= 0 && allowed.value.secret > 0),
+)
 const cards = computed(() => {
   const noScreen = allowed.value.screen <= 0
   const noSecret = allowed.value.secret <= 0
@@ -85,6 +94,13 @@ const words = computed(() =>
 const justNoted = !props.noteOnly && store.outcome === 'kept'
 const noted = ref(justNoted)
 watch(choice, () => (noted.value = false))
+const announced = ref('')
+let announcing: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  if (!justNoted) return
+  announcing = setTimeout(() => (announced.value = t('guestbook.wish.noteSaved')), ANNOUNCE_MS)
+})
+onUnmounted(() => clearTimeout(announcing))
 
 const problem = ref<'empty' | 'long' | 'failed' | ''>('')
 watch([choice, draft], () => (problem.value = ''))
@@ -129,7 +145,7 @@ const shut = computed(() => {
 })
 /** Everything the character may be saying, so that the picture does not change size. */
 const lines = computed(() => [
-  ...(props.noteOnly ? [] : ready.value.map(({ text }) => text)),
+  ...(noteAlone.value ? [] : ready.value.map(({ text }) => text)),
   t('guestbook.wish.hush'),
   ...(justNoted ? [t('guestbook.wish.noteSaved')] : []),
 ])
@@ -159,9 +175,10 @@ function putOff() {
 <template>
   <form v-if="store.me" class="step" novalidate @submit.prevent="send">
     <GuestScene :avatar="store.me.guest.avatar" :name="store.me.guest.nickname" :room="lines">
-      <p v-if="noted" class="wish-preview" role="status">{{ t('guestbook.wish.noteSaved') }}</p>
+      <p v-if="noted" class="wish-preview">{{ t('guestbook.wish.noteSaved') }}</p>
       <p v-else class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
     </GuestScene>
+    <p class="sr-only" role="status">{{ announced }}</p>
 
     <template v-if="shut">
       <p class="step-note" role="status" tabindex="-1" data-focus>{{ shut }}</p>
@@ -171,8 +188,9 @@ function putOff() {
     </template>
 
     <template v-else>
-      <div v-if="noteOnly" class="step-ask">
+      <div v-if="noteAlone" class="step-ask">
         <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.noteTitle') }}</h2>
+        <p v-if="!noteOnly" class="step-note">{{ t('guestbook.wish.noMore') }}</p>
       </div>
       <fieldset
         v-else
@@ -183,7 +201,6 @@ function putOff() {
       >
         <legend class="step-ask">
           <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.title') }}</h2>
-          <p v-if="allowed.screen <= 0" class="step-note">{{ t('guestbook.wish.noMore') }}</p>
         </legend>
         <label
           v-for="card in cards"
@@ -232,6 +249,15 @@ function putOff() {
 </template>
 
 <style scoped>
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .wish-preview {
   display: -webkit-box;
   overflow: hidden;

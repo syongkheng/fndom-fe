@@ -172,6 +172,9 @@ export function createPlayer(timeline: Timeline) {
     if (cue === 'bouquet' && catcherId !== null) model!.director.catcher = catcherId
   }
 
+  /** At the end, and with nothing still waiting to be said. */
+  const over = () => position >= timeline.duration && !model?.busy
+
   return {
     start(on: WallModel, send: (message: GuestbookWallServerMessage) => void) {
       model = on
@@ -180,11 +183,18 @@ export function createPlayer(timeline: Timeline) {
       position = 0
       receive(timeline.snapshot)
     },
-    /** `ms` of the replay pass. Answers how far in it now is, up to its end. */
+    get over() {
+      return over()
+    },
+    /**
+     * `ms` of the replay pass. Answers how far in it now is: past the end while notes or welcomes
+     * from a crowded finish are still having their turn.
+     */
     advance(ms: number): number {
-      let left = Math.min(ms, timeline.duration - position)
-      while (model && left > 0) {
-        const step = Math.min(left, STEP_MS)
+      let left = ms
+      while (model && left > 0 && !over()) {
+        const toEnd = timeline.duration - position
+        const step = Math.min(left, STEP_MS, toEnd > 0 ? toEnd : STEP_MS)
         position += step
         left -= step
         while (next < timeline.events.length && timeline.events[next]!.at <= position) {

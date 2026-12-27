@@ -24,6 +24,12 @@ const tabs = computed(() => [
 ])
 const newestFirst = computed(() => [...store.messages].reverse())
 
+/** The notes the owner has asked to read. The rest stay covered: this page may be up on a screen. */
+const reading = ref(new Set<number>())
+function toggleNote(id: number) {
+  if (!reading.value.delete(id)) reading.value.add(id)
+}
+
 async function run(task: () => Promise<unknown>, failure = 'guestbook.admin.actionFailed') {
   try {
     await task()
@@ -131,10 +137,20 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
               <span v-if="m.isHidden" class="bp-label">{{ t('guestbook.admin.hidden') }}</span>
             </div>
             <p v-if="m.publicText" class="row-text">{{ m.publicText }}</p>
-            <p v-if="m.privateText" class="row-text row-private">
+            <div v-if="m.privateText" class="row-private">
               <small>{{ t('guestbook.admin.privateNote') }}</small>
-              {{ m.privateText }}
-            </p>
+              <button
+                type="button"
+                class="bp-btn moderation-btn"
+                :aria-expanded="reading.has(m.id)"
+                @click="toggleNote(m.id)"
+              >
+                {{
+                  t(reading.has(m.id) ? 'guestbook.admin.closeNote' : 'guestbook.admin.readNote')
+                }}
+              </button>
+              <p v-if="reading.has(m.id)" class="row-text">{{ m.privateText }}</p>
+            </div>
           </div>
           <div class="row-actions">
             <button
@@ -282,14 +298,24 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 }
 
 .row-private {
-  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 8px;
+  padding: 4px 12px;
   border-radius: var(--radius-sm);
   background: var(--color-background-mute);
 }
 
 .row-private small {
-  display: block;
   font-weight: 700;
   color: var(--color-text-secondary);
+}
+
+.row-private .row-text {
+  width: 100%;
+  margin: 0 0 4px;
 }
 </style>

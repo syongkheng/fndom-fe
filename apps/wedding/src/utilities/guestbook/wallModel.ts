@@ -323,6 +323,11 @@ export class WallModel {
     this.welcoming = this.arrivals.length > 2 ? HURRY_MS : WELCOME_MS
   }
 
+  /** A welcome at the arch or a new note is still waiting its turn, or a new note is still up. */
+  get busy(): boolean {
+    return this.arrivals.length > 0 || this.bubbles.busy
+  }
+
   tick(elapsedMs: number): void {
     // the couple's own moments go on even while guests' messages are paused
     this.director.tick(elapsedMs, this.catchers())

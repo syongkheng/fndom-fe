@@ -227,6 +227,7 @@ export default {
       remove: 'Remove',
       long: 'Too long: at most {en} letters in English and {zh} in Chinese.',
       standard: 'Use the standard six',
+      confirmStandard: 'Use the standard six? The choices you wrote will be deleted.',
       empty: 'Write it in English, in Chinese, or both.',
       unsaved: 'Not saved yet.',
       icons: {
@@ -429,6 +430,8 @@ export default {
       noGuests: 'No guests yet',
       hidden: 'Hidden',
       privateNote: 'Secret note',
+      readNote: 'Read note',
+      closeNote: 'Close note',
       hide: 'Hide',
       show: 'Show',
       removeGuest: 'Remove guest',

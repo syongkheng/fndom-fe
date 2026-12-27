@@ -195,9 +195,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
 │   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
 │   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #secret WishForm `note-only` (a
-│   │     note to the couple, or Skip) → #wish WishForm (a message is already chosen: the owner's choices
-│   │     (`event.wishes`, utilities/guestbook/wishes) or the standard six; own words 100 / secret note 500; 3
-│   │     messages and 3 secret notes, counted apart) → '' PhoneController (hold-to-walk, say hi,
+│   │     note to the couple, or Skip; the same, headed by why, once only secret notes are left) → #wish WishForm
+│   │     (a message is already chosen: the owner's choices (`event.wishes`, utilities/guestbook/wishes) or the
+│   │     standard six; own words 100 / secret note 500; 3 messages and 3 secret notes, counted apart) → ''
+│   │     PhoneController (hold-to-walk, say hi,
 │   │     jump: one HOP_MS hop on the wall and on the phone's GuestScene, no restart while airborne,
 │   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
 │   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
@@ -224,11 +225,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
-│   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), ModerationList (incl. secret notes, CSV;
-│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), "Replay the day"
-│   │     (→ /guestbook/:id/replay), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the
-│   │     phones: ready-made ones or their own with an icon; POST event `wishes`, null = the standard six; both
-│   │     hidden when the server sends no `wishes`),
+│   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), "Replay the day"
+│   │     (→ /guestbook/:id/replay), ModerationList (CSV; secret notes stay covered until asked for, one by one, as
+│   │     the page may be projected; re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears
+│   │     the page), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the phones: ready-made
+│   │     ones or their own with an icon; POST event `wishes`, null = the standard six, confirmed first if it drops
+│   │     their own words; it and the replay are hidden when the server sends no `wishes`),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
 │   │     outside, `qrcode`), delete.
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
@@ -239,8 +241,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
 │   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, progress with the time of day). Data: GET
 │   │     /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run 4am–4am, the busiest
-│   │     first; quiet cut to 3 s, moments whole; 3.5 s between messages). WallModel is `lively` there: guests
-│   │     stroll, wave and jump by themselves.
+│   │     first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start fetches anew; it ends once
+│   │     no note or welcome is waiting. WallModel is `lively` there: guests stroll, wave and jump by themselves.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
