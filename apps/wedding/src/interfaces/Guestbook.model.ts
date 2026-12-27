@@ -77,11 +77,66 @@ export type GuestbookWallServerMessage =
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'action'; guestId: number; action: GuestbookAction }
   | { type: 'cue'; cue: GuestbookCue }
+  /**
+   * Start or stop saying where everyone is, for the phones that are watching; `lead` is false when
+   * they are following another screen.
+   */
+  | { type: 'report'; on: boolean; lead?: boolean }
+
+// ─── Room view: the big screen on a guest's phone ──────────────
+
+/** `x` and `y` in ten-thousandths of the floor; the times are what is left of a wave and a hop. */
+export type ScenePosition = [guestId: number, x: number, y: number, hiMs?: number, hopMs?: number]
+/** `name` is '' between moments; `catcherId` is 0 when nobody is to catch anything. */
+export type SceneMoment = [name: GuestbookMoment | '', elapsedMs: number, catcherId: number]
+export type SceneNote = [messageId: number, greeting: 0 | 1, remainingMs: number]
+/** A note as a phone gets it, with the words. */
+export type RoomNote = [
+  messageId: number,
+  guestId: number,
+  text: string,
+  greeting: 0 | 1,
+  remainingMs: number,
+]
+
+/** What the wall says. */
+export interface SceneFrame {
+  type: 'scene'
+  v: number
+  full?: boolean
+  /** How this screen's own switch stands; nothing else in the frame counts then. */
+  off?: boolean
+  size?: [width: number, height: number]
+  p?: ScenePosition[]
+  moment?: SceneMoment
+  evening?: boolean
+  notes?: SceneNote[]
+}
+
+/** What a watching phone is told: everything when `full`, else only what changed. */
+export interface RoomFrame {
+  type: 'room'
+  full?: boolean
+  v: number
+  size?: [width: number, height: number]
+  guests?: GuestbookGuest[]
+  p?: ScenePosition[]
+  moment?: SceneMoment
+  evening?: boolean
+  notes?: RoomNote[]
+}
+
+export type RoomMessage =
+  | RoomFrame
+  | { type: 'room_guest'; guest: GuestbookGuest }
+  | { type: 'room_gone'; guestId: number }
+  | { type: 'room_off' }
 
 export type GuestbookPhoneServerMessage =
   | { type: 'ready'; isPaused: boolean }
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'cue'; cue: GuestbookCue }
+  | RoomMessage
 
 /** One of the owner's guestbooks, as listed. */
 export interface GuestbookSummary extends GuestbookState {

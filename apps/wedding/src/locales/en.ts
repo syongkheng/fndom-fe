@@ -217,6 +217,12 @@ export default {
       wishesLeft: '{n} left',
       noWishes: 'All wishes sent',
       closed: 'The guestbook is closed, but we can still walk!',
+      room: {
+        tap: 'Walk me around! Tap the picture to see everyone.',
+        back: 'Tap the picture to come back to me.',
+        whole: 'See the whole big screen',
+        close: 'Come back to my character',
+      },
       moment: {
         march: 'Look up! The newlyweds are here!',
         rings: 'The rings are being exchanged.',
@@ -233,6 +239,9 @@ export default {
       welcome: 'Welcome',
       hi: 'Hi!',
       fullscreen: 'Full screen',
+      phones: 'Show the room on phones',
+      phonesElsewhere:
+        'Phones are following another screen. Switch it off there to use this one.',
       banner: {
         march: 'Here come the newlyweds!',
         rings: 'With this ring…',

@@ -3,6 +3,8 @@ export enum StorageKey {
   EXISTING_SESSION = 'sessionId',
   SS_API_KEY = 'ssApiKey',
   GUESTBOOK_SESSIONS = 'guestbookSessions',
+  /** Whether this screen shows the room on guests' phones. */
+  GUESTBOOK_ROOM = 'guestbookRoom',
 }
 
 type StorageType = 'local' | 'session'

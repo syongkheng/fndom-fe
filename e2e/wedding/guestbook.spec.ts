@@ -170,7 +170,7 @@ test.describe('guest phone', () => {
     await expect(wait).toBeDisabled()
     await page.getByRole('button', { name: 'Jump' }).click()
     await expect
-      .poll(() => frames.slice(1))
+      .poll(() => frames.filter((f) => (f as { type: string }).type === 'action'))
       .toEqual(
         ['left', 'say_hi', 'say_greeting', 'jump'].map((action) => ({ type: 'action', action })),
       )

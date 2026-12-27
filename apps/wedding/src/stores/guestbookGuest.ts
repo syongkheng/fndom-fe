@@ -27,7 +27,9 @@ import type {
   GuestbookOwnMessage,
   GuestbookPhoneServerMessage,
   GuestbookPublicEvent,
+  RoomMessage,
 } from '@/interfaces/Guestbook.model'
+import type { RoomFeed } from './guestControls'
 
 export type GuestPhase = 'loading' | 'invalid' | 'error' | 'closed' | 'join' | 'live'
 
@@ -64,6 +66,9 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   const outcome = ref<'shown' | 'kept' | 'failed' | null>(null)
   let outcomeTimer: ReturnType<typeof setTimeout> | undefined
 
+  /** The phone's view of the big screen is on, and who draws it. */
+  let watching = false
+  const roomListeners = new Set<(message: RoomMessage) => void>()
   let joinToken = ''
   let guestbookId: number | null = null
   /** The guest page was left: nothing may open the socket again. */
@@ -82,6 +87,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       if (!me.value) return
       if (message.type === 'ready') {
         me.value.event.isPaused = message.isPaused
+        // a new connection knows nothing of the last one's
+        if (watching) socket.send({ type: 'watch', on: true })
         // anything that changed while we were away
         void refresh()
       } else if (message.type === 'event_updated') {
@@ -89,6 +96,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         me.value.event = { title, tableCount, isOpen, isPaused }
       } else if (message.type === 'cue') {
         showMoment(message.cue)
+      } else if (message.type.startsWith('room')) {
+        for (const listener of roomListeners) listener(message as RoomMessage)
       }
     },
     onRefused(code) {
@@ -303,6 +312,17 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     settle(null)
   }
 
+  const room: RoomFeed = {
+    watch(on) {
+      watching = on
+      socket.send({ type: 'watch', on })
+    },
+    listen(listener) {
+      roomListeners.add(listener)
+      return () => roomListeners.delete(listener)
+    },
+  }
+
   function takeOver() {
     replaced.value = false
     socket.connect()
@@ -317,6 +337,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
 
   function disconnect() {
     left = true
+    watching = false
     clearTimeout(retryTimer)
     quiet()
     drafts.own = drafts.secret = ''
@@ -341,6 +362,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     updateAvatar,
     sendMessage,
     act,
+    room,
     takeOver,
     wake,
     disconnect,

@@ -1,0 +1,29 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the drawing of the big screen > is what it was, frame for frame 1`] = `
+{
+  "between moments": "819 9e23965f8beb8085",
+  "bouquet": "847 535b3f84ef08fcf6",
+  "bouquet later": "856 7b74b6b8f716fe3a",
+  "cake": "819 97f219db3ed5cacd",
+  "cake later": "941 56fe277c0b7cd941",
+  "dance": "761 5189179aa4f7bc74",
+  "dance later": "777 2528884455918496",
+  "demo": "617 79fae1a2a7dc3319",
+  "finale": "911 9b7d87253754cb7e",
+  "finale later": "1395 0efa5847f2f5796a",
+  "kiss": "933 5ad2dc6d57ea4a9c",
+  "kiss later": "1069 0f10f0d71feca43b",
+  "march": "756 bd052b8e8200976e",
+  "march later": "864 6fb40a570ef33faf",
+  "paused": "1222 e6381a37d3598fcc",
+  "photo": "836 c344d343036770d4",
+  "photo later": "738 838c3aac912699b0",
+  "rings": "1433 41a6e0fb17c65467",
+  "rings later": "1451 1803297594e29b9a",
+  "toast": "1269 a9512409beb11430",
+  "toast later": "1219 0fcdb3c4d5b76e79",
+}
+`;
+
+exports[`the drawing of the big screen > paints the same scenery behind it 1`] = `"173479 c4b7248041b4643c"`;

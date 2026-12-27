@@ -80,22 +80,34 @@ const HOP_HEIGHT = 6
 const PAD = 0.45
 const RING = 0.36
 
+/** The still scenery, painted small: one pixel of it is `pixel(layout)` of the screen's. */
+export function paintBackdrop(
+  layout: WorldLayout,
+  width: number,
+  height: number,
+): HTMLCanvasElement | null {
+  const u = pixel(layout)
+  const art = document.createElement('canvas')
+  art.width = Math.ceil(width / u)
+  art.height = Math.ceil(height / u)
+  const small = art.getContext('2d')
+  if (!small) return null
+  const b = brush(small)
+  paintGarden(b, layout, art.width, art.height)
+  paintEntrance(b, layout, art.width, art.height)
+  grade(small, art.width, art.height)
+  return art
+}
+
 export function drawBackdrop(
   ctx: CanvasRenderingContext2D,
   layout: WorldLayout,
   width: number,
   height: number,
 ): void {
+  const art = paintBackdrop(layout, width, height)
+  if (!art) return
   const u = pixel(layout)
-  const art = document.createElement('canvas')
-  art.width = Math.ceil(width / u)
-  art.height = Math.ceil(height / u)
-  const small = art.getContext('2d')
-  if (!small) return
-  const b = brush(small)
-  paintGarden(b, layout, art.width, art.height)
-  paintEntrance(b, layout, art.width, art.height)
-  grade(small, art.width, art.height)
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(art, 0, 0, art.width * u, art.height * u)
 }
@@ -158,7 +170,7 @@ const stages = new WeakMap<WorldLayout, Marks>()
 const waters = new WeakMap<WorldLayout, Area[]>()
 const nights = new WeakMap<WorldLayout, HTMLCanvasElement | null>()
 
-function marksOf(layout: WorldLayout): Marks {
+export function marksOf(layout: WorldLayout): Marks {
   let found = stages.get(layout)
   if (!found) stages.set(layout, (found = marks(layout)))
   return found
@@ -263,26 +275,40 @@ function drawCouple(
 const held = new WeakMap<Bubble, { x: number; y: number }>()
 
 /** Where a guest's head is, from the top of their hair down to their chin, and their name's foot. */
-interface Anchor {
+export interface Anchor {
   x: number
   head: number
   chin: number
   foot: number
 }
 
-export function drawFrame(
+export interface WorldOptions {
+  /** Called once, before the guests are gone through. */
+  begin?: () => void
+  /** Called for each guest, in the room's order, with where their head is. */
+  person?: (actor: WallActor, anchor: Anchor, cheer: Cheer) => void
+  /** Guests this says no to are not in the room at all. */
+  present?: (actor: WallActor) => boolean
+  /** The part of the screen being looked at: tables and guests outside it are not drawn. */
+  only?: Box
+}
+
+/** How far a guest or a table may reach outside its own place, to the side and up. */
+const SPILL = 80
+
+/**
+ * The room and everyone in it, without anything written over it: what the big screen and a phone's
+ * view of it share.
+ */
+export function drawWorld(
   ctx: CanvasRenderingContext2D,
   model: WallModel,
   layout: WorldLayout,
   size: { width: number; height: number },
   timeMs: number,
-  labels: FrameLabels,
-  /**
-   * No note rises above the couple's feet (one with no room over its speaker goes under their name)
-   * or lies over another, and none settles where the gold arrow will be.
-   */
-  { notesBelowCouple = false } = {},
-): void {
+  labels: Pick<FrameLabels, 'welcome' | 'say'>,
+  { begin, person, present, only }: WorldOptions = {},
+) {
   const { cells } = layout
   const { director } = model
   const scale = crowdScale(layout, model.actors.size)
@@ -291,7 +317,6 @@ export function drawFrame(
   const stageMarks = marksOf(layout)
   const anyone = director.catcher !== null
   const couple = coupleAt(director.moment, director.elapsed, stageMarks, still, anyone)
-  const ribbonAt = namesRibbon(layout)
   const show: Show = {
     ctx,
     u,
@@ -304,6 +329,12 @@ export function drawFrame(
     still,
     timeMs,
   }
+  const looked = (x: number, y: number, reach: number) =>
+    !only ||
+    (x + reach > only.x &&
+      x - reach < only.x + only.width &&
+      y + SPILL > only.y &&
+      y - reach < only.y + only.height)
 
   drawPonds(ctx, pondsOf(layout, size), u, still ? 0 : timeMs)
 
@@ -320,10 +351,11 @@ export function drawFrame(
     arch.width * 0.56,
   )
 
-  const items: { y: number; draw: () => void }[] = cells.map((cell, table) => ({
-    y: cell.cy,
-    draw: () => drawTable(ctx, cell, table, u),
-  }))
+  const items: { y: number; draw: () => void }[] = cells.flatMap((cell, table) =>
+    looked(cell.cx, cell.cy, cell.width / 2 + SPILL)
+      ? [{ y: cell.cy, draw: () => drawTable(ctx, cell, table, u) }]
+      : [],
+  )
   const lantern = lanternArt()
   if (lantern) {
     const { image } = lantern
@@ -343,10 +375,88 @@ export function drawFrame(
     },
   })
   const anchors = new Map<number, Anchor>()
+  const sparklers: { id: number; x: number; foot: number }[] = []
+  const tall = PERSON.tall * scale
+  const nameSize = nameSizeOf(size)
+  begin?.()
+  for (const actor of model.actors.values()) {
+    if (present && !present(actor)) continue
+    const { id } = actor.guest
+    const { x, y } = feet(actor, layout)
+    const cheer = cheerOf(director, id, still)
+    // a jump and a cheer do not add up: whichever is higher
+    const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
+    // from where they stand, not the top of a hop, so their note does not hop with them
+    const foot = y + 1 + nameSize * 1.1
+    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
+    anchors.set(id, anchor)
+    person?.(actor, anchor, cheer)
+    if (!looked(x, y, SPILL)) continue
+    if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
+    items.push({
+      y,
+      draw: () => {
+        // idle: a slow bob out of step with the neighbours
+        const idle = !actor.moving && !actor.hopRemaining
+        const bob = idle && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
+        const foot = y - bob - lift * scale
+        const pose = stance(actor, cheer, still ? 0 : timeMs)
+        groundShadow(ctx, x, y, scale)
+        drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
+        if (!cheer.raise && !cheer.heart) return
+        drawCheer(pen(ctx, scale), cheer, x / scale, foot / scale, timeMs, id)
+      },
+    })
+  }
+  items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
+
+  if (director.dusk > 0) {
+    const night = nightOf(layout, stageMarks, size)
+    if (night) {
+      ctx.globalAlpha = director.dusk
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(night, 0, 0, night.width * u, night.height * u)
+      ctx.globalAlpha = 1
+    }
+  }
+  ctx.imageSmoothingEnabled = false
+  for (const { id, x, foot } of sparklers) {
+    drawSpark(ctx, scale, x / scale, foot / scale, still ? 0 : timeMs, id)
+  }
+  drawAmbient(ctx, layout, size, timeMs, director.dusk)
+  const caught = director.catcher === null ? undefined : anchors.get(director.catcher)
+  drawEffects(show, caught ? { x: caught.x / u, y: caught.head / u - 4 } : null)
+
+  return { show, scale, anchors }
+}
+
+const nameSizeOf = ({ width, height }: { width: number; height: number }) =>
+  Math.max(10, Math.min(40, height * 0.019, width * 0.017))
+
+export function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  model: WallModel,
+  layout: WorldLayout,
+  size: { width: number; height: number },
+  timeMs: number,
+  labels: FrameLabels,
+  /**
+   * No note rises above the couple's feet (one with no room over its speaker goes under their name)
+   * or lies over another, and none settles where the gold arrow will be.
+   */
+  { notesBelowCouple = false } = {},
+): void {
+  const { cells } = layout
+  const { director } = model
+  const u = pixel(layout)
+  const still = prefersStill()
+  const stageMarks = marksOf(layout)
+  const ribbonAt = namesRibbon(layout)
+  const crowd = crowdScale(layout, model.actors.size)
   // nicknames go on top of everything, so no table cuts one in half
   const names: (NameTag & { speaker: boolean })[] = []
   const bodies: Box[] = []
-  const nameSize = Math.max(10, Math.min(40, size.height * 0.019, size.width * 0.017))
+  const nameSize = nameSizeOf(size)
   // what speech bubbles keep clear of where there is room: tables, flowers and guests
   const obstacles: Obstacle[] = cells.map((cell) => {
     const { rx, ry } = tableRadius(cell)
@@ -369,42 +479,19 @@ export function drawFrame(
   // as wide and as low as the ribbon can get, whatever it says
   const top = { x: size.width * 0.15, y: layout.stage.y, width: size.width * 0.7 }
   obstacles.push({ ...top, height: ribbonAt.size * 1.85, weight: 60, firm: true })
-  const sparklers: { id: number; x: number; foot: number }[] = []
-  const [half, tall] = [PERSON.half * scale, PERSON.tall * scale]
+  const [half, tall] = [PERSON.half * crowd, PERSON.tall * crowd]
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
-  ctx.font = `700 ${nameSize}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
-  for (const actor of model.actors.values()) {
+
+  const person = (actor: WallActor, anchor: Anchor) => {
     const { id } = actor.guest
     const { x, y } = feet(actor, layout)
-    const cheer = cheerOf(director, id, still)
-    // a jump and a cheer do not add up: whichever is higher
-    const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
-    // from where they stand, not the top of a hop, so their note does not hop with them
-    const foot = y + 1 + nameSize * 1.1
-    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
-    anchors.set(id, anchor)
-    if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
     obstacles.push({
       x: x - half,
       y: y - tall,
       width: half * 2,
       height: tall + nameSize,
       weight: 1,
-    })
-    items.push({
-      y,
-      draw: () => {
-        // idle: a slow bob out of step with the neighbours
-        const idle = !actor.moving && !actor.hopRemaining
-        const bob = idle && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
-        const foot = y - bob - lift * scale
-        const pose = stance(actor, cheer, still ? 0 : timeMs)
-        groundShadow(ctx, x, y, scale)
-        drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
-        if (!cheer.raise && !cheer.heart) return
-        drawCheer(pen(ctx, scale), cheer, x / scale, foot / scale, timeMs, id)
-      },
     })
     const text = truncate(actor.guest.nickname, nameSize * 10, measure)
     const keep = actor.nameRemaining > 0 || speaking.has(id)
@@ -417,44 +504,34 @@ export function drawFrame(
     if (speaker) {
       // whoever is speaking is there to be seen
       obstacles.push({ x: nameX - width / 2, y, width, height: nameSize * 1.4, weight: 8 })
-      obstacles.push({ ...faceOf(anchor, scale), weight: 20 })
+      obstacles.push({ ...faceOf(anchor, crowd), weight: 20 })
     }
     bodies.push({ x: x - half * 0.75, y: y - tall, width: half * 1.5, height: tall })
     // on the demo's screen the gold arrow is how you find yourself: no note settles where it will be
     if (notesBelowCouple && actor.pointRemaining && !speaker) {
       const to = feet({ position: model.target(actor) }, layout)
-      const size = Math.max(2, scale)
+      const size = Math.max(2, crowd)
       // the arrow's picture and its bob, over their head
       const up = 16 * size
       const box = { x: to.x - 6 * size, y: to.y - tall - up, width: 12 * size, height: up + tall }
       obstacles.push({ ...box, weight: 20 })
     }
   }
-  items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
 
-  if (director.dusk > 0) {
-    const night = nightOf(layout, stageMarks, size)
-    if (night) {
-      ctx.globalAlpha = director.dusk
-      ctx.imageSmoothingEnabled = false
-      ctx.drawImage(night, 0, 0, night.width * u, night.height * u)
-      ctx.globalAlpha = 1
-    }
-  }
-  ctx.imageSmoothingEnabled = false
-  for (const { id, x, foot } of sparklers) {
-    drawSpark(ctx, scale, x / scale, foot / scale, still ? 0 : timeMs, id)
-  }
-  drawAmbient(ctx, layout, size, timeMs, director.dusk)
-  const caught = director.catcher === null ? undefined : anchors.get(director.catcher)
-  drawEffects(show, caught ? { x: caught.x / u, y: caught.head / u - 4 } : null)
+  const { show, scale, anchors } = drawWorld(ctx, model, layout, size, timeMs, labels, {
+    begin: () => (ctx.font = `700 ${nameSize}px ${FONT}`),
+    person,
+  })
+  const { couple } = show
 
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
   const quiet = model.state.isPaused || director.holdsNotes
   // one art pixel under the couple's feet: their art ends just below where they stand
   const ceiling = notesBelowCouple ? (stageMarks.home.y + 1) * u : -Infinity
-  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale, ceiling)
+  const cards = quiet
+    ? []
+    : placeCards(ctx, model.bubbles.visible, anchors, size, obstacles, scale, ceiling)
   const beside = (name: NameTag, box: Box) =>
     Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
     name.y >= box.y + box.height ||
@@ -519,11 +596,11 @@ function stance(actor: WallActor, cheer: Cheer, timeMs: number): Stance {
   }
 }
 
-function feet({ position }: Pick<WallActor, 'position'>, { floor }: WorldLayout) {
+export function feet({ position }: Pick<WallActor, 'position'>, { floor }: WorldLayout) {
   return { x: floor.x + position.x * floor.width, y: floor.y + position.y * floor.height }
 }
 
-function drawHellos(
+export function drawHellos(
   ctx: CanvasRenderingContext2D,
   model: WallModel,
   anchors: Map<number, Anchor>,
@@ -563,20 +640,31 @@ function drawArrows(
   scale: number,
   timeMs: number,
 ): void {
-  const arrow = arrowArt()
-  if (!arrow) return
-  const { image } = arrow
+  if (!arrowArt()) return
   // as coarse as the people it points at, but never too small to spot in a full room
   const size = Math.max(2, scale)
-  const bob = Math.round(Math.abs(Math.sin(timeMs / 260)) * 3)
   ctx.imageSmoothingEnabled = false
   for (const [id, { pointRemaining, hiRemaining }] of model.actors) {
     const anchor = anchors.get(id)
     if (!pointRemaining || hiRemaining || speaking.has(id) || !anchor) continue
-    const x = Math.round(anchor.x) - arrow.x * size
-    const y = Math.round(anchor.head) - (arrow.y + 2 + bob) * size
-    ctx.drawImage(image, x, y, image.width * size, image.height * size)
+    drawArrow(ctx, anchor, size, timeMs)
   }
+}
+
+/** The gold arrow, bobbing, its tip just above a head; `size` is one of its pixels. */
+export function drawArrow(
+  ctx: CanvasRenderingContext2D,
+  { x, head }: Pick<Anchor, 'x' | 'head'>,
+  size: number,
+  timeMs: number,
+): void {
+  const arrow = arrowArt()
+  if (!arrow) return
+  const { image } = arrow
+  const bob = Math.round(Math.abs(Math.sin(timeMs / 260)) * 3)
+  const left = Math.round(x) - arrow.x * size
+  const top = Math.round(head) - (arrow.y + 2 + bob) * size
+  ctx.drawImage(image, left, top, image.width * size, image.height * size)
 }
 
 /**
@@ -634,7 +722,7 @@ const faceOf = ({ x, head, chin }: Anchor, scale: number): Box => ({
   height: chin - head,
 })
 
-interface Card {
+export interface Card {
   bubble: Bubble
   anchor: Anchor
   box: Box
@@ -646,17 +734,19 @@ interface Card {
  * Where each note goes this frame. Words only: who spoke is named under their feet, which stays up
  * for as long as the note does.
  */
-function placeCards(
+export function placeCards(
   ctx: CanvasRenderingContext2D,
-  model: WallModel,
+  bubbles: Bubble[],
   anchors: Map<number, Anchor>,
   size: { width: number; height: number },
   obstacles: Obstacle[],
   scale: number,
   /** The highest a note may reach. */
   ceiling: number,
+  font = noteSize(size),
+  /** A longer note is cut off with "…". */
+  maxLines = Infinity,
 ): Card[] {
-  const font = noteSize(size)
   const line = font * 1.2
   const pad = Math.round(font * PAD)
   const tail = 8
@@ -668,7 +758,7 @@ function placeCards(
 
   ctx.font = `700 ${font}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
-  const notes = model.bubbles.visible.flatMap((bubble) => {
+  const notes = bubbles.flatMap((bubble) => {
     const anchor = anchors.get(bubble.guestId)
     if (!anchor) return []
     // narrow where the words allow; long notes, Chinese ones above all, get a wider card instead
@@ -676,6 +766,10 @@ function placeCards(
     for (const ems of [15, 20, 26]) {
       lines = wrapText(bubble.text, Math.min(font * ems, size.width * 0.6), measure)
       if (lines.length <= 3) break
+    }
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines)
+      lines[maxLines - 1] += '…'
     }
     const width = Math.max(...lines.map(measure)) + corner + pad * 2
     const height = pad * 2 + line * lines.length
@@ -710,7 +804,7 @@ function placeCards(
   return placed
 }
 
-function drawCards(ctx: CanvasRenderingContext2D, cards: Card[]): void {
+export function drawCards(ctx: CanvasRenderingContext2D, cards: Card[]): void {
   // every card first, so no tail crosses another guest's words
   ctx.fillStyle = C.bubble
   ctx.strokeStyle = C.bubbleEdge

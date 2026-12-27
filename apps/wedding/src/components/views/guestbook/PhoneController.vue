@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { HI_MS, HOP_MS } from '@/constants/Guestbook'
 import { useGuestControls } from '@/stores/guestControls'
 import GuestScene from './GuestScene.vue'
+import RoomPicture from './RoomPicture.vue'
 import PixelIcon from './PixelIcon.vue'
 
 /** 4 steps a second stays inside the server's 5 actions a second. */
@@ -23,7 +24,7 @@ const LINES = [
 ] as const
 
 const emit = defineEmits<{ wish: []; look: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useGuestControls()
 
 const ready = computed(() => store.connection === 'open' && !store.me?.event.isPaused)
@@ -47,6 +48,21 @@ const line = computed<(typeof LINES)[number]>(() => {
   if (store.greetWait) return 'shown'
   return isOpen.value ? 'hello' : 'closed'
 })
+/** Everything that may be said, by either picture. */
+const lines = computed(() => LINES.map((other) => t(`guestbook.controller.${other}`)))
+/** In the strip under the room a line may run on; Chinese has no spaces to put between. */
+const flat = (text: string) => text.replace(/\n/g, locale.value === 'zh' ? '' : ' ')
+const roomLines = computed(() =>
+  [...lines.value, t('guestbook.controller.room.tap'), t('guestbook.controller.room.back')].map(
+    flat,
+  ),
+)
+/** Under the room, the greeting also says what a tap on the picture does. */
+function said(live: boolean, whole: boolean) {
+  if (!live) return t(`guestbook.controller.${line.value}`)
+  if (line.value !== 'hello') return flat(t(`guestbook.controller.${line.value}`))
+  return flat(t(`guestbook.controller.room.${whole ? 'back' : 'tap'}`))
+}
 const mood = computed(() => {
   if (jumping.value) return 'jump'
   if (walking.value) return 'walk'
@@ -94,14 +110,27 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section v-if="store.me" class="step">
-    <GuestScene
+  <section v-if="store.me" class="step" :class="{ 'step--room': store.room }">
+    <!-- the demo's phone has its big screen beside it -->
+    <RoomPicture
+      v-if="store.room"
       :avatar="store.me.guest.avatar"
       :name="store.me.guest.nickname"
       :mood="mood"
-      :room="LINES.map((other) => t(`guestbook.controller.${other}`))"
+      :lines="roomLines"
     >
-      <p role="status" tabindex="-1" data-focus>{{ t(`guestbook.controller.${line}`) }}</p>
+      <template #default="{ live, whole }">
+        <p role="status" tabindex="-1" data-focus>{{ said(live, whole) }}</p>
+      </template>
+    </RoomPicture>
+    <GuestScene
+      v-else
+      :avatar="store.me.guest.avatar"
+      :name="store.me.guest.nickname"
+      :mood="mood"
+      :room="lines"
+    >
+      <p role="status" tabindex="-1" data-focus>{{ said(false, false) }}</p>
     </GuestScene>
 
     <div class="pad" @contextmenu.prevent>
@@ -256,6 +285,18 @@ onUnmounted(() => {
 .says {
   min-height: 64px;
   padding: 8px 12px;
+}
+
+/* the room takes its share of a short screen, and the arrows give it */
+@media (max-height: 720px) {
+  .step--room .pad {
+    --pad: clamp(56px, 11dvh, 80px);
+  }
+
+  .step--room .pad-btn svg {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* one below the other in large text */
