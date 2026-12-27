@@ -19,3 +19,6 @@ if (!window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList
 }
+
+// jsdom only reports that it cannot scroll
+window.scrollTo = () => {}

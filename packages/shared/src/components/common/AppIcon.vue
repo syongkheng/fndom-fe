@@ -38,6 +38,10 @@ const PATHS: Record<string, string> = {
   book: 'M12 6.5C10.5 5 8 4.5 4 4.5v13.5c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2V4.5c-4 0-6.5.5-8 2ZM12 6.5V20',
   chevron: 'M9 6l6 6-6 6',
   warning: 'M12 4 21 19.5H3zM12 10v4.5M12 17h.01',
+  chat: 'M4 5h16v11H10l-5 4v-4H4zM8 9.5h8M8 12.5h5',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14',
 }
 
 const props = withDefaults(defineProps<{ name: string; size?: string | number }>(), { size: '1em' })

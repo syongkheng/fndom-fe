@@ -4,6 +4,7 @@ import { activePlan, roomIdAt, wallSpan, type Wall } from '@/constants/houseplan
 import { catalogue, categories, type CatalogItem, type Category, type FurniturePart, type PlacedItem } from '@/constants/houseplan/furniture'
 import { resolveParts } from '@/constants/houseplan/furnitureModels'
 import { couplesHome } from '@/constants/houseplan/presets'
+import { DRAFT_KEY, TIPS_KEY } from '@/constants/houseplan/storageKeys'
 import { cleanParts, cloneParts, newPart, normalizeParts, partsSize } from '@/utilities/furniturePartsGeometry'
 import { clearanceIssues, findConflicts, footprint, isQuarterTurn, itemCorners, planSnapPoints, nearestGaps, snapEdge, snapFlush, wallRects } from '@/utilities/houseGeometry'
 import type { ClearanceIssue } from '@/utilities/houseGeometry'
@@ -11,7 +12,6 @@ import type { HouseMode, HousePreset } from '@/interfaces/House.model'
 import { useToast } from '@shared/composables/useToast'
 import { i18n } from '@/i18n'
 
-const STORAGE_KEY = 'fndom-house-layout-v1'
 const LABELS_KEY = 'fndom-house-labels'
 const CLEARANCE_KEY = 'fndom-house-clearance'
 const HISTORY_LIMIT = 100
@@ -149,7 +149,6 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   /** Keyboard-shortcuts sheet. */
   const helpOpen = ref(false)
   /** One-time tips card; remembered once dismissed. */
-  const TIPS_KEY = 'fndom-house-tips-seen'
   const tipsSeen = ref(false)
   try {
     tipsSeen.value = localStorage.getItem(TIPS_KEY) === '1'
@@ -197,7 +196,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   // ---- persistence -------------------------------------------------------
   function load() {
     try {
-      const text = localStorage.getItem(STORAGE_KEY)
+      const text = localStorage.getItem(DRAFT_KEY)
       if (!text) return
       const parsed = parseLayout(JSON.parse(text))
       if (parsed) {
@@ -218,7 +217,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
     if (readOnly.value) return
     try {
       const payload: Persisted = { version: 1, plan: plan.name, items: items.value, custom: custom.value, ...(wallsEdited.value ? { walls: walls.value } : {}) }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload))
     } catch {
       /* storage unavailable or full: keep working in memory */
     }

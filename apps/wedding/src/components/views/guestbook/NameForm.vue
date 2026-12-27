@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ConsentCheckbox from '@shared/components/privacy/ConsentCheckbox.vue'
 import { NICKNAME_MAX_LENGTH } from '@/constants/Guestbook'
 import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
 import { failureOf, useGuestbookGuestStore } from '@/stores/guestbookGuest'
@@ -14,11 +15,14 @@ const { t } = useI18n()
 const store = useGuestbookGuestStore()
 
 /** What the character says: asks for the name, tells what is wrong with it, or is on their way. */
-const ASKS = ['question', 'need', 'long', 'joining', 'full', 'failed'] as const
+const ASKS = ['question', 'need', 'long', 'joining', 'full', 'failed', 'stale'] as const
 const asks = ref<(typeof ASKS)[number]>('question')
 const sending = ref(false)
 const field = ref<{ focus: () => void } | null>(null)
 watch(nickname, () => (asks.value = 'question'))
+const consent = ref(false)
+const consentMissing = ref(false)
+watch(consent, () => (consentMissing.value = false))
 
 async function submit() {
   if (sending.value) return
@@ -28,6 +32,8 @@ async function submit() {
     await nextTick()
     return field.value?.focus()
   }
+  consentMissing.value = !consent.value
+  if (consentMissing.value) return
   sending.value = true
   asks.value = 'joining'
   try {
@@ -35,7 +41,7 @@ async function submit() {
   } catch (error) {
     const { code, typeOfError } = failureOf(error)
     const full = typeOfError === 'limit' && code === 'invalid_request_guests'
-    asks.value = full ? 'full' : 'failed'
+    asks.value = full ? 'full' : code === 'consent_required' ? 'stale' : 'failed'
   } finally {
     sending.value = false
   }
@@ -66,23 +72,19 @@ async function submit() {
       :placeholder="t('guestbook.join.placeholder')"
       :aria-invalid="asks === 'need' || asks === 'long'"
     />
+    <ConsentCheckbox
+      v-model="consent"
+      class="name-consent"
+      path="/guestbook/privacy"
+      keypath="guestbook.join.consent"
+      :error="consentMissing"
+    />
     <button type="submit" class="bp-btn bp-btn--primary" :disabled="sending">
       {{ t('guestbook.join.submit') }}
     </button>
     <button type="button" class="bp-btn" @click="emit('back')">
       {{ t('guestbook.join.back') }}
     </button>
-    <div class="step-note">
-      <p>{{ t('guestbook.join.notice') }}</p>
-      <router-link
-        class="hyperlink name-privacy"
-        to="/guestbook/privacy"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {{ t('footer.links.privacy') }}
-      </router-link>
-    </div>
   </form>
 </template>
 
@@ -110,9 +112,8 @@ async function submit() {
   outline-offset: 2px;
 }
 
-.name-privacy {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+.name-consent {
+  font-size: 1rem;
+  text-wrap: pretty;
 }
 </style>

@@ -1,3 +1,4 @@
+import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -51,6 +52,15 @@ export function useNav() {
     return navigate(routeWithQuery)
   }
 
+  // For a link at the foot of a long page: what a signed-out visitor opens starts at its top. Signed out
+  // only: after a jump by script, Back cannot return you to your place on a page that has to load its
+  // data again. A router `scrollBehavior` loses that place on every such page, so there is none.
+  const redirectToTop = async (path: string) => {
+    await redirectTo(path)
+    // another site loads by itself
+    if (path.startsWith('/') && !useAuthenticationStore().isAuthenticated) window.scrollTo(0, 0)
+  }
+
   const handleExternalUrl = (url: string, newTab: boolean) => {
     if (newTab) {
       window.open(url, '_blank')
@@ -90,6 +100,7 @@ export function useNav() {
   return {
     refreshPage,
     redirectTo,
+    redirectToTop,
     redirectToRegister,
     redirectToLogin,
     redirectToLanding,

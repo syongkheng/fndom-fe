@@ -10,6 +10,7 @@ import ContactForm from '../ContactForm.vue'
 import en from '@shared/locales/en'
 import zh from '@shared/locales/zh'
 import { ApiRoute } from '@shared/constants/ApiRoute'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import {
   CONTACT_EMAIL_MAX_LENGTH,
   CONTACT_MESSAGE_MAX_LENGTH,
@@ -40,6 +41,7 @@ async function openForm() {
   await wrapper.get('button.contact-reveal').trigger('click')
   await wrapper.get('.contact-gate input[type="checkbox"]').setValue(true)
   await flushPromises()
+  await consentBox().setValue(true)
 }
 
 async function fill(email: string, message: string, website = '') {
@@ -47,6 +49,8 @@ async function fill(email: string, message: string, website = '') {
   await wrapper.get('textarea').setValue(message)
   if (website) await wrapper.get('input[name="website"]').setValue(website)
 }
+
+const consentBox = () => wrapper.get('.contact-consent input[type="checkbox"]')
 
 async function submit() {
   await wrapper.get('form').trigger('submit')
@@ -98,7 +102,6 @@ describe('ContactForm — friction gates', () => {
     const honeypot = wrapper.get('.contact-honeypot')
     expect(honeypot.attributes('aria-hidden')).toBe('true')
     expect(honeypot.get('input[name="website"]').attributes('tabindex')).toBe('-1')
-    expect(wrapper.get('.contact-note').text()).toBe(t('privacy.contactForm.note'))
   })
 })
 
@@ -207,6 +210,24 @@ describe('ContactForm — submission', () => {
     document.body.innerHTML = ''
   })
 
+  it('asks for consent with an unticked box, and sends nothing without it', async () => {
+    http.post.mockResolvedValue({ data: {} })
+    await openForm()
+    await consentBox().setValue(false)
+    await fill('a@b.co', VALID_MESSAGE)
+    expect(wrapper.find('.contact-consent [role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    await submit()
+    expect(http.post).not.toHaveBeenCalled()
+    expect(wrapper.get('.contact-consent [role="alert"]').text()).toBe(t('consent.required'))
+    expect(consentBox().attributes('aria-invalid')).toBe('true')
+
+    await consentBox().setValue(true)
+    expect(wrapper.find('.contact-consent [role="alert"]').exists()).toBe(false)
+    await submit()
+    expect(http.post).toHaveBeenCalledTimes(1)
+  })
+
   it('POSTs trimmed email/message plus the honeypot to the contact route', async () => {
     http.post.mockResolvedValue({ data: {} })
     await openForm()
@@ -217,6 +238,7 @@ describe('ContactForm — submission', () => {
       email: 'a@b.co',
       message: VALID_MESSAGE,
       website: '',
+      consentVersion: PRIVACY_POLICY_VERSION,
     })
     expect(ApiRoute.CONTACT.MESSAGE).toBe('/contact/message')
   })
@@ -266,6 +288,11 @@ describe('ContactForm — submission', () => {
       'privacy.contactForm.errors.emailInvalid',
     ],
     ['400 other code', () => httpError(400, { data: { code: 'invalid_request_message' } }), 'privacy.contactForm.errors.failed'],
+    [
+      '400 consent_required',
+      () => httpError(400, { data: { code: 'consent_required' } }),
+      'consent.stale',
+    ],
     ['500 server error', () => httpError(500), 'privacy.contactForm.errors.failed'],
   ])('maps %s to the right message and keeps the form for retry', async (_name, makeErr, key) => {
     http.post.mockRejectedValue(makeErr())

@@ -17,6 +17,7 @@ vi.mock('@shared/analytics/events', () => ({
 import LoginView from '../LoginView.vue'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useLayoutStateStore } from '@shared/stores/layoutState'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 
 const t = (key: string) => i18n.global.t(key)
 const httpError = (status: number) =>
@@ -97,5 +98,72 @@ describe('LoginView — email (preflight) step', () => {
     wrapper = r.wrapper
     expect(r.store.authenticationStep).toBe('email')
     expect(http.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('LoginView — consent on the register step', () => {
+  let wrapper: VueWrapper | undefined
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    i18n.global.locale.value = 'en'
+    http.post.mockReset()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+    document.body.innerHTML = ''
+  })
+
+  const box = () => document.querySelector<HTMLInputElement>('.login-dialog input[type="checkbox"]')
+  const send = async () => {
+    document.querySelector('.login-dialog form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+  }
+
+  async function registerStep() {
+    http.post.mockResolvedValueOnce({ data: { data: { exist: false } } })
+    const r = await submitEmail('new@b.co')
+    wrapper = r.wrapper
+    r.store.form.username = 'Newbie'
+    r.store.form.password = 'Str0ng!pass'
+    await flushPromises()
+    http.post.mockReset()
+    return r.store
+  }
+
+  it('starts unticked, links to the policy in a new tab and will not register without the tick', async () => {
+    const store = await registerStep()
+    expect(box()!.checked).toBe(false)
+    const link = document.querySelector('.login-dialog .consent-link')!
+    expect(link.getAttribute('href')).toBe('/privacy')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(document.querySelector('.login-dialog')!.textContent).not.toContain('Terms and Conditions')
+
+    await send()
+    expect(http.post).not.toHaveBeenCalled()
+    expect(document.querySelector('.login-dialog [role="alert"]')!.textContent).toContain(t('consent.required'))
+    expect(store.authenticationStep).toBe('register')
+  })
+
+  it('sends the policy version once ticked, and forgets the tick when closed', async () => {
+    const store = await registerStep()
+    http.post.mockResolvedValue({ data: { data: {} } })
+    box()!.click()
+    await flushPromises()
+    await send()
+    expect(http.post.mock.calls[0][1]).toMatchObject({ consentVersion: PRIVACY_POLICY_VERSION })
+
+    store.resetForm()
+    expect(store.form.consent).toBe(false)
+  })
+
+  it('shows no consent box or terms line on the login step', async () => {
+    http.post.mockResolvedValue({ data: { data: { exist: true } } })
+    const r = await submitEmail('a@b.co')
+    wrapper = r.wrapper
+    expect(box()).toBeNull()
+    expect(document.querySelector('.login-dialog')!.textContent).not.toMatch(/you agree|Terms/)
   })
 })

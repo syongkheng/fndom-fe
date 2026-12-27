@@ -1,8 +1,54 @@
 export default {
   budget: {
+    landing: {
+      setup: 'How to set it up',
+      features: {
+        listed: {
+          title: 'Listed for you',
+          text: 'Card payments from your bank’s texts show up without you typing them in.',
+        },
+        charts: {
+          title: 'Categories and charts',
+          text: 'Give each payment a category, then see pie charts by category and by card.',
+        },
+        cash: {
+          title: 'Add cash by hand',
+          text: 'Add cash purchases, or anything the texts missed.',
+        },
+        export: {
+          title: 'Take your records',
+          text: 'Download the month on screen as a CSV file for a spreadsheet.',
+        },
+      },
+      steps: {
+        key: {
+          title: 'Make an account and a key',
+          text: 'Log in, then generate your private key. Keep it to yourself.',
+        },
+        shortcut: {
+          title: 'Add your bank’s Shortcut',
+          text: 'Get the Siri Shortcut for your bank, paste your key into it, and set it to run when your bank’s text arrives.',
+        },
+        alerts: {
+          title: 'Turn on SMS alerts',
+          text: 'In your banking app, set the alert amount as low as it goes, so every payment is texted to you.',
+        },
+      },
+      facts: {
+        phone: 'You need an iPhone: a Siri Shortcut on it passes the texts on.',
+        banks: 'DBS/POSB and UOB have ready-made Shortcuts. For Citibank, you make your own automation.',
+        saved: 'From each text we save the amount and currency, the shop, the last 4 digits of the card and the time we received it.',
+      },
+      art: {
+        text: 'Your card was used at the kopi stall.',
+        kopi: 'Kopi stall',
+        market: 'Supermarket',
+        bakery: 'Bakery',
+      },
+    },
     name: 'Awense Budget',
-    intro: 'See what you spend, without typing it in.',
-    introMore: 'A Siri Shortcut forwards your bank’s transaction SMS, and each payment is listed here.',
+    intro: 'See what you spend, without typing it in',
+    introMore: 'When your bank texts you about a card payment, your iPhone passes it on and it is listed here.',
     signIn: 'Log in to see your spending.',
     guideSignIn: 'Log in first, then you can generate your key here.',
   },
@@ -144,6 +190,8 @@ export default {
       title: 'How to set this up',
       badgeRequired: 'Setup required',
       badgeDone: 'Set up',
+      consent:
+        'By setting up the Shortcut, you agree that the bank SMS it sends is read by Awense, which saves the amount, merchant and last 4 card digits to your account, as described in the {policy}.',
       step1Title: 'Generate your API key',
       step1Desc: 'This key lets your Shortcut automation authenticate as you when it sends transaction alerts — keep it private.',
       generateKey: 'Generate API Key',

@@ -1,5 +1,52 @@
 export default {
   house: {
+    landing: {
+      menu: 'About this planner',
+      title: 'Try your furniture before you buy it',
+      lead: 'Lay out your furniture on a 5-room HDB floor plan and see it in 3D.',
+      note: 'No account needed to try.',
+      start: 'Start planning',
+      artLabel: 'Floor plan of a furnished 5-room HDB flat',
+      features: {
+        size: {
+          title: 'Furniture to size',
+          text: 'Pick from the list or build your own piece, with sizes in cm.',
+        },
+        view: {
+          title: 'See it in 3D',
+          text: 'Turn the home around and look at it from any side.',
+        },
+        warn: {
+          title: 'Warnings before you buy',
+          text: 'It flags pieces that overlap, block a doorway or leave too little room in front of a wardrobe or fridge.',
+        },
+        keep: {
+          title: 'Print or download it',
+          text: 'Print the plan with a furniture list, or download a picture of it.',
+        },
+      },
+      steps: {
+        open: {
+          title: 'Open the planner',
+          text: 'Start with the empty plan, or load the sample home.',
+        },
+        add: {
+          title: 'Add your furniture',
+          text: 'Choose a piece, drag it into place and turn it.',
+        },
+        look: {
+          title: 'Look around',
+          text: 'Press the eye button (View) at the top to check how it all fits in 3D.',
+        },
+      },
+      facts: {
+        plan: 'There is one floor plan, a 5-room HDB flat. You can draw and erase walls.',
+        saved: 'Your layout is saved in this browser. Sign in to save it to your account or share a link.',
+      },
+      signIn: 'Log in to save your layouts and share them.',
+      loadFailed: 'We could not open the planner.',
+      reload: 'Try again',
+    },
     name: 'Awense House',
     title: 'House planner',
     canvasLabel: '3D floor plan',

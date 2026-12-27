@@ -102,6 +102,7 @@ async function stubApi(page: Page) {
 async function join(page: Page, name: string) {
   await page.locator('.cast button').first().click()
   await page.getByLabel('What should we call you?').fill(name)
+  await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Join the party' }).click()
 }
 
@@ -132,6 +133,18 @@ test.describe('guest phone', () => {
     await expect(name).toBeFocused()
     expect(sent.filter((r) => r.body)).toEqual([])
     await name.fill('Auntie May')
+    // nothing is stored without their tick, and the button says so
+    const consent = page.getByRole('checkbox', { name: /I agree/ })
+    await expect(consent).not.toBeChecked()
+    await go.click()
+    await expect(page.getByRole('alert')).toContainText('please tick the box')
+    expect(sent.filter((r) => r.body)).toEqual([])
+    const policy = page.getByRole('link', { name: 'Privacy Policy' })
+    await expect(policy).toHaveAttribute('href', '/guestbook/privacy')
+    const [opened] = await Promise.all([page.context().waitForEvent('page'), policy.click()])
+    await opened.close()
+    await expect(consent).not.toBeChecked()
+    await consent.check()
     await shot(page, 'guest-name')
     await go.click()
 
@@ -179,7 +192,11 @@ test.describe('guest phone', () => {
     await expect(page.getByText('Raise your glass: Yum seng!')).toHaveCount(0)
 
     const posted = sent.find((r) => r.path.endsWith(TOKEN) && r.body)
-    expect(posted?.body).toEqual({ nickname: 'Auntie May', avatar: expect.any(Object) })
+    expect(posted?.body).toEqual({
+      nickname: 'Auntie May',
+      avatar: expect.any(Object),
+      consentVersion: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })
     // nothing that counts against the venue's shared allowance (no analytics, no sign-in check)
     expect(urls.filter((path) => !path.startsWith('/guestbook/'))).toEqual([])
 
@@ -218,6 +235,10 @@ test.describe('guest phone', () => {
           await page.locator('.cast button').first().click()
           await page.getByRole('textbox').fill('Grandma Lim')
           await fits('name')
+          await next.click()
+          await expect(page.getByRole('alert')).toBeVisible()
+          await fits('name-unticked')
+          await page.getByRole('checkbox').check()
           await next.click()
           await expect(page.getByRole('radio').first()).toBeChecked()
           await fits('wish')
@@ -265,6 +286,7 @@ test.describe('guest phone', () => {
     await page.getByRole('button', { name: 'Done' }).click()
     await page.getByRole('textbox').fill('May')
     await whole('name')
+    await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Join the party' }).click()
     await expect(page.getByRole('radio').first()).toBeChecked()
     await whole('wish')
@@ -293,6 +315,7 @@ test.describe('guest phone', () => {
     expect(await names()).toEqual(cast)
     await page.locator('.cast button').nth(2).click()
     await expect(page.getByRole('textbox')).toHaveValue('May')
+    await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Join the party' }).click()
 
     // once in, a wish can wait, and Back never asks for the name again
@@ -309,11 +332,12 @@ test.describe('guest phone', () => {
     await page.goto(`/g/${TOKEN}`)
     const box = (await page.locator('.cast button').nth(1).boundingBox())!
     await page.clock.pauseAt(60_000)
-    // on a character, and just where the next screen has "Choose someone else"
-    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height - 12)
-    await tap()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 12)
     const name = page.getByLabel('What should we call you?')
     await expect(name).toBeVisible()
+    // a second tap at once, on a button of the new screen, does nothing
+    const back = (await page.getByRole('button', { name: 'Choose someone else' }).boundingBox())!
+    const tap = () => page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
     await tap()
     await page.clock.runFor(500)
     await expect(name).toBeVisible()

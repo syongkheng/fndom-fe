@@ -116,7 +116,7 @@ describe('/privacy wiring', () => {
 
   it('footer links to /privacy with the localized label', () => {
     const src = read('../../navigations/FooterNavigation.vue')
-    expect(src).toMatch(/redirectTo\('\/privacy'\)[^<]*>\{\{ t\('footer\.links\.privacy'\) \}\}/)
+    expect(src).toMatch(/redirectToTop\('\/privacy'\)[^<]*>\{\{ t\('footer\.links\.privacy'\) \}\}/)
   })
 })
 

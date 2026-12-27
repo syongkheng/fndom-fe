@@ -163,11 +163,26 @@ const tailFrom = (box: Box, speaker: Point): Point => ({
   y: Math.max(box.y, Math.min(box.y + box.height, speaker.y)),
 })
 
+/** Puts a box under a point, inside the screen: for a note with no room over its speaker. */
+export function placeUnder(
+  from: { x: number; y: number },
+  { width, height }: { width: number; height: number },
+  bounds: { width: number; height: number },
+): Box {
+  return {
+    x: Math.max(8, Math.min(bounds.width - width - 8, from.x - width / 2)),
+    y: Math.min(bounds.height - height - 8, from.y),
+    width,
+    height,
+  }
+}
+
 /**
  * Puts a box above its speaker, inside the screen. It takes a place close by that covers nothing;
  * failing that, it weighs what a place would cover against how far it strays from the speaker. A
  * bubble already up passes `held`, its offset from the speaker, and stays there unless another bubble
- * or something firm is in the way: guests walking about must not make it hop.
+ * or something firm is in the way: guests walking about must not make it hop. It never rises above
+ * `top`.
  */
 export function placeBubble(
   anchor: { x: number; y: number },
@@ -176,11 +191,12 @@ export function placeBubble(
   taken: Box[],
   avoid: Obstacle[] = [],
   held?: { x: number; y: number },
+  top = 8,
 ): Box {
   const { width, height } = size
   const fit = (x: number, y: number): Box => ({
     x: Math.max(8, Math.min(bounds.width - width - 8, x)),
-    y: Math.max(8, Math.min(bounds.height - height - 8, y)),
+    y: Math.max(top, Math.min(bounds.height - height - 8, y)),
     width,
     height,
   })
@@ -230,6 +246,57 @@ export function placeBubble(
   }
   // and it moves only to hide much less, or it would swap between two bad places for ever
   return kept && hidden(best) > hidden(kept) / 2 ? kept : best
+}
+
+/**
+ * For a screen where every note must stay readable: a box that lies over one already placed moves to
+ * `kept`, where it found room before, or else to the clear place with the shortest tail to its speaker.
+ * A clear place is found whenever there is one below `top`; with none, the box stays where it was.
+ */
+export function clearOfNotes(
+  box: Box,
+  speaker: Point,
+  bounds: { width: number; height: number },
+  taken: Box[],
+  avoid: Obstacle[],
+  top: number,
+  kept?: Point,
+): Box {
+  const { width, height } = box
+  const fit = (x: number, y: number): Box => ({
+    x: Math.max(8, Math.min(bounds.width - width - 8, x)),
+    y: Math.max(top, Math.min(bounds.height - height - 8, y)),
+    width,
+    height,
+  })
+  const free = (spot: Box) => !taken.some((other) => clashes(spot, other))
+  if (free(box)) return box
+  const again = kept && fit(kept.x, kept.y)
+  if (again && free(again)) return again
+  // a clear place can always be slid until it touches an edge or a note, so these are enough to try
+  const lefts = [box.x, speaker.x - width / 2, 8, bounds.width - width - 8]
+  const tops = [box.y, speaker.y - height, top, bounds.height - height - 8]
+  for (const other of taken) {
+    lefts.push(other.x - width, other.x + other.width)
+    tops.push(other.y - height, other.y + other.height)
+  }
+  let best = box
+  let bestCost = Infinity
+  for (const left of lefts) {
+    for (const up of tops) {
+      const spot = fit(left, up)
+      if (!free(spot)) continue
+      const tail = tailFrom(spot, speaker)
+      const cost =
+        avoid.reduce((sum, other) => sum + overlap(spot, other) * other.weight, 0) +
+        Math.hypot(tail.x - speaker.x, tail.y - speaker.y) * width
+      if (cost < bestCost) {
+        best = spot
+        bestCost = cost
+      }
+    }
+  }
+  return best
 }
 
 /** The side of a bubble its tail leaves from; null when the bubble already covers its speaker's head. */

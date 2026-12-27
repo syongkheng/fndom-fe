@@ -10,6 +10,7 @@ import { ApiRoute } from '@shared/constants/ApiRoute'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { useNav } from '@shared/hooks/useNav'
 import { useHousePlanStore } from '@/stores/housePlan'
+import { markWelcomed } from '@/utilities/welcome'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -19,6 +20,12 @@ const store = useHousePlanStore()
 const canvas = ref<InstanceType<typeof PlannerCanvas>>()
 const state = ref<'loading' | 'ready' | 'missing'>('loading')
 const name = ref('')
+
+// whoever asks for the planner gets it, not the page that explains it
+function openPlanner() {
+  markWelcomed()
+  nav.redirectTo('/')
+}
 
 onMounted(async () => {
   const res = await HttpClient.get(ApiRoute.HOUSE_SHARE.VIEW(String(route.params.token))).catch(() => null)
@@ -43,7 +50,7 @@ onBeforeUnmount(() => store.leaveShared())
         <strong>{{ name || t('house.shared.title') }}</strong>
         <span class="muted">{{ t('house.shared.readOnly') }}</span>
       </div>
-      <button type="button" class="bp-btn" @click="nav.redirectTo('/')">{{ t('house.shared.openPlanner') }}</button>
+      <button type="button" class="bp-btn" @click="openPlanner">{{ t('house.shared.openPlanner') }}</button>
     </header>
 
     <section class="stage">
@@ -55,7 +62,7 @@ onBeforeUnmount(() => store.leaveShared())
       </template>
       <div v-else class="msg">
         <p>{{ state === 'loading' ? t('house.shared.loading') : t('house.shared.missing') }}</p>
-        <button v-if="state === 'missing'" type="button" class="bp-btn" @click="nav.redirectTo('/')">{{ t('house.shared.openPlanner') }}</button>
+        <button v-if="state === 'missing'" type="button" class="bp-btn" @click="openPlanner">{{ t('house.shared.openPlanner') }}</button>
       </div>
     </section>
   </div>

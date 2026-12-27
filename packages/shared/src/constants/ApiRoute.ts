@@ -7,6 +7,7 @@ export const ApiRoute = {
     RESEND_VERIFY: `/auth/resend-verify`,
     TOKEN_VERIFICATION: `/auth/verification`,
     LOGOUT: `/auth/logout`,
+    CONSENT: `/auth/consent`,
   },
   PROFILE: {
     GET_COUNTRY: `/pfp/user/country`,

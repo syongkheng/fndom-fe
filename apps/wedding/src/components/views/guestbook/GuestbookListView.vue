@@ -4,13 +4,13 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@shared/components/common/EmptyState.vue'
-import SignInPrompt from '@shared/components/common/SignInPrompt.vue'
 import { useToast } from '@shared/composables/useToast'
 import { MAX_TABLE_COUNT, TITLE_MAX_LENGTH } from '@/constants/Guestbook'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
+import GuestbookLanding from './GuestbookLanding.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -81,7 +81,8 @@ watch(
 </script>
 
 <template>
-  <div class="guestbook-page">
+  <GuestbookLanding v-if="!isAuthenticated" />
+  <div v-else class="guestbook-page">
     <header class="head">
       <h1>{{ t('guestbook.name') }}</h1>
     </header>
@@ -90,10 +91,7 @@ watch(
       <p class="intro-more">{{ t('guestbook.admin.introMore') }}</p>
     </div>
 
-    <section v-if="!isAuthenticated" class="bp-panel signin">
-      <SignInPrompt :message="t('guestbook.admin.signIn')" />
-    </section>
-    <p v-else-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
+    <p v-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
     <div v-else-if="state === 'error'" class="bp-panel failed">
       <p>{{ t('guestbook.admin.loadFailed') }}</p>
       <button type="button" class="bp-btn retry" @click="load">
@@ -274,20 +272,6 @@ h2 {
 .new-field:first-child {
   flex: 1;
   min-width: 220px;
-}
-
-.signin {
-  padding: 16px;
-}
-
-/* the page's main action here: full contrast, and tall enough for a finger */
-.signin :deep(.signin-msg) {
-  opacity: 1;
-}
-
-.signin :deep(.el-button) {
-  min-height: 44px;
-  padding: 0 24px;
 }
 
 .privacy {

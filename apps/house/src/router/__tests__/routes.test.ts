@@ -22,14 +22,15 @@ describe('routes', () => {
     http.post.mockReset().mockResolvedValue(session(false))
   })
 
-  it('has the planner, the shared view, profile and privacy only', () => {
+  it('has the planner, about, the shared view, profile and privacy only', () => {
     expect(routes.map((r) => r.path).sort()).toEqual(
-      ['/', '/house/view/:token', '/profile', '/privacy', '/404', '/:pathMatch(.*)*'].sort(),
+      ['/', '/about', '/house/view/:token', '/profile', '/privacy', '/404', '/:pathMatch(.*)*'].sort(),
     )
   })
 
   it.each([
     ['/', 'house'],
+    ['/about', 'about'],
     // share links made while the planner was on awense.com keep this path
     ['/house/view/tok123', 'house-view'],
   ])('opens %s without signing in, filling the screen', async (path, name) => {

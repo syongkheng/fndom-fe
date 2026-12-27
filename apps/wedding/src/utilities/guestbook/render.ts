@@ -4,8 +4,10 @@ import { drawAmbient, prefersStill } from './ambient'
 import { lanternArt } from './banquet'
 import {
   bubbleProgress,
+  clearOfNotes,
   placeBubble,
   placeNames,
+  placeUnder,
   tailEdge,
   uncrowdedNames,
   type Box,
@@ -260,11 +262,12 @@ function drawCouple(
 /** Where each bubble sits from its speaker, for as long as it is up. */
 const held = new WeakMap<Bubble, { x: number; y: number }>()
 
-/** Where a guest's head is, from the top of their hair down to their chin. */
+/** Where a guest's head is, from the top of their hair down to their chin, and their name's foot. */
 interface Anchor {
   x: number
   head: number
   chin: number
+  foot: number
 }
 
 export function drawFrame(
@@ -274,6 +277,11 @@ export function drawFrame(
   size: { width: number; height: number },
   timeMs: number,
   labels: FrameLabels,
+  /**
+   * No note rises above the couple's feet (one with no room over its speaker goes under their name)
+   * or lies over another, and none settles where the gold arrow will be.
+   */
+  { notesBelowCouple = false } = {},
 ): void {
   const { cells } = layout
   const { director } = model
@@ -373,7 +381,8 @@ export function drawFrame(
     // a jump and a cheer do not add up: whichever is higher
     const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
     // from where they stand, not the top of a hop, so their note does not hop with them
-    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale }
+    const foot = y + 1 + nameSize * 1.1
+    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
     anchors.set(id, anchor)
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
     obstacles.push({
@@ -411,6 +420,15 @@ export function drawFrame(
       obstacles.push({ ...faceOf(anchor, scale), weight: 20 })
     }
     bodies.push({ x: x - half * 0.75, y: y - tall, width: half * 1.5, height: tall })
+    // on the demo's screen the gold arrow is how you find yourself: no note settles where it will be
+    if (notesBelowCouple && actor.pointRemaining && !speaker) {
+      const to = feet({ position: model.target(actor) }, layout)
+      const size = Math.max(2, scale)
+      // the arrow's picture and its bob, over their head
+      const up = 16 * size
+      const box = { x: to.x - 6 * size, y: to.y - tall - up, width: 12 * size, height: up + tall }
+      obstacles.push({ ...box, weight: 20 })
+    }
   }
   items.sort((a, b) => a.y - b.y).forEach((item) => item.draw())
 
@@ -434,7 +452,9 @@ export function drawFrame(
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
   const quiet = model.state.isPaused || director.holdsNotes
-  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
+  // one art pixel under the couple's feet: their art ends just below where they stand
+  const ceiling = notesBelowCouple ? (stageMarks.home.y + 1) * u : -Infinity
+  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale, ceiling)
   const beside = (name: NameTag, box: Box) =>
     Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
     name.y >= box.y + box.height ||
@@ -499,7 +519,7 @@ function stance(actor: WallActor, cheer: Cheer, timeMs: number): Stance {
   }
 }
 
-function feet({ position }: WallActor, { floor }: WorldLayout) {
+function feet({ position }: Pick<WallActor, 'position'>, { floor }: WorldLayout) {
   return { x: floor.x + position.x * floor.width, y: floor.y + position.y * floor.height }
 }
 
@@ -633,6 +653,8 @@ function placeCards(
   size: { width: number; height: number },
   obstacles: Obstacle[],
   scale: number,
+  /** The highest a note may reach. */
+  ceiling: number,
 ): Card[] {
   const font = noteSize(size)
   const line = font * 1.2
@@ -646,9 +668,9 @@ function placeCards(
 
   ctx.font = `700 ${font}px ${FONT}`
   const measure = (s: string) => ctx.measureText(s).width
-  for (const bubble of model.bubbles.visible) {
+  const notes = model.bubbles.visible.flatMap((bubble) => {
     const anchor = anchors.get(bubble.guestId)
-    if (!anchor) continue
+    if (!anchor) return []
     // narrow where the words allow; long notes, Chinese ones above all, get a wider card instead
     let lines: string[] = []
     for (const ems of [15, 20, 26]) {
@@ -657,13 +679,33 @@ function placeCards(
     }
     const width = Math.max(...lines.map(measure)) + corner + pad * 2
     const height = pad * 2 + line * lines.length
+    return [{ bubble, anchor, lines, width, height }]
+  })
+  // with a ceiling there is less room and no note may lie on another, so the biggest choose first
+  const fenced = Number.isFinite(ceiling)
+  if (fenced) notes.sort((a, b) => b.height - a.height)
+  const top = Math.max(8, ceiling)
+
+  for (const { bubble, anchor, lines, width, height } of notes) {
     const from = { x: anchor.x, y: anchor.head - tail }
+    const before = held.get(bubble)
+    // no room over their head: the note goes under their name instead
+    const under = from.y - height < ceiling
     // covering your own speaker is the worst place of all
     const avoid = [...obstacles, { ...faceOf(anchor, scale), weight: 150 }]
-    const box = placeBubble(from, { width, height }, size, taken, avoid, held.get(bubble))
+    let box = under
+      ? placeUnder({ x: anchor.x, y: anchor.foot + tail }, { width, height }, size)
+      : placeBubble(from, { width, height }, size, taken, avoid, before, top)
+    if (fenced) {
+      // placeBubble has already tried where it was; a note under a name has not
+      const kept = under && before ? { x: from.x + before.x, y: from.y + before.y } : undefined
+      box = clearOfNotes(box, from, size, taken, avoid, top, kept)
+    }
     held.set(bubble, { x: box.x - from.x, y: box.y - from.y })
     taken.push(box)
-    placed.push({ bubble, anchor, box, lines, font })
+    // from below, a tail stops at their name rather than crossing it to reach their chin
+    const chin = under ? anchor.foot : anchor.chin
+    placed.push({ bubble, anchor: { ...anchor, chin }, box, lines, font })
   }
   return placed
 }

@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { useToast } from '@shared/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { joinLink, wallLink } from '@/utilities/guestbook/links'
-import Collapsible from './Collapsible.vue'
+import Collapsible from '@shared/components/common/Collapsible.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 
 const { t } = useI18n()

@@ -3,7 +3,7 @@ import { useNav } from '@shared/hooks/useNav'
 import { useI18n } from 'vue-i18n'
 import { useSite } from '@shared/site'
 
-const { redirectTo } = useNav()
+const { redirectToTop } = useNav()
 const { t } = useI18n()
 const site = useSite()
 const siteLinks = site.useLinks()
@@ -28,16 +28,16 @@ const year = new Date().getFullYear()
         <div v-if="siteLinks.modules.length" class="footer-col">
           <div class="col-heading">{{ t('footer.sections.modules') }}</div>
           <ul class="col-links">
-            <li v-for="l in siteLinks.modules" :key="l.key"><button type="button" class="footer-link" @click="redirectTo(l.path)">{{ t(l.labelKey) }}</button></li>
+            <li v-for="l in siteLinks.modules" :key="l.key"><button type="button" class="footer-link" @click="redirectToTop(l.path)">{{ t(l.labelKey) }}</button></li>
           </ul>
         </div>
 
         <div class="footer-col">
           <div class="col-heading">{{ t('footer.sections.general') }}</div>
           <ul class="col-links">
-            <li v-for="l in site.general" :key="l.key"><button type="button" class="footer-link" @click="redirectTo(l.path)">{{ t(l.labelKey) }}</button></li>
-            <li><button type="button" class="footer-link" @click="redirectTo('/profile')">{{ t('footer.links.profile') }}</button></li>
-            <li><button type="button" class="footer-link" @click="redirectTo('/privacy')">{{ t('footer.links.privacy') }}</button></li>
+            <li v-for="l in site.general" :key="l.key"><button type="button" class="footer-link" @click="redirectToTop(l.path)">{{ t(l.labelKey) }}</button></li>
+            <li><button type="button" class="footer-link" @click="redirectToTop('/profile')">{{ t('footer.links.profile') }}</button></li>
+            <li><button type="button" class="footer-link" @click="redirectToTop('/privacy')">{{ t('footer.links.privacy') }}</button></li>
           </ul>
         </div>
       </div>

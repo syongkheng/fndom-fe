@@ -44,10 +44,16 @@ describe('GuestbookListView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     i18n.global.locale.value = 'en'
+    // jsdom cannot draw: the signed-out page's picture is left blank
+    HTMLCanvasElement.prototype.getContext = () => null
     http.get.mockReset().mockResolvedValue(list)
   })
 
-  afterEach(() => wrapper?.unmount())
+  afterEach(() => {
+    wrapper?.unmount()
+    i18n.global.setMissingHandler(null)
+    i18n.global.locale.value = 'en'
+  })
 
   it('introduces itself to a signed-out visitor and offers sign-in, without a popup', async () => {
     const page = await open()
@@ -61,6 +67,37 @@ describe('GuestbookListView', () => {
 
     await page.get('.signin button').trigger('click')
     expect(useLayoutStateStore().loginDialog.isVisible).toBe(true)
+  })
+
+  it.each(['en', 'zh'] as const)(
+    'tells a signed-out visitor what the guestbook is and how to start (%s)',
+    async (locale) => {
+      const missing: string[] = []
+      i18n.global.setMissingHandler((_locale, key) => void missing.push(key))
+      i18n.global.locale.value = locale
+      const page = await open()
+
+      expect(page.get('h1').text()).toBe(t('guestbook.landing.title'))
+      expect(page.findAll('.landing-feature')).toHaveLength(4)
+      expect(page.findAll('.landing-steps li')).toHaveLength(3)
+      expect(page.findAll('.landing-facts li')).toHaveLength(2)
+      expect(missing).toEqual([])
+
+      const demo = page.get('a.demo')
+      expect(demo.attributes('href')).toBe('/guestbook/wall?demo&show')
+      expect(demo.attributes('target')).toBe('_blank')
+
+      await page.get('button.create').trigger('click')
+      expect(useLayoutStateStore().loginDialog.isVisible).toBe(true)
+    },
+  )
+
+  it('takes a signed-in host straight to their guestbooks, without the explanation', async () => {
+    useAuthenticationStore().isAuthenticated = true
+    const page = await open()
+
+    expect(page.find('.landing').exists()).toBe(false)
+    expect(page.findAll('.book')).toHaveLength(1)
   })
 
   it('loads once signed in and clears everything on sign-out', async () => {

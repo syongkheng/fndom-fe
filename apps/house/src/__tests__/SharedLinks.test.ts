@@ -13,6 +13,7 @@ import { useHouseSharesStore } from '@/stores/houseShares'
 describe('share links on the house site', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    localStorage.clear()
     i18n.global.locale.value = 'en'
   })
 
@@ -44,6 +45,30 @@ describe('share links on the house site', () => {
     await wrapper.get('.msg button').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
+    // and to the planner itself, not the page that explains it to a first-time visitor
+    expect(localStorage.getItem('fndom-house-welcomed')).toBe('1')
+    wrapper.unmount()
+  })
+
+  it('leads from a shared house to the planner itself', async () => {
+    const layout = { version: 1, plan: 'HDB 5-room', items: [], custom: [] }
+    http.get.mockReset().mockResolvedValue({ data: { data: { name: 'Our flat', data: layout } } })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: ['/', '/house/view/:token'].map((path) => ({
+        path,
+        component: { template: '<div />' },
+      })),
+    })
+    await router.push('/house/view/tok123')
+    const stubs = { PlannerCanvas: true, ViewPanel: true, RoomLegend: true, FurnitureMenu: true }
+    const wrapper = mount(HouseSharedView, { global: { plugins: [i18n, router], stubs } })
+    await flushPromises()
+
+    await wrapper.get('.bar button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(localStorage.getItem('fndom-house-welcomed')).toBe('1')
     wrapper.unmount()
   })
 })

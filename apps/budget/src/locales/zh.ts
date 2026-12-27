@@ -1,8 +1,54 @@
 export default {
   budget: {
+    landing: {
+      setup: '查看设置方法',
+      features: {
+        listed: {
+          title: '自动列出',
+          text: '银行短信里的刷卡消费会自动出现，不用手动输入。',
+        },
+        charts: {
+          title: '分类和图表',
+          text: '给每笔消费分类，再按类别和银行卡查看饼图。',
+        },
+        cash: {
+          title: '手动记现金',
+          text: '现金消费，或短信漏掉的，都可以自己添加。',
+        },
+        export: {
+          title: '带走你的记录',
+          text: '把当前显示月份的记录下载成 CSV 文件，用表格打开。',
+        },
+      },
+      steps: {
+        key: {
+          title: '注册并生成密钥',
+          text: '登录后生成你的专属密钥，不要告诉别人。',
+        },
+        shortcut: {
+          title: '添加银行的快捷指令',
+          text: '获取你银行的 Siri 快捷指令，把密钥粘贴进去，并设置为收到银行短信时运行。',
+        },
+        alerts: {
+          title: '开启短信提醒',
+          text: '在银行应用里把提醒金额调到最低，让每笔消费都发短信给你。',
+        },
+      },
+      facts: {
+        phone: '需要一部 iPhone：短信由它上面的 Siri 快捷指令转发。',
+        banks: 'DBS/POSB 和 UOB 有现成的快捷指令；花旗银行需要你自己建一个自动化。',
+        saved: '我们从每条短信里保存金额和币种、商户、银行卡末 4 位，以及收到短信的时间。',
+      },
+      art: {
+        text: '你的银行卡刚在咖啡摊消费。',
+        kopi: '咖啡摊',
+        market: '超市',
+        bakery: '面包店',
+      },
+    },
     name: 'Awense Budget',
-    intro: '不用手动记账，花了多少一目了然。',
-    introMore: 'Siri 捷径会转发银行的交易短信，每笔消费都会列在这里。',
+    intro: '不用手动记账，花了多少一目了然',
+    introMore: '银行发来刷卡短信时，你的 iPhone 会把它转过来，这笔消费就列在这里。',
     signIn: '登录后查看你的消费记录。',
     guideSignIn: '请先登录，然后即可在这里生成密钥。',
   },
@@ -144,6 +190,8 @@ export default {
       title: '如何设置',
       badgeRequired: '需要设置',
       badgeDone: '已设置',
+      consent:
+        '设置捷径即表示你同意：Awense 会读取它发送的银行短信，并按照{policy}将金额、商户和卡号后 4 位保存到你的账号。',
       step1Title: '生成你的 API 密钥',
       step1Desc: '此密钥用于让你的捷径自动化在发送交易提醒时验证你的身份 —— 请妥善保管，不要泄露。',
       generateKey: '生成 API 密钥',

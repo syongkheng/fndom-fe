@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HI_MS, HOP_MS } from '@/constants/Guestbook'
-import { useGuestbookGuestStore } from '@/stores/guestbookGuest'
+import { useGuestControls } from '@/stores/guestControls'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
 
@@ -24,7 +24,7 @@ const LINES = [
 
 const emit = defineEmits<{ wish: []; look: [] }>()
 const { t } = useI18n()
-const store = useGuestbookGuestStore()
+const store = useGuestControls()
 
 const ready = computed(() => store.connection === 'open' && !store.me?.event.isPaused)
 const isOpen = computed(() => !!store.me?.event.isOpen)

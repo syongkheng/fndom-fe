@@ -6,6 +6,7 @@ import { computed, h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiRoute } from '@shared/constants/ApiRoute'
+import { i18n } from '@shared/i18n'
 import { SITE, type SiteConfig } from '@shared/site'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 
@@ -24,7 +25,7 @@ const site: SiteConfig = {
   general: [],
   onAuthChange,
 }
-const global = { provide: { [SITE as symbol]: site } }
+const global = { plugins: [i18n], provide: { [SITE as symbol]: site } }
 
 describe('AppInitializer — heartbeat removed', () => {
   let wrapper: VueWrapper | undefined
@@ -45,9 +46,25 @@ describe('AppInitializer — heartbeat removed', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = undefined
+    i18n.global.locale.value = 'en'
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
+
+  it.each([
+    ['en', 'Just a moment…'],
+    ['zh', '请稍候…'],
+  ] as const)(
+    'asks the visitor to wait while it checks the session (%s)',
+    async (locale, words) => {
+      i18n.global.locale.value = locale
+      http.post.mockReturnValueOnce(new Promise(() => {}))
+      wrapper = mount(AppInitializer, { global })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('.app-initializing').text()).toBe(words)
+    },
+  )
 
   it('verifies the session once on mount, then renders the slot', async () => {
     let resolve!: (v: unknown) => void
@@ -72,7 +89,7 @@ describe('AppInitializer — heartbeat removed', () => {
       routes: [{ path: '/', component: { template: '<div />' } }],
     })
     wrapper = mount(AppInitializer, {
-      global: { ...global, plugins: [router] },
+      global: { ...global, plugins: [i18n, router] },
       slots: { default: () => h('p', 'app') },
     })
     await flushPromises()
