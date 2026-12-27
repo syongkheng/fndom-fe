@@ -99,7 +99,6 @@ onUnmounted(() => clearTimeout(settleTimer))
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .demo-phone :deep(.pad) {
@@ -113,21 +112,46 @@ onUnmounted(() => clearTimeout(settleTimer))
   padding: 4px;
 }
 
-/* nor room for the wishes' words beside pictures the real phone's size */
-.demo-phone:not(.demo-phone--compact) :deep(.wish svg) {
-  width: 32px;
-  height: 32px;
-}
-
 /* here the frame itself scrolls: the bar sits on its bottom edge, not above its padding */
 .demo-phone:not(.demo-phone--compact) :deep(.step-bar) {
   bottom: calc(var(--foot) * -1);
 }
 
-/* the frame is a 320px phone, but guest.css looks at the window: its small art and gaps, here too */
+/*
+ * The frame is as narrow and as short as a small phone, but guest.css and the wish form look at the
+ * window: their small-phone sizes, here too.
+ */
 .demo-phone:not(.demo-phone--compact).guest {
   --u: 2;
   gap: 8px;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(h2) {
+  font-size: 1.25rem;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(.bp-btn) {
+  min-height: 48px;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(.bp-btn--primary) {
+  min-height: 56px;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(.wishes) {
+  gap: 4px;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(.wish) {
+  min-height: 52px;
+  gap: 4px;
+  padding: 4px;
+  font-size: 1rem;
+}
+
+.demo-phone:not(.demo-phone--compact) :deep(.wish svg) {
+  width: 28px;
+  height: 28px;
 }
 
 .demo-phone:not(.demo-phone--compact) :deep(.step) {

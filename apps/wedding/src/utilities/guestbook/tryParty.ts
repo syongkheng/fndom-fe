@@ -41,7 +41,7 @@ export type PhonePage = 'play' | 'wish' | 'look'
 
 /**
  * How the demo's screen is drawn. Its room is small, and someone may walk up to the stage and write
- * all a wish can hold: that note goes under them, where it cannot lie over the couple.
+ * all a wish can hold: notes stay below the couple's feet and off one another (see `drawFrame`).
  */
 export const TRY_DRAW = { notesBelowCouple: true }
 

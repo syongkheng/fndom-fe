@@ -140,9 +140,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     narrower and the screen's drawing gets too thin), else a "Try it" button opens it full screen
 │   │     under the hash `#try` (Close / Esc / Back; the page behind is locked by `html.try-open`). DemoBoard is
 │   │     lazy, so a phone fetches it on the tap. DemoWall draws the wall's render at a fixed TRY_HEIGHT (430: the
-│   │     ribbon clears the couple). Guests walk as far up as on the wall; a note with no room over its speaker
-│   │     goes under their name, so it never lies over the couple (drawFrame's `notesBelowCouple`, TRY_DRAW; the
-│   │     live wall leaves it off). DemoPhone is the REAL PhoneController / WishForm / CharacterPicker on a stand-in
+│   │     ribbon clears the couple). Guests walk as far up as on the wall; no note rises above the couple's
+│   │     feet (one with no room over its speaker goes under their name), notes are placed biggest first and never
+│   │     on one another (bubbles.clearOfNotes), and none settles where the gold arrow will be (drawFrame's
+│   │     `notesBelowCouple`, TRY_DRAW; the live wall leaves it off). DemoPhone is the REAL PhoneController / WishForm / CharacterPicker on a stand-in
 │   │     (stores/guestControls + utilities/guestbook/tryParty), so it never touches a real guest's session. Secret
 │   │     note and "Make my own" are hidden by CSS. `guestbook.landing.try.*`.
 │   ├── budget  views/home/BudgetLanding (from HomeView while signed out): "How to set it up" opens and scrolls to

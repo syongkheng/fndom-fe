@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
 import { BUBBLE_MS, GREET_COOLDOWN_MS, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
 import en from '@/locales/en'
-import { placeBubble, placeUnder, type Box } from '../bubbles'
+import { placeBubble, placeUnder, tailEdge, type Box } from '../bubbles'
 import { character } from '../cast'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, drawPartner } from '../couple'
 import { ribbon } from '../lettering'
@@ -13,7 +13,12 @@ import { aisle, floorSpots, frontRow, layoutWorld, walls } from '../world'
 
 vi.mock('../bubbles', async (original) => {
   const real = await original<typeof import('../bubbles')>()
-  return { ...real, placeBubble: vi.fn(real.placeBubble), placeUnder: vi.fn(real.placeUnder) }
+  return {
+    ...real,
+    placeBubble: vi.fn(real.placeBubble),
+    placeUnder: vi.fn(real.placeUnder),
+    tailEdge: vi.fn(real.tailEdge),
+  }
 })
 vi.mock('../lettering', async (original) => ({
   ...(await original<typeof import('../lettering')>()),
@@ -51,9 +56,12 @@ function room(options: Parameters<typeof createTryParty>[3] = {}, width = 573) {
 /** A canvas that draws nothing, but notes where it was last moved to; text is about as wide as real. */
 function blank() {
   const at = { y: 0 }
-  /** Bold letters are some 0.55 of the type size wide, Chinese characters all of it. */
+  /** Bold letters are some 0.55 of the type size wide; a W and Chinese characters all of it. */
   const measure = (size: number) => (text: string) => ({
-    width: [...text].reduce((sum, c) => sum + size * (c.charCodeAt(0) > 0x2e80 ? 1 : 0.55), 0),
+    width: [...text].reduce(
+      (sum, c) => sum + size * (c === 'W' || c.charCodeAt(0) > 0x2e80 ? 1 : 0.55),
+      0,
+    ),
   })
   const ctx = new Proxy({} as Record<string | symbol, unknown>, {
     get: (held, name) => {
@@ -116,6 +124,37 @@ describe('the demo as it opens', () => {
     controls.act('jump')
     expect(me().hopRemaining).toBeGreaterThan(0)
   })
+})
+
+describe('the gold arrow', () => {
+  it.each([430, 480, 573, 607, 900])(
+    'has no note settled where the visitor will stop, %i wide',
+    (width) => {
+      const { model, layout, me, tick } = room({}, width)
+      tick(100)
+      const size = { width, height: TRY_HEIGHT }
+      const labels = { welcome: 'Welcome', hi: 'Hi', say: (key: string) => key }
+      vi.mocked(tailEdge).mockClear()
+
+      drawFrame(blank().ctx, model, layout, size, 0, labels, TRY_DRAW)
+
+      const to = model.target(me())
+      const x = layout.floor.x + to.x * layout.floor.width
+      const head = layout.floor.y + to.y * layout.floor.height - PERSON.tall * layout.scale
+      // the arrow's picture: 12 by 12 of its own pixels, just over their head
+      const dot = Math.max(2, layout.scale)
+      const arrow = { x: x - 6 * dot, y: head - 14 * dot, width: 12 * dot, height: 12 * dot }
+      expect(vi.mocked(tailEdge).mock.calls).toHaveLength(2)
+      for (const [note] of vi.mocked(tailEdge).mock.calls) {
+        const over =
+          note.x < arrow.x + arrow.width &&
+          note.x + note.width > arrow.x &&
+          note.y < arrow.y + arrow.height &&
+          note.y + note.height > arrow.y
+        expect(over, JSON.stringify({ note, arrow })).toBe(false)
+      }
+    },
+  )
 })
 
 describe('the demo phone', () => {
@@ -310,5 +349,88 @@ describe('notes and the couple', () => {
         expect(over, JSON.stringify({ note, partner })).toBe(false)
       }
     }
+  })
+})
+
+describe('notes and the couple, with the room talking and the visitor on the move', () => {
+  const longest = (words: string) => words.repeat(100).slice(0, PUBLIC_TEXT_MAX_LENGTH)
+  const wishes = {
+    'a short wish': 'Cheers!',
+    'the longest English wish': longest('Wishing you love and laughter, '),
+    'the longest Chinese wish': longest('祝你们百年好合，永远幸福快乐。'),
+    'the widest wish': longest('W'),
+  }
+  /** Across the room under the couple, up to them, along the front both ways, and back down. */
+  const walk = (
+    [
+      ['left', 4],
+      ['up', 14],
+      ['right', 8],
+      ['down', 3],
+      ['left', 8],
+      ['up', 6],
+      ['right', 4],
+      ['down', 14],
+      ['left', 6],
+      ['up', 14],
+    ] as const
+  ).flatMap(([key, times]) => Array<typeof key>(times).fill(key))
+
+  /** Two boxes over each other by more than `slack` both ways. */
+  const over = (a: Box, b: Box, slack = 0) =>
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > slack &&
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > slack
+
+  it.each(
+    [430, 480, 607, 900, 1800].flatMap((width) =>
+      Object.entries(wishes).map(([name, words]) => ({ width, name, words })),
+    ),
+  )('keeps every note readable and off them: $name, $width wide', async ({ width, words }) => {
+    vi.useFakeTimers()
+    vi.mocked(drawPartner).mockClear()
+    const { controls, model, layout, pass, bubbles, tick } = room({}, width)
+    const size = { width, height: TRY_HEIGHT }
+    const labels = { welcome: 'Welcome', hi: 'Hi', say: (key: string) => key }
+    const { ctx } = blank()
+    pass(100)
+    const others = [...model.messages.values()]
+    const sent = controls.sendMessage(words, false)
+    await vi.advanceTimersByTimeAsync(600)
+    await sent
+    const mine = [...model.messages.values()].find((m) => m.guestId === YOU)!
+
+    let most = 0
+    for (const key of walk) {
+      controls.act(key)
+      // as long as the room keeps talking: the screen is never short of notes
+      for (const message of [...others, mine]) model.bubbles.push(message)
+      tick(150)
+      vi.mocked(tailEdge).mockClear()
+      drawFrame(ctx, model, layout, size, 0, labels, TRY_DRAW)
+      // one card drawn for each note up, where it was drawn
+      const notes = vi.mocked(tailEdge).mock.calls.map(([box]) => box)
+      expect(notes).toHaveLength(bubbles().length)
+      most = Math.max(most, notes.length)
+      const partners = vi.mocked(drawPartner).mock.calls.map(([, , , x, feet, u]) => ({
+        x: (x - COUPLE_WIDTH / 2) * u,
+        y: (feet - COUPLE_HEIGHT) * u,
+        width: COUPLE_WIDTH * u,
+        height: COUPLE_HEIGHT * u,
+      }))
+      for (const [i, note] of notes.entries()) {
+        for (const partner of partners) {
+          expect(over(note, partner), JSON.stringify({ note, partner })).toBe(false)
+        }
+        // a note's padding is 6: that much can be shared and every word still read
+        for (const other of notes.slice(i + 1)) {
+          expect(over(note, other, 6), JSON.stringify({ note, other })).toBe(false)
+        }
+        expect(note.x).toBeGreaterThanOrEqual(0)
+        expect(note.x + note.width).toBeLessThanOrEqual(width)
+        expect(note.y + note.height).toBeLessThanOrEqual(TRY_HEIGHT)
+      }
+    }
+    expect(most).toBe(3)
+    vi.useRealTimers()
   })
 })

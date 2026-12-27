@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 
 const API = 'http://api.test.invalid'
@@ -46,6 +46,17 @@ const outside = (page: Page) =>
       .map((el) => el.outerHTML.slice(0, 80)),
   )
 
+/** How far the phone's screen runs on below its frame. */
+const cutOff = (phone: Locator) => phone.evaluate((el) => el.scrollHeight - el.clientHeight)
+
+/** "Write my own" is all there at first sight, not under the bar that sits on the frame's foot. */
+async function ownCardShows(phone: Locator) {
+  const card = await phone.locator('.wish:has(input[value="own"])').boundingBox()
+  const bar = await phone.locator('.step-bar').boundingBox()
+  expect(card!.y + card!.height).toBeLessThanOrEqual(bar!.y)
+  expect(await cutOff(phone)).toBeLessThanOrEqual(0)
+}
+
 const openButton = (page: Page) => page.getByRole('button', { name: 'Try it', exact: true })
 const demoDialog = (page: Page) => page.getByRole('dialog', { name: 'Try it yourself' })
 
@@ -83,8 +94,16 @@ test.describe('the demo on the wedding landing page', () => {
     await phone.getByRole('button', { name: 'Say hi' }).click()
     await expect(says).toContainText('I am waving')
 
+    // a wheel over the phone still scrolls the page
+    const above = await scrolled(page)
+    await phone.hover()
+    await page.mouse.wheel(0, 200)
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(above)
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), above)
+
     await phone.getByRole('button', { name: 'Send a wish' }).click()
     await expect(phone.getByRole('radio', { name: 'Secret note' })).toBeHidden()
+    await ownCardShows(phone)
     // writing does not drag the page along, away from the big screen (measured once the new screen
     // takes taps: a tap that must wait makes Playwright scroll about on its own)
     await expect(phone).not.toHaveClass(/guest--settling/)
@@ -100,6 +119,7 @@ test.describe('the demo on the wedding landing page', () => {
 
     await phone.getByRole('button', { name: 'Change my look' }).click()
     await expect(phone.getByRole('button', { name: 'Make my own' })).toBeHidden()
+    expect(await cutOff(phone)).toBeLessThanOrEqual(0)
     await phone.locator('.tile').first().click()
     await expect(says).toBeVisible()
 
@@ -108,7 +128,8 @@ test.describe('the demo on the wedding landing page', () => {
 
     await page.getByRole('button', { name: '中', exact: true }).click()
     await expect(demo.getByRole('heading', { name: '大屏幕' })).toBeVisible()
-    await expect(phone.getByRole('button', { name: '送上祝福' })).toBeVisible()
+    await phone.getByRole('button', { name: '送上祝福' }).click()
+    await ownCardShows(phone)
     expect(sent).toEqual([])
   })
 
