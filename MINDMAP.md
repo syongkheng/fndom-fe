@@ -198,9 +198,16 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Taps are ignored for 400ms after a step changes (double taps). With no saved language the page follows
 │   │     a Chinese phone (apps/wedding/src/i18n.ts). While a moment plays on the wall, a line over the title says so
 │   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
+│   │     On PhoneController a real guest sees the big screen itself (RoomPicture → RoomView, a chunk of its own):
+│   │     a close-up following their character, tap for the whole screen, the couple during a moment, what is said
+│   │     in a strip below. It sends `watch` only while shown and visible; with no screen, its switch off, 12s of
+│   │     silence, another scene version, a short or sideways window, no canvas, a missing chunk or a slow phone it
+│   │     is GuestScene again, at the same height. The landing page's demo has no `room`, so keeps GuestScene.
 │   ├── /guestbook/wall#<key>  (wedding) guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
+│   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
+│   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off.
 │   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
@@ -259,6 +266,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
 │     4000/4401), sessions, demo, tryParty (the landing page's demo: pretend room + phone stand-in), text,
 │     links. Constants: constants/Guestbook.ts
+│   The room on a phone: the wall alone decides, the phone only mirrors. scene (what the wall reports; positions
+│     in ten-thousandths of the floor), mirror (MirrorModel: a WallModel fed by `room` frames, gliding), camera
+│     (follow, turn to the couple; NEVER cuts the couple in half), phoneView (draws drawWorld zoomed, then names,
+│     notes and the arrow in phone pixels, none over the couple). Both sides lay the room out from (tables, wall
+│     size) alone: a change to that geometry must bump SCENE_VERSION (room.test.ts pins it). render.drawWorld is
+│     shared by wall, demo and phone; drawCalls.test.ts pins what the wall draws, call by call.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
