@@ -443,6 +443,49 @@ describe('what the phone writes over its picture', () => {
     expect(ids()).toBe(0)
   })
 
+  it('keeps the guest’s own name whole and clear, and nothing under a note or over them', () => {
+    const meets = (a: typeof couple, b: typeof couple) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    // the couple wherever a moment may show them, on a tall picture and a very short one
+    for (const [height, couple] of [
+      [260, { x: 129, y: 80, width: 100, height: 75 }],
+      [260, { x: 60, y: 150, width: 240, height: 80 }],
+      [120, { x: 130, y: 30, width: 100, height: 75 }],
+    ] as const) {
+      for (let x = 20; x <= 340; x += 12) {
+        for (let y = 60; y <= height - 4; y += 8) {
+          const everyone = (i: number): [number, number] =>
+            i ? [20 + ((i * 53) % 320), 60 + ((i * 37) % (height - 64))] : [x, y]
+          const { scene, anchors, scale } = room(
+            24,
+            everyone,
+            x % 24 === 20 ? [1, 2, 3] : [2, 3, 4],
+          )
+          scene.size = { width: 358, height }
+          scene.model.actors.get(1)!.guest.nickname = 'Great Auntie Margaret Tan'
+          const written = writingFor(ctx, scene, anchors, scale, couple)
+          const where = `own at ${x},${y} of ${height}`
+          const own = tabOf(written.names.find((name) => name.own)!)
+          const body = { x: x - 18, y: y - 58, width: 36, height: 58 }
+          expect(own.x, where).toBeGreaterThanOrEqual(0)
+          expect(own.x + own.width, where).toBeLessThanOrEqual(358)
+          expect(own.y, where).toBeGreaterThanOrEqual(0)
+          expect(own.y + own.height, where).toBeLessThanOrEqual(height + 1)
+          expect(meets(own, couple), where).toBe(false)
+          const others = written.names.filter((name) => !name.own).map(tabOf)
+          for (const card of written.cards) {
+            expect(meets(own, card.box), where).toBe(false)
+            for (const tab of others) expect(meets(tab, card.box), where).toBe(false)
+          }
+          for (const tab of others) {
+            expect(meets(tab, own), where).toBe(false)
+            expect(meets(tab, body), where).toBe(false)
+          }
+        }
+      }
+    }
+  })
+
   it('writes only the guest’s own name over the whole screen', () => {
     const { scene, anchors, scale } = room(8, (i) => [30 + i * 40, 230])
     scene.whole = true

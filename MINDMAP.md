@@ -207,7 +207,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
 │   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
-│   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off.
+│   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
+│   │     gives the lead to another screen; one that phones are not following says so beside the switch.
 │   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in

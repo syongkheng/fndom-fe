@@ -56,6 +56,8 @@ const playing = ref<GuestbookMoment | null>(null)
 const evening = ref(false)
 /** Whether guests' phones may show the room: the organiser's switch for the day, remembered. */
 const showRoom = ref(StorageUtils.get<boolean>(StorageKey.GUESTBOOK_ROOM) !== false)
+/** False when phones are following another screen. */
+const followed = ref(true)
 
 const demo = computed(() => route.query.demo !== undefined)
 const key = computed(() => route.hash.slice(1))
@@ -82,6 +84,8 @@ let wakeLock: WakeLockSentinel | null = null
 let gone = false
 /** Asked by the server, on this connection, to say where everyone is. Silent until then. */
 let asked = false
+/** The switch as the server has it for this connection. */
+let saidOff = false
 let reportTimer: ReturnType<typeof setInterval> | undefined
 const reporter = createSceneReporter()
 /** Sent on every connection of this page, so that it can take the lead back after a drop. */
@@ -93,10 +97,12 @@ function loadFonts(text: string) {
 }
 
 function receive(message: GuestbookWallServerMessage) {
-  if (message.type === 'report') return reportWhenAsked(message.on)
+  if (message.type === 'report') return reportWhenAsked(message.on, message.lead)
   model.apply(message)
   if (message.type === 'snapshot') {
     ready.value = true
+    // flicked while the connection was being made
+    if (saidOff === showRoom.value) saySwitch()
     loadFonts(
       [
         message.title,
@@ -119,21 +125,29 @@ function receive(message: GuestbookWallServerMessage) {
 
 const socket = createGuestbookSocket<GuestbookWallServerMessage>({
   path: ApiRoute.GUESTBOOK.WS_WALL,
-  auth: () => ({ type: 'auth', key: key.value, screen: screenId }),
+  auth: () => {
+    saidOff = !showRoom.value
+    return { type: 'auth', key: key.value, screen: screenId, ...(saidOff && { off: true }) }
+  },
   onMessage: receive,
   onStatus: (s) => {
     status.value = s
-    if (s !== 'open') asked = false
+    if (s === 'open') return
+    asked = false
+    followed.value = true
   },
   onRefused: () => (refused.value = true),
 })
 
-const sayOff = () => socket.send({ type: 'scene', v: SCENE_VERSION, off: true })
+function saySwitch() {
+  const off = !showRoom.value
+  if (socket.send({ type: 'scene', v: SCENE_VERSION, off })) saidOff = off
+}
 
-function reportWhenAsked(on: boolean) {
+function reportWhenAsked(on: boolean, lead = true) {
   asked = on
+  followed.value = lead
   reporter.reset()
-  if (on && !showRoom.value) sayOff()
 }
 
 /** Apart from the drawing, and never able to stop it. */
@@ -153,7 +167,7 @@ function toggleRoom(event: MouseEvent) {
   showRoom.value = !showRoom.value
   StorageUtils.set(StorageKey.GUESTBOOK_ROOM, showRoom.value)
   reporter.reset()
-  if (asked && !showRoom.value) sayOff()
+  saySwitch()
 }
 
 function relayout() {
@@ -256,6 +270,7 @@ function onKey(event: KeyboardEvent) {
 function start() {
   socket.close()
   asked = false
+  followed.value = true
   clearInterval(demoTimer)
   model = new WallModel()
   refused.value = false
@@ -393,6 +408,9 @@ onUnmounted(() => {
         >
           {{ t('guestbook.wall.phones') }}
         </button>
+        <span v-if="index && !demo && showRoom && !followed" class="wall-note" role="status">
+          {{ t('guestbook.wall.phonesElsewhere') }}
+        </span>
         <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
@@ -506,6 +524,15 @@ onUnmounted(() => {
 .wall-cue[aria-pressed='true'] {
   background: #fbefe3;
   color: #161426;
+}
+
+/* beside the switch it is about, on a line of its own where the row is full */
+.wall-note {
+  align-self: center;
+  max-width: 320px;
+  color: #ffd65a;
+  font-size: 0.85rem;
+  line-height: 1.3;
 }
 
 .wall-cue kbd {

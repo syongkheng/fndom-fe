@@ -271,3 +271,49 @@ test.describe('when the room cannot be shown', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('the big screen’s switch for phones', () => {
+  test.use({ viewport: { width: 1512, height: 982 } })
+
+  test('gives up the lead when off, and says when phones follow another screen', async ({
+    page,
+  }) => {
+    const sent: { type: string; off?: boolean }[] = []
+    let tell = (_: unknown) => {}
+    await page.routeWebSocket(/guestbook\/ws\/wall/, (ws) => {
+      tell = (message) => ws.send(JSON.stringify(message))
+      ws.onMessage((data) => {
+        const frame = JSON.parse(String(data))
+        sent.push(frame)
+        if (frame.type !== 'auth') return
+        tell({ type: 'snapshot', ...event, guests, messages: [] })
+        // as the server does: a screen that opened earlier has the phones
+        tell({ type: 'report', on: false, lead: false })
+      })
+    })
+    await page.goto(`/guestbook/wall#${TOKEN}`)
+
+    const toggle = page.getByRole('button', { name: 'Show the room on phones' })
+    const note = page.getByText('Phones are following another screen.')
+    await page.mouse.move(400, 400)
+    await expect(note).toBeVisible()
+    await shot(page, 'wall-not-followed')
+
+    // said even though this screen was never asked for anything
+    await toggle.click()
+    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
+    await expect(note).toBeHidden()
+
+    // and it says so again when it connects
+    await page.reload()
+    await expect.poll(() => sent.filter((f) => f.type === 'auth').length).toBe(2)
+    expect(sent.at(-1)).toMatchObject({ type: 'auth', off: true })
+
+    await page.mouse.move(500, 500)
+    await toggle.click()
+    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
+    await expect(note).toBeVisible()
+    tell({ type: 'report', on: false, lead: true })
+    await expect(note).toBeHidden()
+  })
+})

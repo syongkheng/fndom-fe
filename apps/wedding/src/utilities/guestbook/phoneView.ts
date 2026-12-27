@@ -34,6 +34,8 @@ const BEHIND = '#161426'
 const C = { pill: 'rgba(22, 38, 36, 0.82)', own: '#c4361f', name: '#f6f1e4' }
 const NAME_SIZE = 12
 const OWN_NAME_SIZE = 14
+/** Added to a name's width for its tab. */
+const TAB_PAD = 10
 const NOTE_SIZE = 16
 /** Lower than this, one note is all the picture can spare, and three lines of it. */
 const SHORT_PICTURE = 160
@@ -58,9 +60,11 @@ export interface PhoneScene {
   whole: boolean
 }
 
+type Tag = NameTag & { own: boolean }
+
 export interface Writing {
   /** Name tabs, `x` their middle. The guest's own is last, so on top. */
-  names: (NameTag & { own: boolean })[]
+  names: Tag[]
   /** Heads of those who wave. */
   hellos: Map<number, Anchor>
   /** Over the guest's head, or under their name when the couple are just above. */
@@ -68,7 +72,7 @@ export interface Writing {
   cards: Card[]
 }
 
-export const tabOf = ({ x, y, width, own }: NameTag & { own: boolean }): Box => ({
+export const tabOf = ({ x, y, width, own }: Tag): Box => ({
   x: x - width / 2,
   y: y - 1,
   width,
@@ -91,9 +95,9 @@ export function writingFor(
   const down = (y: number) => (y - view.y) * view.zoom
   /** Those in the picture, with their heads and feet in its pixels. */
   const here = new Map<number, Anchor>()
-  const bodies: Box[] = []
-  const tags: (NameTag & { own: boolean })[] = []
-  let own: (NameTag & { own: boolean }) | null = null
+  const bodies = new Map<number, Box>()
+  const others: { id: number; tag: Tag }[] = []
+  let named: Tag | null = null
 
   for (const [id, actor] of model.actors) {
     const anchor = anchors.get(id)
@@ -106,13 +110,13 @@ export function writingFor(
     const foot = y + 2 + OWN_NAME_SIZE * 1.25
     here.set(id, { x, head, chin: down(anchor.chin), foot })
     const body = { x: x - PERSON.half * sprite, y: head, width: PERSON.half * 2 * sprite }
-    bodies.push({ ...body, height: PERSON.tall * sprite })
+    bodies.set(id, { ...body, height: PERSON.tall * sprite })
     const mine = id === ownId
     if (whole && !mine) continue
-    ctx.font = `700 ${mine ? OWN_NAME_SIZE : NAME_SIZE}px ${FONT}`
+    ctx.font = fontFor(mine)
     const measure = (s: string) => ctx.measureText(s).width
     const text = truncate(actor.guest.nickname, size.width * 0.45, measure)
-    const width = measure(text) + 10
+    const width = measure(text) + TAB_PAD
     const tag = {
       text,
       x: Math.max(width / 2 + 2, Math.min(size.width - width / 2 - 2, x)),
@@ -121,18 +125,13 @@ export function writingFor(
       keep: mine,
       own: mine,
     }
-    if (mine) own = tag
-    else if (!overlaps(tabOf(tag), couple)) tags.push(tag)
+    if (mine) named = tag
+    else others.push({ id, tag })
   }
 
+  const body = bodies.get(ownId)
   // the couple are never written on: the guest's own name steps aside
-  if (own && overlaps(tabOf(own), couple)) {
-    const left = couple.x - own.width / 2 - 1
-    const right = couple.x + couple.width + own.width / 2 + 1
-    const nearer = Math.abs(own.x - left) < Math.abs(own.x - right)
-    const fits = (x: number) => x - own!.width / 2 >= 0 && x + own!.width / 2 <= size.width
-    own.x = fits(nearer ? left : right) ? (nearer ? left : right) : nearer ? right : left
-  }
+  let own = named && placeOwn(ctx, named, size, [couple], body)
 
   let arrow: Writing['arrow'] = null
   const mine = here.get(ownId)
@@ -149,41 +148,90 @@ export function writingFor(
     if (overlaps(box, couple)) arrow = null
   }
 
+  let cards = placeNotes(ctx, model, here, { size, ownId, sprite, couple, own, arrow })
+  // as on the wall, their own note points to them in the arrow's place
+  if (cards.some((card) => card.bubble.guestId === ownId)) arrow = null
+  if (named && own) {
+    // nor is their name written across a note: it moves; with nowhere to go, the note does
+    const boxes = cards.map((card) => card.box)
+    const clear = placeOwn(ctx, named, size, [couple, ...boxes], body)
+    const tab = tabOf(own)
+    if (clear) own = clear
+    else cards = cards.filter((card) => !overlaps(card.box, tab))
+  }
+
+  /** Notes are see-through, so nothing is left under one. */
+  const bare = (box: Box) => !overlaps(box, couple) && cards.every((c) => !overlaps(box, c.box))
+  /** Nor does another's name or wave cover the guest's own character or name. */
+  const free = (box: Box) =>
+    bare(box) && !(body && overlaps(box, body)) && !(own && overlaps(box, tabOf(own)))
+
   const speaking = new Set(model.bubbles.visible.map((b) => b.guestId))
   const hellos = new Map<number, Anchor>()
   const hello = { width: NAME_SIZE * 4, height: NAME_SIZE * 2 }
   for (const [id, anchor] of here) {
     const box = { ...hello, x: anchor.x - hello.width / 2, y: anchor.head - hello.height - 2 }
-    if (!speaking.has(id) && !overlaps(box, couple)) hellos.set(id, anchor)
+    if (speaking.has(id)) continue
+    if (id === ownId ? bare(box) : free(box)) hellos.set(id, anchor)
   }
 
-  const cards = placeNotes(ctx, model, here, { size, ownId, sprite, couple, own, arrow })
-  // as on the wall, their own note points to them in the arrow's place
-  const said = cards.find((card) => card.bubble.guestId === ownId)
-  if (said) {
-    arrow = null
-    if (own) clearOfCard(own, said.box, size, couple)
-  }
-
-  const free = (tag: NameTag & { own: boolean }) =>
-    cards.every((card) => !overlaps(tabOf(tag), card.box))
-  const room = placeNames(
-    uncrowdedNames(own ? [...tags.filter(free), own] : tags.filter(free), bodies, NAME_SIZE),
+  const tags = others.filter(({ tag }) => free(tabOf(tag)))
+  const all = own ? [...tags, { id: ownId, tag: own }] : tags
+  const names = placeNames(
+    uncrowdedNames(
+      all.map(({ tag }) => tag),
+      // one body to a tag, its owner's first, then everyone else's
+      [
+        ...all.map(({ id }) => bodies.get(id)!),
+        ...[...bodies].filter(([id]) => !all.some((t) => t.id === id)).map(([, box]) => box),
+      ],
+      NAME_SIZE,
+    ),
     NAME_SIZE * 1.3,
-  ).filter((tag) => !tag.own && !overlaps(tabOf(tag), couple))
-  return { names: own ? [...room, own] : room, hellos, arrow, cards }
+    // again, now that names may have moved down
+  ).filter((tag) => !tag.own && free(tabOf(tag)))
+  return { names: own ? [...names, own] : names, hellos, arrow, cards }
 }
 
-/** With no room for both, the guest's name moves under what they said, or over it. */
-function clearOfCard(own: NameTag & { own: boolean }, card: Box, size: Size, couple: Box): void {
-  if (!overlaps(tabOf(own), card)) return
-  const { height } = tabOf(own)
-  for (const y of [card.y + card.height + 2, card.y - height]) {
-    const tab = tabOf({ ...own, y })
-    if (tab.y < 0 || tab.y + height > size.height || overlaps(tab, couple)) continue
-    own.y = y
-    return
+const fontFor = (own: boolean) => `700 ${own ? OWN_NAME_SIZE : NAME_SIZE}px ${FONT}`
+
+/**
+ * The guest's own name, wholly in the picture and off everything in `over`: where it is if that will
+ * do, else the nearest place beside, under or over what is in the way, off their own character if it
+ * can be. It is cut shorter where it is too wide for any; null only with no room at all.
+ */
+function placeOwn(
+  ctx: CanvasRenderingContext2D,
+  tag: Tag,
+  size: Size,
+  over: Box[],
+  body: Box | undefined,
+): Tag | null {
+  ctx.font = fontFor(true)
+  const measure = (s: string) => ctx.measureText(s).width
+  const { height } = tabOf(tag)
+  const within = (value: number, from: number, to: number) => Math.max(from, Math.min(to, value))
+  for (const most of [Infinity, size.width * 0.3, size.width * 0.18, OWN_NAME_SIZE * 3]) {
+    const text = most === Infinity ? tag.text : truncate(tag.text, most, measure)
+    const width = most === Infinity ? tag.width : measure(text) + TAB_PAD
+    const half = width / 2
+    const xs = [tag.x, ...over.flatMap((b) => [b.x - half - 1, b.x + b.width + half + 1])]
+    const ys = [tag.y, ...over.flatMap((b) => [b.y - height, b.y + b.height + 2])]
+    let best: Tag | null = null
+    let bestCost = Infinity
+    for (const x of xs.map((x) => within(x, half, size.width - half))) {
+      for (const y of ys.map((y) => within(y, 1, size.height - height + 1))) {
+        const at = { ...tag, text, width, x, y }
+        const box = tabOf(at)
+        if (over.some((other) => overlaps(box, other))) continue
+        const covers = body && overlaps(box, body) ? size.width + size.height : 0
+        const cost = Math.hypot(x - tag.x, y - tag.y) + covers
+        if (cost < bestCost) [best, bestCost] = [at, cost]
+      }
+    }
+    if (best) return best
   }
+  return null
 }
 
 /** At most two notes, the guest's own first, each whole and clear of the couple and each other. */
@@ -203,7 +251,7 @@ function placeNotes(
     ownId: number
     sprite: number
     couple: Box
-    own: (NameTag & { own: boolean }) | null
+    own: Tag | null
     arrow: Writing['arrow']
   },
 ): Card[] {
@@ -320,7 +368,7 @@ export function drawPhone(
   const write = (name: Writing['names'][number]) => {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    ctx.font = `700 ${name.own ? OWN_NAME_SIZE : NAME_SIZE}px ${FONT}`
+    ctx.font = fontFor(name.own)
     ctx.fillStyle = name.own ? C.own : C.pill
     roundBox(ctx, tabOf(name), 4)
     ctx.fillStyle = C.name

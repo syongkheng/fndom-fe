@@ -27,8 +27,8 @@ import { crowdScale, layoutWorld, pixel, type WorldLayout } from '@/utilities/gu
 const FRAME_MS = 1000 / 20
 /** Without a word from the screen for this long, there is no picture; and it is asked for again. */
 const SILENT_MS = 12_000
-/** With less motion nothing runs between updates, so a wave or a hop is cleared by one more drawing. */
-const SETTLE_MS = 700
+/** With less motion: how often it is drawn again while something on it is still running out. */
+const STILL_MS = 250
 /** Drawing that takes longer than this, over this many pictures, is more than the phone can do. */
 const SLOW_MS = 40
 const SLOW_FRAMES = 40
@@ -106,6 +106,8 @@ function receive(message: RoomMessage) {
     got = false
     return setLive(false)
   }
+  // what has passed is taken off what was here, not off what has just arrived
+  advance(performance.now())
   if (message.type === 'room_guest') model.upsert(message.guest)
   else if (message.type === 'room_gone') model.remove(message.guestId)
   else {
@@ -124,12 +126,23 @@ function receive(message: RoomMessage) {
   if (still) redraw()
 }
 
-/** With less motion: drawn when something arrives, not on a clock. */
+/** A wave, a hop, a moment, the lights or a note that has yet to run out. */
+function busy() {
+  const { director, actors, bubbles, state } = model
+  if (director.moment || director.dusk !== Number(director.evening)) return true
+  if (!state.isPaused && bubbles.visible.length) return true
+  return [...actors.values()].some((actor) => actor.hiRemaining > 0 || actor.hopRemaining > 0)
+}
+
+/** With less motion: drawn when something arrives, and again while anything is still running out. */
 function redraw() {
   clearTimeout(settle)
   step(performance.now())
-  settle = setTimeout(() => step(performance.now()), SETTLE_MS)
+  if (live && busy() && showing()) settle = setTimeout(redraw, STILL_MS)
 }
+
+/** Draws now, however it is being drawn. */
+const draw = () => (still ? redraw() : step(performance.now()))
 
 function relayout() {
   const el = canvas.value
@@ -139,7 +152,7 @@ function relayout() {
   el.width = Math.round(size.width * ratio)
   el.height = Math.round(size.height * ratio)
   camera.reset()
-  step(performance.now())
+  draw()
 }
 
 function view(world: { width: number; height: number }, shown: WorldLayout) {
@@ -187,15 +200,24 @@ function view(world: { width: number; height: number }, shown: WorldLayout) {
   })
 }
 
+/** Moves the room on to `now`. */
+function advance(now: number) {
+  const event = store.me?.event
+  if (event) {
+    model.state.title = event.title
+    model.state.isPaused = event.isPaused
+  }
+  const passed = last ? now - last : 0
+  // with less motion nothing runs between drawings, so all the time since the last one has passed
+  model.tick(still ? passed : Math.min(passed, 250))
+  last = now
+}
+
 /** Moves the room on to `now` and draws it. */
 function step(now: number) {
   const ctx = canvas.value?.getContext('2d')
-  const event = store.me?.event
-  if (!ctx || !event || !live || !layout || !backdrop || !size.width) return
-  model.state.title = event.title
-  model.state.isPaused = event.isPaused
-  model.tick(last ? Math.min(now - last, 250) : 0)
-  last = now
+  if (!ctx || !store.me || !live || !layout || !backdrop || !size.width) return
+  advance(now)
   const world = { width: layout.width, height: layout.height }
   const scene = {
     model,
@@ -261,7 +283,7 @@ onMounted(() => {
   if (showing()) ask(true)
 })
 
-watch(whole, () => step(performance.now()))
+watch(whole, draw)
 watch(
   () => [store.me?.event.tableCount, store.me?.event.isPaused],
   () => {

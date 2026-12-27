@@ -77,8 +77,11 @@ export type GuestbookWallServerMessage =
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'action'; guestId: number; action: GuestbookAction }
   | { type: 'cue'; cue: GuestbookCue }
-  /** Start or stop saying where everyone is, for the phones that are watching. */
-  | { type: 'report'; on: boolean }
+  /**
+   * Start or stop saying where everyone is, for the phones that are watching; `lead` is false when
+   * they are following another screen.
+   */
+  | { type: 'report'; on: boolean; lead?: boolean }
 
 // ─── Room view: the big screen on a guest's phone ──────────────
 
@@ -101,6 +104,7 @@ export interface SceneFrame {
   type: 'scene'
   v: number
   full?: boolean
+  /** How this screen's own switch stands; nothing else in the frame counts then. */
   off?: boolean
   size?: [width: number, height: number]
   p?: ScenePosition[]
