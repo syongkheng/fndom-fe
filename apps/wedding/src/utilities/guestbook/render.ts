@@ -6,6 +6,7 @@ import {
   bubbleProgress,
   placeBubble,
   placeNames,
+  placeUnder,
   tailEdge,
   uncrowdedNames,
   type Box,
@@ -260,11 +261,12 @@ function drawCouple(
 /** Where each bubble sits from its speaker, for as long as it is up. */
 const held = new WeakMap<Bubble, { x: number; y: number }>()
 
-/** Where a guest's head is, from the top of their hair down to their chin. */
+/** Where a guest's head is, from the top of their hair down to their chin, and their name's foot. */
 interface Anchor {
   x: number
   head: number
   chin: number
+  foot: number
 }
 
 export function drawFrame(
@@ -274,6 +276,8 @@ export function drawFrame(
   size: { width: number; height: number },
   timeMs: number,
   labels: FrameLabels,
+  /** A note with no room over its speaker goes under them, rather than up past the couple's feet. */
+  { notesBelowCouple = false } = {},
 ): void {
   const { cells } = layout
   const { director } = model
@@ -373,7 +377,8 @@ export function drawFrame(
     // a jump and a cheer do not add up: whichever is higher
     const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
     // from where they stand, not the top of a hop, so their note does not hop with them
-    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale }
+    const foot = y + 1 + nameSize * 1.1
+    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
     anchors.set(id, anchor)
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
     obstacles.push({
@@ -434,7 +439,8 @@ export function drawFrame(
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
   const quiet = model.state.isPaused || director.holdsNotes
-  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale)
+  const ceiling = notesBelowCouple ? stageMarks.home.y * u : -Infinity
+  const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale, ceiling)
   const beside = (name: NameTag, box: Box) =>
     Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
     name.y >= box.y + box.height ||
@@ -633,6 +639,8 @@ function placeCards(
   size: { width: number; height: number },
   obstacles: Obstacle[],
   scale: number,
+  /** The highest a note may reach. */
+  ceiling: number,
 ): Card[] {
   const font = noteSize(size)
   const line = font * 1.2
@@ -658,6 +666,14 @@ function placeCards(
     const width = Math.max(...lines.map(measure)) + corner + pad * 2
     const height = pad * 2 + line * lines.length
     const from = { x: anchor.x, y: anchor.head - tail }
+    if (from.y - height < ceiling) {
+      const below = { x: anchor.x, y: anchor.foot + tail }
+      const box = placeUnder(below, { width, height }, size)
+      taken.push(box)
+      // its tail stops at their name, rather than crossing it to reach their chin
+      placed.push({ bubble, anchor: { ...anchor, chin: anchor.foot }, box, lines, font })
+      continue
+    }
     // covering your own speaker is the worst place of all
     const avoid = [...obstacles, { ...faceOf(anchor, scale), weight: 150 }]
     const box = placeBubble(from, { width, height }, size, taken, avoid, held.get(bubble))

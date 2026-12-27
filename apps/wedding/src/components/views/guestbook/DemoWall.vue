@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { drawBackdrop, drawFrame, FONT } from '@/utilities/guestbook/render'
-import { TRY_HEIGHT, TRY_TABLES, tryFloor, type TryParty } from '@/utilities/guestbook/tryParty'
-import { aisle, layoutWorld, walls, type WorldLayout } from '@/utilities/guestbook/world'
+import { drawBackdrop, drawFrame, FONT, type FrameLabels } from '@/utilities/guestbook/render'
+import { TRY_DRAW, TRY_HEIGHT, TRY_TABLES, type TryParty } from '@/utilities/guestbook/tryParty'
+import {
+  aisle,
+  floorSpots,
+  frontRow,
+  layoutWorld,
+  walls,
+  type WorldLayout,
+} from '@/utilities/guestbook/world'
 
 /**
  * The demo's big screen: the real wall's drawing in a box of the page. Unlike the wall it has no
@@ -41,8 +48,7 @@ function relayout() {
   zoom = el.height / TRY_HEIGHT
   size = { width: el.width / zoom, height: TRY_HEIGHT }
   layout = layoutWorld(TRY_TABLES, size.width, size.height)
-  const { front, spots } = tryFloor(layout)
-  props.party.model.setFloor(spots, front, walls(layout), aisle(layout))
+  props.party.model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
   // the still parts are drawn once per size
   backdrop = document.createElement('canvas')
   backdrop.width = el.width
@@ -61,11 +67,12 @@ function draw(now: number) {
   ctx.drawImage(backdrop, 0, 0)
   ctx.setTransform(zoom, 0, 0, zoom, 0, 0)
   ctx.imageSmoothingEnabled = false
-  drawFrame(ctx, props.party.model, layout, size, now, {
+  const labels: FrameLabels = {
     welcome: t('guestbook.wall.welcome'),
     hi: t('guestbook.wall.hi'),
     say: (key, params) => t(`guestbook.wall.banner.${key}`, params ?? {}),
-  })
+  }
+  drawFrame(ctx, props.party.model, layout, size, now, labels, TRY_DRAW)
 }
 
 function loop(now: number) {

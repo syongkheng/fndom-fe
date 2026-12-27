@@ -5,7 +5,7 @@
  * pausing the screen pauses them together.
  */
 import { nextTick, reactive } from 'vue'
-import { BUBBLE_MS, GREET_COOLDOWN_MS, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
+import { BUBBLE_MS, GREET_COOLDOWN_MS } from '@/constants/Guestbook'
 import type {
   GuestbookAction,
   GuestbookAvatar,
@@ -15,10 +15,7 @@ import type {
 import type { GuestControls } from '@/stores/guestControls'
 import { prefersStill } from './ambient'
 import { createDemo, type DemoCopy } from './demo'
-import { marks } from './moments'
-import { PERSON } from './sprite'
 import { WallModel } from './wallModel'
-import { floorSpots, frontRow, noteSize, pixel, type WorldLayout } from './world'
 
 export const TRY_TABLES = 6
 export const TRY_GUESTS = 8
@@ -43,20 +40,10 @@ const ACTIONS: GuestbookAction[] = ['up', 'down', 'left', 'right', 'say_hi', 'ju
 export type PhonePage = 'play' | 'wish' | 'look'
 
 /**
- * Where guests stand in the demo. Its room is small, and someone may walk to the front of it and write
- * all a wish can hold: guests keep low enough for that note to go between them and the couple.
+ * How the demo's screen is drawn. Its room is small, and someone may walk up to the stage and write
+ * all a wish can hold: that note goes under them, where it cannot lie over the couple.
  */
-export function tryFloor(layout: WorldLayout) {
-  const font = noteSize(layout)
-  // Chinese takes the most room, each character as wide as the type is tall (measures: render.ts)
-  const widest = Math.min(font * 26, layout.width * 0.6)
-  const lines = Math.ceil((PUBLIC_TEXT_MAX_LENGTH * font) / widest)
-  const note = font * (1.2 * lines + 0.9) + 8
-  const couple = marks(layout).home.y * pixel(layout)
-  const feet = couple + note + PERSON.tall * layout.scale
-  const front = Math.max(frontRow(layout), (feet - layout.floor.y) / layout.floor.height)
-  return { front, spots: floorSpots(layout).filter(({ y }) => y >= front) }
-}
+export const TRY_DRAW = { notesBelowCouple: true }
 
 export function createTryParty(
   copy: DemoCopy,

@@ -163,6 +163,20 @@ const tailFrom = (box: Box, speaker: Point): Point => ({
   y: Math.max(box.y, Math.min(box.y + box.height, speaker.y)),
 })
 
+/** Puts a box under a point, inside the screen: for a note with no room over its speaker. */
+export function placeUnder(
+  from: { x: number; y: number },
+  { width, height }: { width: number; height: number },
+  bounds: { width: number; height: number },
+): Box {
+  return {
+    x: Math.max(8, Math.min(bounds.width - width - 8, from.x - width / 2)),
+    y: Math.min(bounds.height - height - 8, from.y),
+    width,
+    height,
+  }
+}
+
 /**
  * Puts a box above its speaker, inside the screen. It takes a place close by that covers nothing;
  * failing that, it weighs what a place would cover against how far it strays from the speaker. A
