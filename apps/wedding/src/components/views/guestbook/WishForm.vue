@@ -10,6 +10,8 @@ import PixelIcon from './PixelIcon.vue'
 
 /** More letters than this can take three lines on a narrow phone. */
 const LONG_CARD = 16
+/** And a word longer than this can be broken in two on one. */
+const LONG_WORD = 11
 
 /**
  * One card is chosen, and that is what is sent. It is a message to begin with, so that one tap sends it;
@@ -28,7 +30,12 @@ const ready = computed(() =>
 )
 /** The owner's own words can be longer than the ready-made ones, so all the cards are set smaller. */
 const long = computed(() =>
-  ready.value.some(({ id, text }) => !isTemplate(id) && textLength(text) > LONG_CARD),
+  ready.value.some(
+    ({ id, text }) =>
+      !isTemplate(id) &&
+      (textLength(text) > LONG_CARD ||
+        text.split(/\s+/).some((word) => textLength(word) > LONG_WORD)),
+  ),
 )
 /** What may still be sent. An older server counts both kinds together. */
 const allowed = computed(() => {
@@ -274,8 +281,6 @@ function putOff() {
   padding: 2px 4px;
   font-size: 0.9375rem;
   line-height: 1.2;
-  -webkit-hyphens: auto;
-  hyphens: auto;
 }
 
 .is-long .wish svg {
@@ -359,6 +364,15 @@ function putOff() {
     padding: 1px 3px;
     font-size: 0.875rem;
     line-height: 1.15;
+  }
+}
+
+/* the narrowest phones: still room for "Congratulations" in one piece */
+@media (max-width: 359px) {
+  .is-long .wish {
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: 0.8125rem;
   }
 }
 </style>

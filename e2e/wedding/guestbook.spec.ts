@@ -329,6 +329,33 @@ test.describe('guest phone', () => {
     })
   }
 
+  test('keeps a long word of the owner’s whole', async ({ page }) => {
+    await stubApi(page, { wishes: [{ icon: 'love', en: 'Congratulations!' }, { id: 'love' }] })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto(`/g/${TOKEN}`)
+    await page.locator('.cast button').first().click()
+    await page.getByRole('textbox').fill('May')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Join the party' }).click()
+    await skipNote(page)
+    const card = page.locator('.wish').first()
+    for (const [width, height] of [
+      [320, 568],
+      [375, 553],
+      [390, 664],
+    ]) {
+      await page.setViewportSize({ width: width!, height: height! })
+      const lines = await card.evaluate((el) => {
+        const text = el.querySelector('span')!.firstChild!
+        const word = document.createRange()
+        word.setStart(text, 0)
+        word.setEnd(text, 'Congratulations'.length)
+        return word.getClientRects().length
+      })
+      expect(lines, `${width}×${height}`).toBe(1)
+    }
+  })
+
   test('has nothing cut off in very large text', async ({ page }) => {
     const { tell } = await stubApi(page)
     await page.setViewportSize({ width: 320, height: 568 })
