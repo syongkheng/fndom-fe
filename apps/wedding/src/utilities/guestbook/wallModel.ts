@@ -37,6 +37,14 @@ const STROLL = { x: 0.00012, y: 0.00025 }
 const GIVE_UP_MS = 40_000
 /** People this many steps from everyone else can be seen, if not in full. */
 const ELBOW_ROOM = 1.5
+/** Extras stroll by themselves: a rest, then a few steps one way, at the pace of a held arrow. */
+const REST_MS = { from: 3000, to: 10_000 }
+const STEPS = { from: 2, to: 6 }
+const STEP_MS = 250
+const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
+
+/** A character the owner added for atmosphere: nameless, which no guest can be. */
+export const isExtra = (guest: GuestbookGuest) => !guest.nickname
 
 export interface WallActor {
   guest: GuestbookGuest
@@ -56,6 +64,8 @@ export interface WallActor {
   hopRemaining: number
   nameRemaining: number
   pointRemaining: number
+  /** An extra's stroll: the time to its next step and the steps left, none while it rests. */
+  wander?: { wait: number; steps: number; direction: (typeof DIRECTIONS)[number] }
 }
 
 export class WallModel {
@@ -75,14 +85,30 @@ export class WallModel {
   private walls: Area[] = []
   private aisle: Area | null = null
 
+  constructor(private random: () => number = Math.random) {}
+
   setFloor(spots: Point[], top: number, walls: Area[] = [], aisle: Area | null = null): void {
     this.spots = spots
     this.top = top
     this.walls = walls
     this.aisle = aisle
     for (const actor of this.actors.values()) {
+      // a resized screen can leave an extra on the carpet or in a pond: back to its own place
+      if (isExtra(actor.guest) && actor.walkedTo && this.barred(this.target(actor))) {
+        actor.walkedTo = null
+      }
       if (!actor.strolling) actor.position = this.target(actor)
     }
+  }
+
+  /** Where an extra may not be: in a pond or a hedge, or on the couple's carpet. */
+  private barred(at: Point): boolean {
+    return (!!this.aisle && inside(at, this.aisle)) || this.walls.some((wall) => inside(at, wall))
+  }
+
+  /** The people the bouquet can be thrown to: never an extra. */
+  protected *catchers(): Generator<number> {
+    for (const { guest } of this.actors.values()) if (!isExtra(guest)) yield guest.id
   }
 
   apply(message: GuestbookWallServerMessage): void {
@@ -128,11 +154,11 @@ export class WallModel {
 
   /** One of the day's moments, sent by the couple's phone or picked at the screen itself. */
   play(cue: GuestbookCue): void {
-    this.director.play(cue, this.actors.keys())
+    this.director.play(cue, this.catchers())
   }
 
   playAll(): void {
-    this.director.playAll(this.actors.keys())
+    this.director.playAll(this.catchers())
   }
 
   /** The couple are walking in, and the carpet is theirs. */
@@ -167,7 +193,8 @@ export class WallModel {
     let slot = 0
     while (taken.has(slot)) slot++
     // whoever was here when the wall opened is already in place; later arrivals walk in, unless that
-    // would be in front of the couple
+    // would be in front of the couple. An extra walks in too, but nobody is told of it
+    const arrives = this.loaded && !isExtra(guest)
     const added: WallActor = {
       guest,
       slot,
@@ -178,10 +205,10 @@ export class WallModel {
       strolled: 0,
       hiRemaining: 0,
       hopRemaining: 0,
-      nameRemaining: this.loaded ? ARRIVE_MS : 0,
-      pointRemaining: this.loaded ? ARRIVE_MS : 0,
+      nameRemaining: arrives ? ARRIVE_MS : 0,
+      pointRemaining: arrives ? ARRIVE_MS : 0,
     }
-    if (this.loaded) this.arrivals.push(added)
+    if (arrives) this.arrivals.push(added)
     if (!added.strolling) added.position = this.target(added)
     this.actors.set(guest.id, added)
   }
@@ -222,7 +249,7 @@ export class WallModel {
 
   /**
    * Here come the couple: whoever is on the carpet goes to the nearest place with nobody about, or in a
-   * crowd to the one with the most room, so as not to be lost behind someone. An arrow shows them where.
+   * crowd to the one with the most room, so as not to be lost behind someone. An arrow shows a guest where.
    */
   private makeWay(actor: WallActor): void {
     actor.strolling = false
@@ -238,7 +265,29 @@ export class WallModel {
       }))
       .sort((a, b) => b.room - a.room || a.away - b.away)
     actor.walkedTo = best?.spot ?? null
-    actor.pointRemaining = POINT_MS
+    if (!isExtra(actor.guest)) actor.pointRemaining = POINT_MS
+  }
+
+  /**
+   * One step of an extra's stroll, when its time has come. It never steps into a pond or a hedge,
+   * nor onto or across the carpet, which is the couple's.
+   */
+  private wander(actor: WallActor, elapsedMs: number): void {
+    const rest = () => REST_MS.from + this.random() * (REST_MS.to - REST_MS.from)
+    const stroll = (actor.wander ??= { wait: rest(), steps: 0, direction: 'up' })
+    stroll.wait -= elapsedMs
+    if (stroll.wait > 0) return
+    if (!stroll.steps) {
+      stroll.steps = STEPS.from + Math.floor(this.random() * (STEPS.to - STEPS.from + 1))
+      stroll.direction = DIRECTIONS[Math.floor(this.random() * DIRECTIONS.length)]
+    }
+    const from = this.target(actor)
+    const next = walkFloor(from, stroll.direction, this.top)
+    const barred = this.barred(next) || (!!this.aisle && crosses(from, next, this.aisle))
+    if (!barred) actor.walkedTo = next
+    // blocked: that stroll is over, and it rests before trying another way
+    stroll.steps = barred ? 0 : stroll.steps - 1
+    stroll.wait = stroll.steps ? STEP_MS : rest()
   }
 
   /** The arch's sign: each arrival in turn, leaving out whoever has been removed since. */
@@ -253,10 +302,13 @@ export class WallModel {
 
   tick(elapsedMs: number): void {
     // the couple's own moments go on even while guests' messages are paused
-    this.director.tick(elapsedMs, this.actors.keys())
+    this.director.tick(elapsedMs, this.catchers())
     const glide = Math.min(1, elapsedMs / 180)
     for (const actor of this.actors.values()) {
       if (this.marching) this.makeWay(actor)
+      else if (isExtra(actor.guest) && !actor.strolling && !this.state.isPaused) {
+        this.wander(actor, elapsedMs)
+      }
       const goal = this.target(actor)
       const to = actor.strolling ? wayTo(actor.position, goal, this.walls) : goal
       const dx = to.x - actor.position.x

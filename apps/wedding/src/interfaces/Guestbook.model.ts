@@ -37,6 +37,7 @@ export interface GuestbookPublicEvent extends GuestbookState {
 
 export interface GuestbookGuest {
   id: number
+  /** '' for an extra the owner added; a guest's is never blank. */
   nickname: string
   avatar: GuestbookAvatar
 }
@@ -142,6 +143,8 @@ export type GuestbookPhoneServerMessage =
 export interface GuestbookSummary extends GuestbookState {
   id: number
   guestCount: number
+  /** Characters the owner added, not part of `guestCount`; absent from a server without them. */
+  extraCount?: number
   messageCount: number
   createdAt: number
 }

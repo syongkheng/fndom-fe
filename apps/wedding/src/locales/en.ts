@@ -6,7 +6,7 @@ export default {
 
   guestbook: {
     landing: {
-      title: 'Your guests’ wishes, live on the big screen',
+      title: 'Your guests’ messages, live on the big screen',
       create: 'Create your guestbook',
       demo: 'Watch a demo',
       try: {
@@ -23,8 +23,8 @@ export default {
       },
       features: {
         wishes: {
-          title: 'Wishes on the big screen',
-          text: 'Each wish pops up in a speech bubble for the whole room. A guest can also leave a secret note that never shows on the screen.',
+          title: 'Messages on the big screen',
+          text: 'Each message pops up in a speech bubble for the whole room. A guest can also leave a secret note that never shows on the screen.',
         },
         character: {
           title: 'A little character for each guest',
@@ -36,7 +36,7 @@ export default {
         },
         control: {
           title: 'You stay in charge',
-          text: 'Open, pause or close it, hide a wish or remove a guest, and download the messages as a CSV file.',
+          text: 'Open, pause or close it, hide a message or remove a guest, and download the messages as a CSV file.',
         },
       },
       steps: {
@@ -89,7 +89,7 @@ export default {
       submit: 'Join the party',
       back: 'Choose someone else',
       consent:
-        'I agree my name, look and wishes go on the big screen and are saved for the couple ({policy}).',
+        'I agree my name, look and messages go on the big screen and are saved for the couple ({policy}).',
     },
     selfie: {
       take: 'Match a selfie',
@@ -169,7 +169,7 @@ export default {
       },
     },
     wish: {
-      title: 'Pick a wish for the couple',
+      title: 'Pick a message for the couple',
       ready: {
         congrats: 'Congrats to you both!',
         ever: 'Happy ever after!',
@@ -179,7 +179,7 @@ export default {
         best: 'Best day ever!',
       },
       own: 'Write my own',
-      ownLabel: 'My wish',
+      ownLabel: 'My message',
       secret: 'Secret note',
       secretLabel: 'My secret note',
       hush: 'Shh! Only for the couple.',
@@ -193,15 +193,15 @@ export default {
       empty: 'Oops, nothing is written yet.',
       long: 'That is a little too long. Could you make it shorter?',
       failed: 'That was not sent. Please try again.',
-      closed: 'The guestbook is closed to new wishes.',
-      none: 'You have sent all your wishes. Thank you!',
+      closed: 'The guestbook is closed to new messages.',
+      none: 'You have sent all your messages. Thank you!',
     },
     controller: {
       hello: 'Walk me around!\nFind my gold arrow on the big screen.',
       hiSent: 'Hi! Look up,\nI am waving on\nthe big screen.',
       unsent: 'That was not sent.\nPlease try again.',
       kept: 'Shh! Your secret note is saved for the couple.',
-      shown: 'Look up! Your wish will pop up on the big screen.',
+      shown: 'Look up! Your message will pop up on the big screen.',
       paused: 'The big screen is taking a short break.',
       reconnecting: 'One moment,\nI am finding\nthe big screen…',
       up: 'Move up',
@@ -210,12 +210,12 @@ export default {
       right: 'Move right',
       sayHi: 'Say hi',
       jump: 'Jump',
-      sayGreeting: 'Show my wish',
+      sayGreeting: 'Show my message',
       greetingWait: 'Again in {n}s',
-      firstWish: 'Send a wish',
-      moreWishes: 'New wish',
+      firstWish: 'Send a message',
+      moreWishes: 'New message',
       wishesLeft: '{n} left',
-      noWishes: 'All wishes sent',
+      noWishes: 'All messages sent',
       closed: 'The guestbook is closed, but we can still walk!',
       room: {
         tap: 'Walk me around! Tap the picture to see everyone.',
@@ -280,6 +280,13 @@ export default {
       sent: 'Sent to {n} screen | Sent to {n} screens',
       noScreen: 'No wall screen is open, so nothing was shown.',
       failed: 'Could not reach the wall screen. Try again.',
+    },
+    extras: {
+      heading: 'Extra characters',
+      hint: 'Extra characters walk about without names or messages.',
+      notCounted: 'They are not counted as guests.',
+      count: 'How many',
+      update: 'Update the screen',
     },
     demo: {
       title: 'Demo: our wedding day',

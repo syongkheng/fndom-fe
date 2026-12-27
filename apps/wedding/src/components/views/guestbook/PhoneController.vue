@@ -320,6 +320,15 @@ small {
   color: var(--color-text-secondary);
 }
 
+/* "Show my message" and its neighbours keep to two lines on a narrow phone */
+@media (max-width: 374px) {
+  .step-more > .bp-btn {
+    gap: 4px;
+    padding-inline: 6px;
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 359px), (max-height: 640px) {
   .pad-btn svg {
     width: 42px;

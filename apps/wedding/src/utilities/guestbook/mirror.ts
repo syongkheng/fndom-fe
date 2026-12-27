@@ -93,7 +93,7 @@ export class MirrorModel extends WallModel {
   }
 
   override tick(elapsedMs: number): void {
-    this.director.tick(elapsedMs, this.actors.keys())
+    this.director.tick(elapsedMs, this.catchers())
     for (const actor of this.actors.values()) {
       const glide = this.glides.get(actor.guest.id)
       const to = actor.walkedTo

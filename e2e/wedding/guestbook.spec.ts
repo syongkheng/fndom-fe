@@ -154,7 +154,7 @@ test.describe('guest phone', () => {
     await shot(page, 'guest-wish')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     const says = page.getByRole('status')
-    await expect(says).toContainText('Your wish will pop up on the big screen')
+    await expect(says).toContainText('Your message will pop up on the big screen')
     expect(sent.at(-1)?.body).toEqual({ publicText: 'Congrats to you both!', privateText: '' })
 
     expect(await tooSmall(page, '.guest button')).toEqual([])
@@ -166,7 +166,7 @@ test.describe('guest phone', () => {
     await expect(wait).toBeDisabled()
     await page.clock.runFor(11_000)
     await expect(says).toContainText('Find my gold arrow')
-    await page.getByRole('button', { name: 'Show my wish' }).click()
+    await page.getByRole('button', { name: 'Show my message' }).click()
     await expect(wait).toBeDisabled()
     await page.getByRole('button', { name: 'Jump' }).click()
     await expect
@@ -352,7 +352,7 @@ test.describe('guest phone', () => {
     await join(page, 'May')
     const problem = page.getByRole('alert')
     await page.getByText('Write my own').click()
-    await expect(page.getByLabel('My wish')).toBeFocused()
+    await expect(page.getByLabel('My message')).toBeFocused()
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await expect(problem).toHaveText('Oops, nothing is written yet.')
 
@@ -377,11 +377,11 @@ test.describe('guest phone', () => {
     expect(sent.at(-1)?.body).toEqual({ publicText: '', privateText: 'Love you lots' })
 
     // there is nothing of theirs to show again yet, so a wish is still what is offered
-    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await page.getByRole('button', { name: 'Send a message' }).click()
     await page.getByText('Write my own').click()
-    await page.getByLabel('My wish').fill('Be happy always')
+    await page.getByLabel('My message').fill('Be happy always')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
-    await expect(page.getByRole('button', { name: 'New wish' })).toContainText('1 left')
+    await expect(page.getByRole('button', { name: 'New message' })).toContainText('1 left')
     expect(sent.at(-1)?.body).toEqual({ publicText: 'Be happy always', privateText: '' })
   })
 
@@ -389,20 +389,20 @@ test.describe('guest phone', () => {
     await stubApi(page)
     await page.goto(`/g/${TOKEN}`)
     await join(page, 'May')
-    const wish = page.getByLabel('My wish')
+    const wish = page.getByLabel('My message')
     await page.getByText('Write my own').click()
     await wish.fill('To be continued')
     await page.getByRole('button', { name: 'Later' }).click()
-    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await page.getByRole('button', { name: 'Send a message' }).click()
     await expect(wish).toHaveValue('To be continued')
     // whatever else is chosen, and by the phone's own Back button too
     await page.locator('.wish', { hasText: 'Best day ever!' }).click()
     await expect(wish).toHaveCount(0)
     await page.goBack()
-    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await page.getByRole('button', { name: 'Send a message' }).click()
     await expect(wish).toHaveValue('To be continued')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
-    await page.getByRole('button', { name: 'New wish' }).click()
+    await page.getByRole('button', { name: 'New message' }).click()
     await expect(page.getByRole('radio').first()).toBeChecked()
     await page.getByText('Write my own').click()
     await expect(wish).toHaveValue('')
@@ -464,30 +464,30 @@ test.describe('guest phone', () => {
     await expect(says).toContainText('Your secret note is saved for the couple.')
 
     // or come back before it has got there: they cannot send it again, and are taken on when it has
-    await page.getByRole('button', { name: 'Send a wish' }).click()
+    await page.getByRole('button', { name: 'Send a message' }).click()
     await expect(page.getByLabel('My secret note')).toHaveCount(0)
     await page.getByText('Write my own').click()
-    await page.getByLabel('My wish').fill('Be happy')
+    await page.getByLabel('My message').fill('Be happy')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await page.goBack()
-    await page.getByRole('button', { name: 'Send a wish' }).click()
-    await expect(page.getByLabel('My wish')).toHaveValue('Be happy')
+    await page.getByRole('button', { name: 'Send a message' }).click()
+    await expect(page.getByLabel('My message')).toHaveValue('Be happy')
     await page.getByRole('button', { name: 'Sending…' }).click()
     await settle('fallback')
-    await expect(says).toContainText('Your wish will pop up on the big screen')
+    await expect(says).toContainText('Your message will pop up on the big screen')
     expect(messages()).toBe(2)
 
     // and if it never gets there, they are told, and nothing they wrote is lost
-    await page.getByRole('button', { name: 'New wish' }).click()
+    await page.getByRole('button', { name: 'New message' }).click()
     await page.getByText('Write my own').click()
-    await expect(page.getByLabel('My wish')).toHaveValue('')
-    await page.getByLabel('My wish').fill('Come and visit us')
+    await expect(page.getByLabel('My message')).toHaveValue('')
+    await page.getByLabel('My message').fill('Come and visit us')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await page.getByRole('button', { name: 'Later' }).click()
     await settle('abort')
     await expect(says).toContainText('That was not sent.')
-    await page.getByRole('button', { name: 'New wish' }).click()
-    await expect(page.getByLabel('My wish')).toHaveValue('Come and visit us')
+    await page.getByRole('button', { name: 'New message' }).click()
+    await expect(page.getByLabel('My message')).toHaveValue('Come and visit us')
     await page.getByRole('button', { name: 'Send to the big screen' }).click()
     await settle('abort')
     await expect(page.getByRole('alert')).toHaveText('That was not sent. Please try again.')
@@ -514,11 +514,11 @@ test.describe('guest phone', () => {
     const answered = page.waitForResponse((r) => r.url().endsWith('/me/messages'))
     answer()
     await answered
-    await expect(page.getByRole('status')).toContainText('Your wish will pop up')
+    await expect(page.getByRole('status')).toContainText('Your message will pop up')
     // long enough for a second step back
     await page.waitForTimeout(900)
     await expect(page).toHaveURL(`/g/${TOKEN}`)
-    await expect(page.getByRole('button', { name: 'New wish' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New message' })).toBeVisible()
   })
 
   test('a selfie fills in colours without being uploaded', async ({ page }) => {
@@ -716,8 +716,8 @@ test.describe('LED wall', () => {
   })
 })
 
-/** The owner's side of the backend: one signed-in user with `count` guestbooks. */
-async function stubOwner(page: Page, count: number, roles: string[] = []) {
+/** The owner's side of the backend: one signed-in user with `count` guestbooks, each with `more`. */
+async function stubOwner(page: Page, count: number, roles: string[] = [], more: object = {}) {
   const posted: { path: string; body: unknown }[] = []
   const messages = [
     {
@@ -736,6 +736,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
     guestCount: 1,
     messageCount: 1,
     createdAt: 0,
+    ...more,
   }
   await page.route(`${API}/**`, (route) => {
     const request = route.request()
@@ -766,6 +767,9 @@ async function stubOwner(page: Page, count: number, roles: string[] = []) {
       [`${events}/5/messages`]: { messages },
       [`${events}/5/delete`]: { deleted: true },
       [`${events}/5/cue`]: { screens: 1 },
+    }
+    if (pathname === `${events}/5/extras`) {
+      data[pathname] = { ...full, extraCount: request.postDataJSON().avatars.length }
     }
     if (/\/guestbook\/admin\/events\/\d+$/.test(pathname) && !(pathname in data)) {
       return route.fulfill({ status: 404, headers, json: { data: { code: 'entity_not_found' } } })
@@ -806,6 +810,40 @@ test.describe('owner', () => {
     expect(await tall(page)).toEqual([])
     await page.setViewportSize({ width: 390, height: 844 })
     await shot(page, 'list-phone', true)
+  })
+
+  test('adds extra characters for atmosphere, and takes them away again', async ({ page }) => {
+    const { posted } = await stubOwner(page, 1, [], { extraCount: 3 })
+    await page.goto('/guestbook/5')
+    const count = page.getByRole('spinbutton', { name: 'How many' })
+    const update = page.getByRole('button', { name: 'Update the screen' })
+    await expect(count).toHaveValue('3')
+    for (const wanted of [12, 0]) {
+      await count.fill(`${wanted}`)
+      await update.click()
+      await expect.poll(() => posted.length).toBe(wanted ? 1 : 2)
+      expect(posted.at(-1)?.path).toBe('/guestbook/admin/events/5/extras')
+      expect((posted.at(-1)?.body as { avatars: unknown[] }).avatars).toHaveLength(wanted)
+      await expect(update).toBeEnabled()
+    }
+    // no more than the server takes
+    await count.fill('99')
+    await count.blur()
+    await expect(count).toHaveValue('40')
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+    expect(await tall(page)).toEqual([])
+  })
+
+  test('says nothing of extras where the server has none', async ({ page }) => {
+    await stubOwner(page, 1)
+    await page.goto('/guestbook/5')
+    await expect(page.getByText('Love you lots')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update the screen' })).toHaveCount(0)
   })
 
   test('manages the one QR code, links and messages, then deletes', async ({ page }) => {

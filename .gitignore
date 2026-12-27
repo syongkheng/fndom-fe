@@ -34,3 +34,6 @@ coverage
 dataset/
 test-results
 playwright-report
+
+# logo design kit, kept on this machine only
+branding/

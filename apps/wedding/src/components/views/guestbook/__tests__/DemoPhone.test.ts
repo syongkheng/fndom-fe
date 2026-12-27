@@ -40,7 +40,7 @@ describe('the demo phone', () => {
     await press('Jump')
     expect(act.mock.calls).toEqual([['say_hi'], ['jump']])
 
-    await press('Send a wish')
+    await press('Send a message')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(party.controls.me?.messages).toHaveLength(1)

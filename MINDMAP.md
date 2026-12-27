@@ -220,7 +220,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     and clears on sign-out. /guestbook redirects here.
 │   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
-│   │     POST /guestbook/admin/events/:id/cue), ModerationList (incl. secret notes, CSV;
+│   │     POST /guestbook/admin/events/:id/cue), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
+│   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), ModerationList (incl. secret notes, CSV;
 │   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
 │   │     outside, `qrcode`), delete.
@@ -278,6 +279,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     notes and the arrow in phone pixels, none over the couple). Both sides lay the room out from (tables, wall
 │     size) alone: a change to that geometry must bump SCENE_VERSION (room.test.ts pins it). render.drawWorld is
 │     shared by wall, demo and phone; drawCalls.test.ts pins what the wall draws, call by call.
+│   EXTRAS: a guest with `nickname` '' is a character the owner added (wallModel.isExtra; a real name can't be
+│   blank). It walks in unannounced (no arch welcome or arrow), has no name tab on wall or phone, never catches the
+│   bouquet, and strolls by itself in WallModel.tick (rest 3–10 s, 2–6 steps of 250 ms; never into a pond or onto or
+│   across the carpet; not while paused or marching; `random` through the constructor for tests). Phones only mirror.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
@@ -305,7 +310,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
 │   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
-│   │         rotate links, CSV export built by the server).
+│   │         extras, rotate links, CSV export built by the server).
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)

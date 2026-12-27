@@ -26,7 +26,7 @@ import {
   type FrameLabels,
 } from './render'
 import { PERSON } from './sprite'
-import type { WallModel } from './wallModel'
+import { isExtra, type WallModel } from './wallModel'
 import { crosses, pixel, type WorldLayout } from './world'
 import { roundBox } from './lettering'
 
@@ -109,6 +109,8 @@ export function writingFor(
     // under their name, where a note with no room above goes
     const foot = y + 2 + OWN_NAME_SIZE * 1.25
     here.set(id, { x, head, chin: down(anchor.chin), foot })
+    // an extra has no name to write, and no real name is left out on its account
+    if (isExtra(actor.guest)) continue
     const body = { x: x - PERSON.half * sprite, y: head, width: PERSON.half * 2 * sprite }
     bodies.set(id, { ...body, height: PERSON.tall * sprite })
     const mine = id === ownId

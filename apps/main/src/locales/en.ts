@@ -60,7 +60,7 @@ export default {
     open: 'Open',
     sites: {
       wedding: {
-        desc: 'A live guestbook: guests’ wishes show on the big screen.',
+        desc: 'A live guestbook: guests’ messages show on the big screen.',
         need: 'Hosts need an account. Guests don’t.',
       },
       budget: {

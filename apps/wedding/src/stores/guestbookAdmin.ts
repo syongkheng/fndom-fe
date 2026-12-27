@@ -10,6 +10,7 @@ import type {
   GuestbookCue,
   GuestbookSummary,
 } from '@/interfaces/Guestbook.model'
+import { character, EVERYONE } from '@/utilities/guestbook/cast'
 
 const ADMIN = ApiRoute.GUESTBOOK.ADMIN
 
@@ -107,6 +108,12 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const rotateJoinLink = () => update(ADMIN.ROTATE_JOIN_LINK)
   const rotateWallKey = () => update(ADMIN.ROTATE_WALL_KEY)
 
+  /** How many extras walk about. Each gets a look here; the server keeps those already there. */
+  const setExtras = (count: number) =>
+    update(ADMIN.EXTRAS, {
+      avatars: Array.from({ length: count }, (_, i) => character(EVERYONE[i % EVERYONE.length])),
+    })
+
   /** Asks every open wall screen to play something, and says how many heard. */
   async function playMoment(cue: GuestbookCue): Promise<number> {
     // one that hangs must not leave the buttons waiting for good
@@ -156,6 +163,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     save,
     rotateJoinLink,
     rotateWallKey,
+    setExtras,
     playMoment,
     remove,
     setHidden,
