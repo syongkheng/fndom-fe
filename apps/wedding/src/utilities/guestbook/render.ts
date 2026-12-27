@@ -452,7 +452,8 @@ export function drawFrame(
   // the notes are placed before the names are drawn: they are see-through, so a name left under one
   // would show among its words
   const quiet = model.state.isPaused || director.holdsNotes
-  const ceiling = notesBelowCouple ? stageMarks.home.y * u : -Infinity
+  // one art pixel under the couple's feet: their art ends just below where they stand
+  const ceiling = notesBelowCouple ? (stageMarks.home.y + 1) * u : -Infinity
   const cards = quiet ? [] : placeCards(ctx, model, anchors, size, obstacles, scale, ceiling)
   const beside = (name: NameTag, box: Box) =>
     Math.abs(name.x - box.x - box.width / 2) >= (name.width + box.width) / 2 ||
