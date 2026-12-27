@@ -101,7 +101,7 @@ test.describe('the demo on the wedding landing page', () => {
     await expect.poll(() => scrolled(page)).toBeGreaterThan(above)
     await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), above)
 
-    await phone.getByRole('button', { name: 'Send a wish' }).click()
+    await phone.getByRole('button', { name: 'Send a message' }).click()
     await expect(phone.getByRole('radio', { name: 'Secret note' })).toBeHidden()
     await ownCardShows(phone)
     // writing does not drag the page along, away from the big screen (measured once the new screen
@@ -114,7 +114,7 @@ test.describe('the demo on the wedding landing page', () => {
     expect(await scrolled(page)).toBe(held)
     await phone.getByRole('textbox').fill('Much love to you both')
     await phone.getByRole('button', { name: 'Send to the big screen' }).click()
-    await expect(says).toContainText('Your wish will pop up')
+    await expect(says).toContainText('Your message will pop up')
     await expect(phone.getByRole('button', { name: /Again in \d+s/ })).toBeDisabled()
 
     await phone.getByRole('button', { name: 'Change my look' }).click()
@@ -164,7 +164,7 @@ test.describe('the demo on the wedding landing page', () => {
     expect(await scrolled(page)).toBe(at)
 
     await dialog.getByRole('button', { name: 'Say hi' }).click()
-    await dialog.getByRole('button', { name: 'Send a wish' }).click()
+    await dialog.getByRole('button', { name: 'Send a message' }).click()
     await dialog.getByText('Write my own').click()
     await dialog.getByRole('textbox').fill('Much love')
     expect(await scrolled(page)).toBe(at)
@@ -247,7 +247,7 @@ test.describe('the demo on the wedding landing page', () => {
         expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
       }
       await fits()
-      await dialog.getByRole('button', { name: 'Send a wish' }).click()
+      await dialog.getByRole('button', { name: 'Send a message' }).click()
       await dialog.getByText('Write my own').click()
       await fits()
       await dialog.getByRole('button', { name: 'Later' }).click()

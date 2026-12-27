@@ -116,4 +116,11 @@ async function submit() {
   font-size: 1rem;
   text-wrap: pretty;
 }
+
+/* on the smallest phones the agreement runs to four lines, so they sit a little closer */
+@media (max-height: 600px) {
+  .step .name-consent {
+    line-height: 1.3;
+  }
+}
 </style>

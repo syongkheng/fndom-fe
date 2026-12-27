@@ -59,7 +59,10 @@ test.describe('wedding site', () => {
     await stubApi(page, false)
     await page.goto('/')
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Your guests’ wishes, live on the big screen' }),
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Your guests’ messages, live on the big screen',
+      }),
     ).toBeVisible()
 
     const popup = page.waitForEvent('popup')
