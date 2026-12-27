@@ -262,7 +262,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 27 December 2026',
+    lastUpdated: 'Last updated: 28 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',

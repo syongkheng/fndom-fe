@@ -262,7 +262,7 @@ export default {
   },
   privacy: {
     title: '隐私政策',
-    lastUpdated: '最后更新：2026 年 12 月 27 日',
+    lastUpdated: '最后更新：2026 年 12 月 28 日',
     summary: {
       title: '简要说明',
       i1: '我们会记录你的 IP 地址（以及基本的浏览器信息），用于统计分析、安全防护和问题排查。',
