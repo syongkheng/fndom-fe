@@ -335,6 +335,7 @@ export default {
         p3: 'Your nickname, avatar and screen messages are shown on a large screen that people at the event can see, and on the phones of other guests who joined the same guestbook. The person who created the guestbook (the organiser) can read, download and remove everything you send, including secret notes, which are never shown on the screen. As the site operator, we can also access everything that is stored.',
         p4: 'We keep this until the organiser deletes it; there is no automatic deletion. A deleted entry is removed from the screen, the organiser page and downloads, but stays in our database until it is erased by hand. To have something removed, ask the organiser. Your phone keeps a key in its browser storage, one for each guestbook you join, so that you return to the same avatar.',
         p5: 'If you create a guestbook, we also store its title, number of tables and settings, linked to your account.',
+        p6: 'The organiser can also play the day back on a screen: your avatar arriving, your nickname and your screen messages, in the order they happened. Secret notes, and anything hidden or removed, are never part of it. For this we also store when each wedding moment was played on the screen, and who caught the bouquet.',
       },
       thirdParty: {
         title: 'Third-party services',
