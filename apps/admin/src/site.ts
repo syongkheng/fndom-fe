@@ -11,6 +11,7 @@ const ANALYTICS: SiteLink = { key: 'analytics', labelKey: 'nav.analytics', path:
 
 /** admin.awense.com: the owner's tools. Nobody else is offered a link to them. */
 export const adminSite: SiteConfig = {
+  brand: 'admin',
   nameKey: 'admin.name',
   useLinks() {
     const { isOwner } = useOwner()

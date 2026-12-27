@@ -4,6 +4,7 @@ import { useApplePayStore } from '@/stores/applepay'
 
 /** budget.awense.com: what you spend. Its two pages link to each other, so the header has no links. */
 export const budgetSite: SiteConfig = {
+  brand: 'budget',
   nameKey: 'budget.name',
   useLinks: () => computed(() => ({ header: [], modules: [] })),
   menu: [{ key: 'privacy', labelKey: 'footer.links.privacy', path: '/privacy' }],

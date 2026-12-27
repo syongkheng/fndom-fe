@@ -57,6 +57,12 @@ describe('navigation on the wedding site', () => {
     document.body.innerHTML = ''
   })
 
+  it("has the wedding site's icon beside its name in the header", async () => {
+    await textOf(TopNavigation)
+
+    expect(wrapper!.get('img.brand-mark').attributes('src')).toBe('/brand/wedding/favicon.svg')
+  })
+
   it('has its name in the header and no modules', async () => {
     const text = await textOf(TopNavigation)
 

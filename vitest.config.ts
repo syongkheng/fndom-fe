@@ -19,7 +19,7 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': here('./packages/shared/src') },
   },
-  // as in the apps' builds: '/awense-logo.png' in a template resolves against this
+  // as in the apps' builds: a root path such as '/marker-icon.png' resolves against this
   publicDir: here('./packages/shared/public'),
   // Don't load the project's .env files under test; components only need a
   // placeholder base URL.

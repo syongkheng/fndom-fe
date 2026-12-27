@@ -19,6 +19,7 @@ const srcPath = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 
 const onAuthChange = vi.fn()
 const site: SiteConfig = {
+  brand: 'main',
   useLinks: () => computed(() => ({ header: [], modules: [] })),
   menu: [],
   tabs: [],

@@ -66,6 +66,12 @@ describe('navigation on the main site', () => {
     document.body.innerHTML = ''
   })
 
+  it("has the main site's icon beside its name in the header", async () => {
+    await textOf(TopNavigation)
+
+    expect(wrapper!.get('img.brand-mark').attributes('src')).toBe('/brand/main/favicon.svg')
+  })
+
   it('offers a signed-out visitor the workbench and the house planner', async () => {
     await textOf(TopNavigation)
 

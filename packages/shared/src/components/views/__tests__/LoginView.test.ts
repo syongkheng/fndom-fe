@@ -3,6 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import { i18n } from '@shared/i18n'
+import { SITE } from '@shared/site'
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }))
 vi.mock('@shared/interceptors/HttpClient', () => ({ default: http }))
@@ -27,7 +28,12 @@ async function submitEmail(email: string) {
   useLayoutStateStore().loginDialog.isVisible = true
   const wrapper = mount(LoginView, {
     attachTo: document.body,
-    global: { plugins: [i18n, ElementPlus], stubs: { transition: false } },
+    global: {
+      plugins: [i18n, ElementPlus],
+      // only the brand matters to the dialog
+      provide: { [SITE as symbol]: { brand: 'wedding' } },
+      stubs: { transition: false },
+    },
   })
   const store = useAuthenticationStore()
   store.form.email = email
@@ -53,6 +59,14 @@ describe('LoginView — email (preflight) step', () => {
     wrapper?.unmount()
     wrapper = undefined
     document.body.innerHTML = ''
+  })
+
+  it("shows the site's own icon beside the name", async () => {
+    http.post.mockResolvedValue({ data: { data: { exist: true } } })
+    const r = await submitEmail('a@b.co')
+    wrapper = r.wrapper
+    const logo = document.querySelector('.login-dialog .dlg-logo')!
+    expect(logo.getAttribute('src')).toBe('/brand/wedding/favicon.svg')
   })
 
   it('moves to the login step when the account exists', async () => {

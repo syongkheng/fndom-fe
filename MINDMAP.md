@@ -39,9 +39,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     router/, components/views/{home,unlock,logs,users,domains,analytics,tools}/, composables/useOwner,
 │   │     stores/{analytics,stepUp}, interceptors/stepUp, utilities/redirect, constants/Roles,
 │   │     interfaces/{analytics,domain,requestLog,user}.model, locales/}
-│   ├── packages/shared  (@fndom/shared)  vite.base.ts, public/ (favicon, logo, map marker), src/{App.vue,
+│   ├── packages/shared  (@fndom/shared)  vite.base.ts, public/ (favicon, brand icons, map marker), src/{App.vue,
 │   │     AppInitializer.vue, i18n.ts, site.ts, router/sharedRoutes.ts, components/, composables/, hooks/,
 │   │     interceptors/, analytics/, stores/, constants/, utilities/, validations/, interfaces/, assets/, locales/}
+│   │     public/brand/<main|house|wedding|budget|admin>/: each site’s B6 rose icons: favicon.ico (tab),
+│   │       apple-touch-icon.png, favicon.svg (header and login), icon-512.png (share image; main has og.png).
+│   │       public/favicon.ico is a copy of main’s
 │   ├── scripts/         assemble-dist.mjs (joins the apps' builds into dist/); tests for it and for vercel.json
 │   ├── Rules: shared never imports @/; the apps never import each other; each package.json names what its own
 │   │     code imports.
@@ -71,8 +74,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │         Keep app chrome below 2000; don't raise Element Plus.
 │
 ├── FIVE SITES, FIVE APPS, ONE DEPLOY
-│   ├── What differs is each app's site.ts (`SiteConfig` from @shared/site: brand name, tagline, header and
-│   │     footer links, menu, phone tabs, onAuthChange). The shared header, menu, footer, tab bar and App.vue
+│   ├── What differs is each app's site.ts (`SiteConfig` from @shared/site: `brand` (the site’s /brand/ icon folder), name,
+│   │     tagline, header and footer links, menu, phone tabs, onAuthChange). The shared header, menu, footer, tab bar and App.vue
 │   │     read it with useSite(), so nothing checks the hostname. Each app has its own locales, routes, index.html.
 │   ├── house.awense.com ("Awense House", apps/house): the house planner. Routes `/` (views/house/HouseHomeView:
 │   │     the planner, or what it is on a first visit, public), /about (same view, always the explanation),
@@ -158,7 +161,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     `house.landing.*`.
 │   ├── Scroll: LandingPage jumps to the top when you sign in on it, so the tool opens at its top.
 │   └── Meta: each app's index.html has description, og:* and twitter:card (English; og:image is
-│         https://<host>/awense-logo.png). No og:url or canonical.
+│         https://<host>/brand/<app>/icon-512.png, main’s is /brand/main/og.png). No og:url or canonical. Each also
+│         links its own /brand/<app>/favicon.ico and apple-touch-icon.png (scripts/__tests__/brand.test.ts; a
+│         missing /brand file answers 200 with a page, so check the file, not the status).
 │
 ├── ROUTER (apps/<site>/src/router/index.ts + packages/shared/src/router/sharedRoutes.ts: /profile, /privacy, /404)
 │   │
@@ -496,7 +501,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         standardised toast surface — call useToast() from anywhere
 │   │         instead of ElMessage or a bespoke per-feature toast component
 │   ├── navigations/  — what each one links to comes from the site's config (see FIVE SITES)
-│   │   ├── TopNavigation.vue      — 64px sticky header: SVG mark + mono AWENSE wordmark, primary
+│   │   ├── TopNavigation.vue      — 64px sticky header: the site’s rose (/brand/<brand>/favicon.svg) + mono AWENSE wordmark, primary
 │   │   │     links (none on the house, wedding and budget sites; Workbench, House, then Budget + Camera when signed in; Logs, Users, Analytics for the owner on admin),
 │   │   │     EN/中 toggle,
 │   │   │     SVG theme toggle, login/profile, hamburger (≤960px, every width with menuAlways; tab bar stays

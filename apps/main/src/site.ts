@@ -12,6 +12,7 @@ const CAMERA: SiteLink = { key: 'camera', labelKey: 'nav.camera', path: '/camera
 
 /** awense.com */
 export const mainSite: SiteConfig = {
+  brand: 'main',
   taglineKey: 'footer.tagline',
   useLinks() {
     const { isAuthenticated } = storeToRefs(useAuthenticationStore())
