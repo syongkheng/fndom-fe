@@ -22,6 +22,8 @@ export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say
 export type GuestbookMoment = (typeof MOMENTS)[number]
 /** What the owner can ask of the wall: a moment, the evening lights, or stop. */
 export type GuestbookCue = GuestbookMoment | 'lights' | 'stop'
+/** What a screen says it has played, for the replay: the lights as they were left. */
+export type GuestbookPlayedCue = GuestbookMoment | 'lights_on' | 'lights_off' | 'stop'
 
 /**
  * A message choice the owner picked: a ready-made one by id (`WISH_TEMPLATES`), or their own words in

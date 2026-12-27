@@ -866,6 +866,27 @@ test.describe('LED wall', () => {
     })
   }
 
+  test('tells the server what it plays', async ({ page }) => {
+    const heard: { type: string }[] = []
+    await page.routeWebSocket(/guestbook\/ws\/wall/, (ws) => {
+      ws.onMessage((data) => {
+        const frame = JSON.parse(String(data))
+        heard.push(frame)
+        if (frame.type !== 'auth') return
+        const snapshot = { ...event, guests: [], messages: [] }
+        ws.send(JSON.stringify({ type: 'snapshot', ...snapshot }))
+        ws.send(JSON.stringify({ type: 'cue', cue: 'kiss' }))
+      })
+    })
+    await page.goto('/guestbook/wall#key')
+    await expect.poll(() => heard.filter((f) => f.type === 'played').length).toBe(1)
+    await page.keyboard.press('5')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => heard.filter((f) => f.type === 'played'))
+      .toMatchObject([{ cue: 'kiss' }, { cue: 'cake' }, { cue: 'stop' }])
+  })
+
   test('asks for the link again without a key', async ({ page }) => {
     await page.goto('/guestbook/wall')
     await expect(page.getByRole('status')).toContainText('missing or out of date')

@@ -8,6 +8,7 @@ import { MOMENTS } from '@/constants/Guestbook'
 import type {
   GuestbookCue,
   GuestbookMoment,
+  GuestbookPlayedCue,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
@@ -28,6 +29,8 @@ const FRAME_MS = 1000 / 30
 const CONTROLS_MS = 3000
 /** With more than this still waiting to leave, the next report is left for later. */
 const REPORT_BACKLOG = 32 * 1024
+/** Far more than a wedding's worth of moments, for a screen that stays cut off. */
+const UNTOLD_MAX = 200
 
 /** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
 type Command = GuestbookCue | 'all'
@@ -88,6 +91,12 @@ let reportTimer: ReturnType<typeof setInterval> | undefined
 const reporter = createSceneReporter()
 /** Sent on every connection of this page, so that it can take the lead back after a drop. */
 const screenId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+/** Played here and not yet told to the server, which keeps it all for the replay. */
+let untold: { cue: GuestbookPlayedCue; catcher?: number; at: number }[] = []
+/** The server has sent the picture on this connection, so it is listening. */
+let listening = false
+/** The director as last looked at, to tell what it has played since. */
+let seen = { serial: 0, stops: 0, evening: false }
 
 /** Chinese fonts arrive in slices, only when asked for by the characters that need them. */
 function loadFonts(text: string) {
@@ -99,6 +108,8 @@ function receive(message: GuestbookWallServerMessage) {
   model.apply(message)
   if (message.type === 'snapshot') {
     ready.value = true
+    listening = true
+    tell()
     // said again now: the server drops a flick made while this snapshot was on its way
     saySwitch()
     loadFonts(
@@ -135,6 +146,7 @@ const socket = createGuestbookSocket<GuestbookWallServerMessage>({
     if (s === 'open') return
     asked = false
     followed.value = true
+    listening = false
   },
   onRefused: () => (refused.value = true),
 })
@@ -219,6 +231,33 @@ function loop(now: number) {
 function sync() {
   playing.value = model.director.moment
   evening.value = model.director.evening
+  record()
+}
+
+/** Whatever it was asked by, what the director has done since last time is noted. */
+function record() {
+  const { serial, stops, evening, moment, catcher } = model.director
+  if (serial !== seen.serial && moment) note(moment, catcher)
+  if (stops !== seen.stops) note('stop')
+  if (evening !== seen.evening) note(evening ? 'lights_on' : 'lights_off')
+  seen = { serial, stops, evening }
+}
+
+function note(cue: GuestbookPlayedCue, catcher: number | null = null) {
+  // nothing of a demo is kept
+  if (demo.value) return
+  untold.push({ cue, ...(catcher !== null && { catcher }), at: Date.now() })
+  if (untold.length > UNTOLD_MAX) untold.shift()
+  tell()
+}
+
+/** Sends what has not gone yet, each with how long ago it was. */
+function tell() {
+  while (listening && untold.length) {
+    const { at, ...played } = untold[0]!
+    if (!socket.send({ type: 'played', ...played, ago: Math.max(0, Date.now() - at) })) return
+    untold.shift()
+  }
 }
 
 /** Picked here at the screen: it stays on this screen and nothing is sent. */
@@ -274,6 +313,9 @@ function start() {
   model = new WallModel()
   refused.value = false
   ready.value = false
+  listening = false
+  untold = []
+  seen = { serial: 0, stops: 0, evening: false }
   if (demo.value) {
     const list = (path: string) => (tm(path) as string[]).map((entry) => rt(entry))
     const tables = Number(route.query.tables) || 12

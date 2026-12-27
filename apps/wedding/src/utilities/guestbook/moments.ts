@@ -21,6 +21,8 @@ export class Director {
   elapsed = 0
   /** Counts moments started, so a screen can tell one playing from the next. */
   serial = 0
+  /** Counts moments cut short by hand. */
+  stops = 0
   /** The lights, switched by hand. The finale brings its own evening. */
   evening = false
   /** How far into evening it is now, 0 to 1. */
@@ -52,8 +54,10 @@ export class Director {
     // a newer server may know moments this screen does not
     if (cue !== 'stop' && !(MOMENTS as readonly string[]).includes(cue)) return
     this.queue = []
-    if (cue === 'stop') this.moment = null
-    else this.start(cue, guests, random)
+    if (cue === 'stop') {
+      if (this.moment) this.stops++
+      this.moment = null
+    } else this.start(cue, guests, random)
   }
 
   /** The whole day, one moment after another. */

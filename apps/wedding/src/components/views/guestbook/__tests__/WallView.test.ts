@@ -1,14 +1,28 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
+import { character, EVERYONE } from '@/utilities/guestbook/cast'
 import { WallModel } from '@/utilities/guestbook/wallModel'
 
-const { server } = vi.hoisted(() => ({ server: { send: (_: unknown) => {} } }))
+const { server } = vi.hoisted(() => ({
+  server: {
+    send: (_: unknown) => {},
+    drop: () => {},
+    /** What the screen has sent, while it could. */
+    heard: [] as Record<string, unknown>[],
+    open: true,
+  },
+}))
 vi.mock('@/utilities/guestbook/socket', () => ({
-  createGuestbookSocket: (options: { onMessage: (m: unknown) => void }) => {
+  createGuestbookSocket: (options: {
+    onMessage: (m: unknown) => void
+    onStatus: (status: string) => void
+  }) => {
     server.send = options.onMessage
-    return { connect: vi.fn(), close: vi.fn(), send: vi.fn() }
+    server.drop = () => options.onStatus('reconnecting')
+    const send = (frame: Record<string, unknown>) => server.open && !!server.heard.push(frame)
+    return { connect: vi.fn(), close: vi.fn(), send }
   },
 }))
 
@@ -24,7 +38,83 @@ const snapshot = {
   messages: [],
 }
 
+const wall = async (at: string) => {
+  HTMLCanvasElement.prototype.getContext = () => null
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/guestbook/wall', component: WallView }],
+  })
+  await router.push(`/guestbook/wall${at}`)
+  const wrapper = mount(WallView, { global: { plugins: [router, i18n] } })
+  await flushPromises()
+  return wrapper
+}
+
+const press = async (key: string, more: KeyboardEventInit = {}) => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key, ...more }))
+  await flushPromises()
+}
+
 describe('WallView', () => {
+  beforeEach(() => {
+    server.heard = []
+    server.open = true
+  })
+
+  it('tells the server what it plays, however it was asked, and later what it could not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const wrapper = await wall('#key')
+    server.send(snapshot)
+    const played = () => server.heard.filter((frame) => frame.type === 'played')
+    const at = (cue: string, ago = 0) => ({ type: 'played', cue, ago })
+
+    await press('5')
+    server.send({ type: 'cue', cue: 'kiss' })
+    await press('l')
+    await press('l')
+    await press('s')
+    // nothing was left to stop
+    await press('s')
+    expect(played()).toEqual([
+      at('cake'),
+      at('kiss'),
+      at('lights_on'),
+      at('lights_off'),
+      at('stop'),
+    ])
+
+    // cut off: kept, with when, until the picture arrives again
+    server.heard = []
+    server.open = false
+    server.drop()
+    await press('2')
+    vi.advanceTimersByTime(60_000)
+    await press('l')
+    server.open = true
+    expect(played()).toEqual([])
+    server.send(snapshot)
+    expect(played()).toEqual([at('rings', 60_000), at('lights_on')])
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('keeps nothing of a demo', async () => {
+    const wrapper = await wall('?demo')
+    await press('5')
+    await press('l')
+    expect(server.heard.filter((frame) => frame.type === 'played')).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('names who caught the bouquet', async () => {
+    const wrapper = await wall('#key')
+    const guest = { id: 7, nickname: 'May', avatar: character(EVERYONE[0]!) }
+    server.send({ ...snapshot, guests: [guest] })
+    await press('7')
+    expect(server.heard.at(-1)).toMatchObject({ cue: 'bouquet', catcher: 7 })
+    wrapper.unmount()
+  })
+
   it('fits the new model to the screen again after the wall link changes', async () => {
     const fit = vi.spyOn(WallModel.prototype, 'setFloor')
     HTMLCanvasElement.prototype.getContext = () => null
