@@ -1139,8 +1139,10 @@ test.describe('owner', () => {
     const time = (day: number, second: number) => new Date(2027, 5, day, 18, 0, second).getTime()
     const guests = [1, 2, 3, 4].map((id) => ({ id, nickname: `Guest ${id}`, avatar }))
     let fetched = 0
+    let offline = false
     await page.route(`${API}/guestbook/admin/events/5/replay`, (route) => {
       fetched++
+      if (offline) return route.abort()
       return route.fulfill({
         headers: {
           'access-control-allow-origin': new URL(page.url()).origin,
@@ -1191,6 +1193,14 @@ test.describe('owner', () => {
     await page.mouse.move(300, 200)
     await day.selectOption({ index: 1 })
     await expect.poll(passed).toBeGreaterThan(200)
+    // with no network, what was fetched before starts over instead of giving way to an error
+    offline = true
+    await press('Pause')
+    const before = fetched
+    await press('Start again')
+    await expect.poll(() => fetched).toBeGreaterThan(before)
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    await expect(page.getByText('We could not load the replay.')).toHaveCount(0)
     await shot(page, 'replay-controls')
     await page.mouse.move(300, 250)
     await page.getByRole('link', { name: 'Back to the guestbook' }).click()

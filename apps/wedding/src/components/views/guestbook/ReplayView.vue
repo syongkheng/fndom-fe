@@ -62,7 +62,8 @@ function start() {
 
 /**
  * Fetches the day and plays it from the start. Every start fetches anew, so that what has been hidden
- * or removed since is not played again. The screen stays up meanwhile.
+ * or removed since is not played again. The screen stays up meanwhile, and on a weak network what was
+ * fetched before plays again.
  */
 async function load() {
   if (state.value !== 'ready') state.value = 'loading'
@@ -77,7 +78,8 @@ async function load() {
     start()
     state.value = 'ready'
   } catch {
-    state.value = 'failed'
+    if (state.value === 'ready') start()
+    else state.value = 'failed'
   }
 }
 watch(
