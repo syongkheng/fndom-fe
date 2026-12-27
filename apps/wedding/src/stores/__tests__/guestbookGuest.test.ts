@@ -183,6 +183,19 @@ describe('guestbook guest store', () => {
     store.disconnect()
   })
 
+  it('takes a change of the message choices as it happens', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    const event = { title: 'T', tableCount: 2, isOpen: true, isPaused: false }
+    wire.receive({ type: 'event_updated', ...event, wishes: [{ id: 'baby' }] })
+    expect(store.me?.event.wishes).toEqual([{ id: 'baby' }])
+    wire.receive({ type: 'event_updated', ...event, wishes: null })
+    expect(store.me?.event.wishes).toBeNull()
+    store.disconnect()
+  })
+
   it('says that a secret note is kept for a while, or until they show their wish', async () => {
     vi.useFakeTimers()
     store_({ 5: session('tok') })

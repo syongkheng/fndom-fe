@@ -6,6 +6,7 @@ import PageBackButton from '@shared/components/common/PageBackButton.vue'
 import { useToast } from '@shared/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
+import ChoicesPanel from './ChoicesPanel.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import ExtrasPanel from './ExtrasPanel.vue'
 import ModerationList from './ModerationList.vue'
@@ -84,6 +85,7 @@ watch(
       <ExtrasPanel />
       <ModerationList />
       <SessionSettings />
+      <ChoicesPanel />
       <SessionLinks />
       <section class="bp-panel danger">
         <h2>{{ t('guestbook.admin.dangerHeading') }}</h2>

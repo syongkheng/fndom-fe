@@ -92,8 +92,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         // anything that changed while we were away
         void refresh()
       } else if (message.type === 'event_updated') {
-        const { title, tableCount, isOpen, isPaused } = message
-        me.value.event = { title, tableCount, isOpen, isPaused }
+        const { title, tableCount, isOpen, isPaused, wishes } = message
+        me.value.event = { title, tableCount, isOpen, isPaused, wishes }
       } else if (message.type === 'cue') {
         showMoment(message.cue)
       } else if (message.type.startsWith('room')) {

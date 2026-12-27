@@ -30,8 +30,12 @@ const avatar = {
 }
 const event = { title: 'Mei & Jun', tableCount: 12, isOpen: true, isPaused: false }
 
-/** A small stand-in for the guestbook backend; records what the phone sends. */
-async function stubApi(page: Page) {
+/**
+ * A small stand-in for the guestbook backend; records what the phone sends. `changes` are the
+ * guestbook's own settings.
+ */
+async function stubApi(page: Page, changes: object = {}) {
+  const book = { ...event, ...changes }
   const sent: { path: string; body?: unknown }[] = []
   const frames: unknown[] = []
   const urls: string[] = []
@@ -64,12 +68,12 @@ async function stubApi(page: Page) {
     if (pathname === `/guestbook/join/${TOKEN}`) {
       if (request.method() === 'GET') {
         return reply({
-          ...event,
+          ...book,
           guestbookId: 5,
           maxMessagesPerGuest: 3,
         })
       }
-      const joined = { guestbookId: 5, guest: { id: 1, ...body }, event }
+      const joined = { guestbookId: 5, guest: { id: 1, ...body }, event: book }
       me = { ...joined, messages: [], messagesRemaining: 3, secretNotesRemaining: 3 }
       return reply({ ...me, guestToken: 'b'.repeat(48) })
     }
@@ -232,6 +236,48 @@ test.describe('guest phone', () => {
   for (const locale of ['en-US', 'zh-CN']) {
     test.describe(`in ${locale}`, () => {
       test.use({ locale })
+
+      test('fits the six longest choices on a small screen', async ({ page }) => {
+        // as long as an owner's words may be, in each language
+        const wishes = [
+          ['Congratulations to both!', '祝你们永远幸福快乐呀！'],
+          ['Wishing you a happy life', '愿你们白头到老恩爱长久'],
+          ['May your love grow daily', '新婚大喜早生贵子啦哈！'],
+          ['Endless joy to you both!', '天作之合真是太般配啦！'],
+          ['A lifetime of happiness!', '执子之手与子偕老祝福！'],
+          ['We love you so very much', '甜甜蜜蜜和和美美一辈子'],
+        ].map(([en, zh]) => ({ icon: 'love', en: en!.slice(0, 24), zh: [...zh!].slice(0, 10).join('') }))
+        await stubApi(page, { wishes })
+        await page.setViewportSize({ width: 320, height: 568 })
+        await page.goto(`/g/${TOKEN}`)
+        await page.locator('.cast button').first().click()
+        await page.getByRole('textbox').fill('Grandma Lim')
+        await page.getByRole('checkbox').check()
+        await page.locator('button[type=submit]').click()
+        await page.locator('.step-bar button[type=button]').click()
+        await expect(page.getByRole('radio')).toHaveCount(8)
+        for (const [width, height] of [
+          [320, 568],
+          [375, 553],
+          [390, 664],
+        ]) {
+          await page.setViewportSize({ width: width!, height: height! })
+          await shot(page, `guest-wish-longest-${width}x${height}-${locale}`)
+          const over = await page.evaluate(() => {
+            const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement
+            return [scrollWidth - clientWidth, scrollHeight - clientHeight]
+          })
+          expect(over, `${width}×${height}`).toEqual([0, 0])
+          const cut = await page
+            .locator('.wish')
+            .evaluateAll((els) =>
+              els
+                .filter((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)
+                .map((el) => el.textContent?.trim()),
+            )
+          expect(cut, `${width}×${height}`).toEqual([])
+        }
+      })
 
       // the last two are an iPhone and an iPhone SE with Safari's own bars showing
       for (const [width, height] of [
@@ -461,6 +507,37 @@ test.describe('guest phone', () => {
     await expect(page.getByRole('radio', { name: 'Congrats to you both!' })).toBeChecked()
     await page.getByText('Secret note', { exact: true }).click()
     await expect(page.getByLabel('My secret note')).toHaveValue('')
+  })
+
+  test('offers the choices of the owner, as the owner changes them', async ({ page }) => {
+    const wishes = [{ id: 'sweet' }, { icon: 'hi', zh: '常回家看看' }, { icon: 'love', en: 'Yay' }]
+    const { sent, tell } = await stubApi(page, { wishes })
+    await page.goto(`/g/${TOKEN}`)
+    await join(page, 'May')
+    const cards = page.locator('.wish span')
+    // one without English words is shown in Chinese
+    await expect(cards).toHaveText([
+      'Sweet life always!',
+      '常回家看看',
+      'Yay',
+      'Write my own',
+      'Secret note',
+    ])
+    await page.locator('.wish', { hasText: 'Yay' }).click()
+    // a change that keeps their card leaves it chosen; one that drops it chooses again
+    tell({ type: 'event_updated', ...event, wishes: [{ id: 'baby' }, { icon: 'love', en: 'Yay' }] })
+    await expect(cards).toHaveCount(4)
+    await expect(page.getByRole('radio', { name: 'Yay' })).toBeChecked()
+    tell({ type: 'event_updated', ...event, wishes: [{ id: 'baby' }, { id: 'from-the-future' }] })
+    await expect(cards).toHaveText(['Baby soon, please!', 'Write my own', 'Secret note'])
+    await expect(page.getByRole('radio', { name: 'Baby soon, please!' })).toBeChecked()
+    await page.getByRole('button', { name: 'Send to the big screen' }).click()
+    await expect(page.getByRole('button', { name: 'New message' })).toBeVisible()
+    expect(sent.at(-1)?.body).toEqual({ publicText: 'Baby soon, please!', privateText: '' })
+    // the standard six again
+    tell({ type: 'event_updated', ...event, wishes: null })
+    await page.getByRole('button', { name: 'New message' }).click()
+    await expect(cards).toHaveCount(8)
   })
 
   test('keeps what they have begun to write until it is sent', async ({ page }) => {
@@ -829,6 +906,9 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
     if (request.method() === 'POST' && pathname.startsWith('/guestbook/'))
       posted.push({ path: pathname, body: request.postDataJSON() })
     const events = '/guestbook/admin/events'
+    // what is saved stays saved
+    if (request.method() === 'POST' && pathname === `${events}/5`)
+      Object.assign(book, request.postDataJSON())
     const full = { ...book, joinToken: TOKEN, wallKey: 'c'.repeat(48) }
     const data: Record<string, unknown> = {
       '/auth/verification': { exist: true, roles, username: 'demo' },
@@ -918,11 +998,83 @@ test.describe('owner', () => {
     expect(await tall(page)).toEqual([])
   })
 
-  test('says nothing of extras where the server has none', async ({ page }) => {
+  test('says nothing of extras or choices where the server has none', async ({ page }) => {
     await stubOwner(page, 1)
     await page.goto('/guestbook/5')
     await expect(page.getByText('Love you lots')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Update the screen' })).toHaveCount(0)
+    await expect(page.locator('summary', { hasText: 'Message choices' })).toHaveCount(0)
+  })
+
+  test('chooses the message choices, and goes back to the standard six', async ({ page }) => {
+    const { posted } = await stubOwner(page, 1, [], { wishes: null })
+    await page.goto('/guestbook/5')
+    const fold = page.locator('summary', { hasText: 'Message choices' })
+    await fold.click()
+    const panel = page.locator('.choices')
+    const save = panel.getByRole('button', { name: 'Save' })
+    const add = panel.getByRole('button', { name: 'Add', exact: true })
+    const baby = panel.getByRole('checkbox', { name: /Baby soon/ })
+    await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(6)
+    await expect(panel).toContainText('6 of 6 chosen')
+    // a seventh waits until one is unticked, and says why
+    await expect(baby).toBeDisabled()
+    await expect(add).toBeDisabled()
+    await expect(panel).toContainText('6 is the most a phone fits')
+    await expect(save).toBeDisabled()
+
+    await panel.getByRole('checkbox', { name: /Cheers/ }).uncheck()
+    await add.click()
+    await expect(panel.getByRole('alert')).toContainText('Write it in English')
+    await panel.getByLabel(/In English/).fill('x'.repeat(25))
+    await add.click()
+    await expect(panel.getByRole('alert')).toContainText('at most 24 letters')
+    await panel.getByLabel(/In English/).fill('Bon voyage!')
+    await panel.getByLabel(/In Chinese/).fill('一路顺风！')
+    await panel.getByRole('radio', { name: 'Waving hand' }).check()
+    await add.click()
+    await expect(panel).toContainText('Bon voyage! · 一路顺风！')
+    await expect(panel.getByLabel(/In English/)).toHaveValue('')
+    await expect(panel).toContainText('Not saved yet.')
+    await save.click()
+    await expect(page.getByText('Saved')).toBeVisible()
+    expect(posted.at(-1)).toEqual({
+      path: '/guestbook/admin/events/5',
+      body: {
+        wishes: [
+          { id: 'congrats' },
+          { id: 'ever' },
+          { id: 'love' },
+          { id: 'lovely' },
+          { id: 'best' },
+          { icon: 'hi', en: 'Bon voyage!', zh: '一路顺风！' },
+        ],
+      },
+    })
+    await expect(save).toBeDisabled()
+    await shot(page, 'choices-desktop', true)
+    expect(await tall(page)).toEqual([])
+
+    // nothing to save with nothing ticked
+    const ticked = panel.getByRole('checkbox', { checked: true })
+    while (await ticked.count()) await ticked.first().click()
+    await panel.getByRole('button', { name: /^Remove/ }).click()
+    await expect(panel).toContainText('Choose at least one.')
+    await expect(save).toBeDisabled()
+    await panel.getByRole('button', { name: 'Use the standard six' }).click()
+    await expect.poll(() => posted.at(-1)?.body).toEqual({ wishes: null })
+    await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(6)
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    await panel.getByLabel(/In English/).fill('Congratulations to both!')
+    await panel.getByRole('checkbox', { name: /Cheers/ }).uncheck()
+    await add.click()
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+    expect(await tall(page)).toEqual([])
+    await shot(page, 'choices-320', true)
   })
 
   test('manages the one QR code, links and messages, then deletes', async ({ page }) => {

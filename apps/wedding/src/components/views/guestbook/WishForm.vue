@@ -1,24 +1,34 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH, WISHES } from '@/constants/Guestbook'
+import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
 import { useGuestControls } from '@/stores/guestControls'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
+import { isTemplate, wishCards, type ReadyWords } from '@/utilities/guestbook/wishes'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
 
+/** More letters than this can take three lines on a narrow phone. */
+const LONG_CARD = 16
+
 /**
- * One card is chosen, and that is what is sent. It is a wish to begin with, so that one tap sends it;
+ * One card is chosen, and that is what is sent. It is a message to begin with, so that one tap sends it;
  * writing something is for those who want to. `noteOnly` asks for nothing but a secret note to the
  * couple, as soon as a guest has joined.
  */
 const props = defineProps<{ noteOnly?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useGuestControls()
 
+const readyWords: ReadyWords = (id, language) =>
+  t(`guestbook.wish.ready.${id}`, {}, { locale: language })
 const ready = computed(() =>
-  WISHES.map((icon) => ({ icon, text: t(`guestbook.wish.ready.${icon}`) })),
+  wishCards(store.me?.event.wishes, locale.value === 'zh' ? 'zh' : 'en', readyWords),
+)
+/** The owner's own words can be longer than the ready-made ones, so all the cards are set smaller. */
+const long = computed(() =>
+  ready.value.some(({ id, text }) => !isTemplate(id) && textLength(text) > LONG_CARD),
 )
 /** What may still be sent. An older server counts both kinds together. */
 const allowed = computed(() => {
@@ -30,27 +40,28 @@ const cards = computed(() => {
   const noSecret = allowed.value.secret <= 0
   return [
     ...ready.value.map((card) => ({ ...card, off: noScreen })),
-    { icon: 'own' as const, text: t('guestbook.wish.own'), off: noScreen },
+    { id: 'own', icon: 'own' as const, text: t('guestbook.wish.own'), off: noScreen },
     {
+      id: 'secret',
       icon: 'secret' as const,
       text: t(`guestbook.wish.${noSecret ? 'secretGone' : 'secret'}`),
       off: noSecret,
     },
   ]
 })
-type Choice = (typeof WISHES)[number] | 'own' | 'secret'
 
-/** Whatever they had begun to write, or else a wish not sent yet: of what may still go. */
-function firstChoice(): Choice {
+/** Whatever they had begun to write, or else a message not sent yet: of what may still go. */
+function firstChoice(): string {
   const { screen, secret } = allowed.value
   if (props.noteOnly) return 'secret'
   if (screen > 0 && !isBlank(store.drafts.own)) return 'own'
   if (secret > 0 && !isBlank(store.drafts.secret)) return 'secret'
   if (screen <= 0) return 'secret'
   const sent = store.me?.messages.map((m) => m.publicText)
-  return ready.value.find(({ text }) => !sent?.includes(text))?.icon ?? 'own'
+  const unsent = ready.value.find(({ texts }) => !texts.some((text) => sent?.includes(text)))
+  return unsent?.id ?? 'own'
 }
-const choice = ref<Choice>(firstChoice())
+const choice = ref(firstChoice())
 const isSecret = computed(() => choice.value === 'secret')
 /** What they write themselves, if that is what they have chosen. */
 const written = computed(() =>
@@ -61,7 +72,7 @@ const draft = computed({
   set: (text) => written.value && (store.drafts[written.value] = text),
 })
 const words = computed(() =>
-  (ready.value.find(({ icon }) => icon === choice.value)?.text ?? draft.value).trim(),
+  (ready.value.find(({ id }) => id === choice.value)?.text ?? draft.value).trim(),
 )
 /** Their note has only just gone: the character says so, until they pick something. */
 const justNoted = !props.noteOnly && store.outcome === 'kept'
@@ -84,9 +95,9 @@ const field = ref<{ focus: () => void } | null>(null)
 /** A tap goes straight on to writing; the arrow keys may only be passing by. */
 const tapping = ref(false)
 watch(choice, () => tapping.value && field.value?.focus(), { flush: 'post' })
-// the last of a kind has been sent
+// their card may be gone: the owner changes the choices, or the last of a kind has been sent
 watch(cards, (now) => {
-  if (now.some((card) => card.icon === choice.value && !card.off)) return
+  if (now.some((card) => card.id === choice.value && !card.off)) return
   // not a tap of theirs: the keyboard stays down
   tapping.value = false
   choice.value = firstChoice()
@@ -156,20 +167,26 @@ function putOff() {
       <div v-if="noteOnly" class="step-ask">
         <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.noteTitle') }}</h2>
       </div>
-      <fieldset v-else class="wishes" @pointerdown="tapping = true" @keydown="tapping = false">
+      <fieldset
+        v-else
+        class="wishes"
+        :class="{ 'is-long': long }"
+        @pointerdown="tapping = true"
+        @keydown="tapping = false"
+      >
         <legend class="step-ask">
           <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.title') }}</h2>
           <p v-if="allowed.screen <= 0" class="step-note">{{ t('guestbook.wish.noMore') }}</p>
         </legend>
         <label
-          v-for="{ icon, text, off } in cards"
-          :key="icon"
+          v-for="card in cards"
+          :key="card.id"
           class="wish"
-          :class="{ 'is-chosen': choice === icon, 'is-off': off }"
+          :class="{ 'is-chosen': choice === card.id, 'is-off': card.off }"
         >
-          <input v-model="choice" type="radio" name="wish" :value="icon" :disabled="off" />
-          <PixelIcon :name="icon" />
-          <span>{{ text }}</span>
+          <input v-model="choice" type="radio" name="wish" :value="card.id" :disabled="card.off" />
+          <PixelIcon :name="card.icon" />
+          <span>{{ card.text }}</span>
         </label>
       </fieldset>
 
@@ -251,6 +268,22 @@ function putOff() {
   touch-action: manipulation;
 }
 
+/* so that six of the longest still fit one screen */
+.is-long .wish {
+  gap: 4px;
+  padding: 2px 4px;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+
+.is-long .wish svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
 .wish.is-chosen {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
@@ -320,6 +353,12 @@ function putOff() {
   .wish svg {
     width: 28px;
     height: 28px;
+  }
+
+  .is-long .wish {
+    padding: 1px 3px;
+    font-size: 0.875rem;
+    line-height: 1.15;
   }
 }
 </style>

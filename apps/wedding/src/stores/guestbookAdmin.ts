@@ -9,12 +9,20 @@ import type {
   GuestbookAdminMessage,
   GuestbookCue,
   GuestbookSummary,
+  GuestbookWish,
 } from '@/interfaces/Guestbook.model'
 import { character, EVERYONE } from '@/utilities/guestbook/cast'
 
 const ADMIN = ApiRoute.GUESTBOOK.ADMIN
 
-type Changes = { title?: string; tableCount?: number; isOpen?: boolean; isPaused?: boolean }
+type Changes = {
+  title?: string
+  tableCount?: number
+  isOpen?: boolean
+  isPaused?: boolean
+  /** Null is the standard six. */
+  wishes?: GuestbookWish[] | null
+}
 
 const CUE_TIMEOUT_MS = 10_000
 

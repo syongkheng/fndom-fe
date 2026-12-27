@@ -23,11 +23,19 @@ export type GuestbookMoment = (typeof MOMENTS)[number]
 /** What the owner can ask of the wall: a moment, the evening lights, or stop. */
 export type GuestbookCue = GuestbookMoment | 'lights' | 'stop'
 
+/**
+ * A message choice the owner picked: a ready-made one by id (`WISH_TEMPLATES`), or their own words in
+ * English, Chinese or both, with an icon.
+ */
+export type GuestbookWish = { id: string } | { icon: string; en?: string; zh?: string }
+
 export interface GuestbookState {
   title: string
   tableCount: number
   isOpen: boolean
   isPaused: boolean
+  /** The owner's message choices, null for the standard ones; absent from a server without them. */
+  wishes?: GuestbookWish[] | null
 }
 
 export interface GuestbookPublicEvent extends GuestbookState {

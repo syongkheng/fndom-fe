@@ -6,6 +6,10 @@ import {
   HAIR_PALETTE,
   PUBLIC_TEXT_MAX_LENGTH,
   SKIN_PALETTE,
+  WISH_EN_MAX_LENGTH,
+  WISH_ICONS,
+  WISH_TEMPLATES,
+  WISH_ZH_MAX_LENGTH,
   WISHES,
 } from '@/constants/Guestbook'
 import en from '@/locales/en'
@@ -564,20 +568,32 @@ describe('the ready-made characters', () => {
 })
 
 describe('the ready-made wishes', () => {
-  it('have words in both languages, short enough for the screen', () => {
-    for (const locale of [en, zh]) {
-      const texts = WISHES.map((wish) => locale.guestbook.wish.ready[wish])
-      expect(new Set(texts).size).toBe(WISHES.length)
+  const templates = Object.keys(WISH_TEMPLATES) as (keyof typeof WISH_TEMPLATES)[]
+
+  it('have words in both languages, no longer than an owner may write', () => {
+    for (const [locale, most] of [
+      [en, WISH_EN_MAX_LENGTH],
+      [zh, WISH_ZH_MAX_LENGTH],
+    ] as const) {
+      const texts = templates.map((wish) => locale.guestbook.wish.ready[wish])
+      expect(new Set(texts).size).toBe(templates.length)
+      expect(most).toBeLessThanOrEqual(PUBLIC_TEXT_MAX_LENGTH)
       for (const text of texts) {
         expect(isBlank(text)).toBe(false)
-        expect(textLength(text)).toBeLessThanOrEqual(PUBLIC_TEXT_MAX_LENGTH)
+        expect(textLength(text), text).toBeLessThanOrEqual(most)
       }
     }
   })
 
+  it('begin with a standard six among them', () => {
+    expect(templates).toEqual(expect.arrayContaining([...WISHES]))
+    expect(templates).not.toContain('own')
+    expect(templates).not.toContain('secret')
+  })
+
   it('have a picture each, inside its own grid', () => {
-    const others: IconName[] = ['own', 'secret', 'hi', 'jump', 'arrow', 'wish']
-    for (const name of [...WISHES, ...others]) {
+    const others: IconName[] = ['own', 'secret', 'jump', 'arrow']
+    for (const name of new Set([...Object.values(WISH_TEMPLATES), ...WISH_ICONS, ...others])) {
       const pixels = iconPixels(name)
       expect(pixels.length, name).toBeGreaterThan(5)
       for (const p of pixels) {
