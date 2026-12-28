@@ -644,6 +644,8 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   width: 25%;
+  /* the screen hides its pointer with the bar; here it stays, to scroll the notes by */
+  cursor: auto;
 }
 
 /* under the picture, clear of the column */

@@ -1399,6 +1399,8 @@ test.describe('owner', () => {
     expect(await tooSmall(page, '.wall-bar .wall-cue')).toEqual([])
     // once the bar has gone, the notes have its room
     await expect.poll(async () => (await box('.wall-side')).height).toBeGreaterThan(side.height)
+    // and the pointer, which hides with the bar over the picture, still shows over the notes
+    await expect(page.locator('.wall-side')).toHaveCSS('cursor', 'auto')
 
     // on a small phone there is no room of its own: the bar lies over the foot of the notes, never over
     // the picture, where the couple walk in
