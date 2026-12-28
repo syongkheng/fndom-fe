@@ -1446,9 +1446,12 @@ test.describe('owner', () => {
     // the dev server's own button would lie over the middle of the bar
     await page.addStyleTag({ content: '#__vue-devtools-container__ { display: none }' })
     const bar = page.locator('.wall-bar')
-    const height = async () => {
+    const wake = async () => {
       await page.mouse.move(20, 20)
       await page.mouse.move(30, 30)
+    }
+    const height = async () => {
+      await wake()
       return (await bar.boundingBox())!.height
     }
     const chip = page.locator('.replay-switch')
@@ -1459,6 +1462,8 @@ test.describe('owner', () => {
       const controls = page.locator('.wall-bar :is(button, a, select, input)')
       for (const control of await controls.all()) {
         const name = await control.evaluate((el) => el.className || el.textContent!.trim())
+        // a slow run outlasts the bar, and a faded one can't be hit
+        await wake()
         expect(await hittable(control), `${name} at ${at}`).toBeGreaterThanOrEqual(44)
       }
       const crossing = await controls.evaluateAll((els) => {
