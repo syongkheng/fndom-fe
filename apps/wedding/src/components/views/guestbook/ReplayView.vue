@@ -223,6 +223,30 @@ const dayName = (day: string) =>
 <template>
   <WallView v-if="state === 'ready' && source" :key="run" :source="source">
     <template #bar="{ meant, fullscreen, hold, hide }">
+      <!--
+        on top: what is touched here is taller than the line, and reaches up past the bar, where the
+        screen's foot cuts nothing off
+      -->
+      <div class="wall-row replay-progress">
+        <!-- in this line it makes the bar no taller, which lies over the couple's way in -->
+        <button
+          type="button"
+          class="replay-switch"
+          :aria-pressed="noting"
+          @click="meant($event) && toggleNotes()"
+        >
+          <span>{{ t('guestbook.replay.notes.show') }}</span>
+        </button>
+        <ReplayTimeline
+          :timeline="timeline!"
+          :position="position"
+          :meant="meant"
+          @jump="jump"
+          @pick="pickMoment"
+          @hold="hold"
+          @hide="hide"
+        />
+      </div>
       <div class="wall-row">
         <button type="button" class="wall-cue replay-play" @click="meant($event) && toggle()">
           {{ t(playing ? 'guestbook.replay.pause' : 'guestbook.replay.play') }}
@@ -263,26 +287,6 @@ const dayName = (day: string) =>
         <RouterLink class="wall-cue" :to="`/guestbook/${id}`">
           {{ t('guestbook.replay.back') }}
         </RouterLink>
-      </div>
-      <div class="wall-row replay-progress">
-        <!-- in this line it makes the bar no taller, which lies over the couple's way in -->
-        <button
-          type="button"
-          class="replay-switch"
-          :aria-pressed="noting"
-          @click="meant($event) && toggleNotes()"
-        >
-          <span>{{ t('guestbook.replay.notes.show') }}</span>
-        </button>
-        <ReplayTimeline
-          :timeline="timeline!"
-          :position="position"
-          :meant="meant"
-          @jump="jump"
-          @pick="pickMoment"
-          @hold="hold"
-          @hide="hide"
-        />
       </div>
     </template>
     <template v-if="noting" #side>
@@ -350,14 +354,14 @@ option {
   align-items: center;
 }
 
-/* as tall as this line to look at, and 44px to touch: the rest of it hangs into the space around */
+/* as tall as this line to look at, and 44px to touch: the rest of it reaches up, and into the gap below */
 .replay-switch {
   flex: none;
   box-sizing: border-box;
   min-width: 44px;
   height: 44px;
-  margin: -4px 0 -16px;
-  padding: 4px 0 16px;
+  margin: -16px 0 -4px;
+  padding: 16px 0 4px;
   border: 0;
   background: none;
   font-family: inherit;

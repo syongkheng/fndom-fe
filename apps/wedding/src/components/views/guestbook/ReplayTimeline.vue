@@ -254,16 +254,16 @@ onMounted(() => (list.value!.selectedIndex = -1))
   pointer-events: none;
 }
 
-/* 44px to touch: what is over the 24px of the row hangs into the space around it */
+/* 44px to touch: what is over the 24px of the row reaches up, and into the gap below */
 .replay-range {
   position: absolute;
-  top: -4px;
+  top: -16px;
   left: 0;
   box-sizing: border-box;
   width: 100%;
   height: 44px;
   margin: 0;
-  padding: 4px 0 16px;
+  padding: 16px 0 4px;
   border: 0;
   background: transparent;
   appearance: none;
@@ -323,7 +323,7 @@ onMounted(() => (list.value!.selectedIndex = -1))
 /* the clock is what is seen; the list lies over it, 44px to touch */
 .replay-clock select {
   position: absolute;
-  top: -4px;
+  top: -16px;
   left: 0;
   width: 100%;
   height: 44px;

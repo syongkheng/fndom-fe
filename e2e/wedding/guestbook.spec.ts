@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 import { expect, test } from '../fixtures'
 
 const API = 'http://api.test.invalid'
@@ -19,8 +19,8 @@ const tooSmall = async (page: Page, selector: string) => {
   return found.filter((h) => h < 44)
 }
 /** How tall the run of points answering to a control is, down its middle: what can really be hit. */
-const hittable = (page: Page, selector: string) =>
-  page.locator(selector).evaluate((el) => {
+const hittable = (control: Locator) =>
+  control.evaluate((el) => {
     const box = el.getBoundingClientRect()
     let best = 0
     let run = 0
@@ -1453,8 +1453,33 @@ test.describe('owner', () => {
     }
     const chip = page.locator('.replay-switch')
     const line = page.locator('.wall-row.replay-progress')
+    const play = page.locator('.replay-play')
+    /** Every control of the bar takes a finger, and none takes another's ground. */
+    const fingers = async (at: string) => {
+      const controls = page.locator('.wall-bar :is(button, a, select, input)')
+      for (const control of await controls.all()) {
+        const name = await control.evaluate((el) => el.className || el.textContent!.trim())
+        expect(await hittable(control), `${name} at ${at}`).toBeGreaterThanOrEqual(44)
+      }
+      const crossing = await controls.evaluateAll((els) => {
+        const boxes = els.map((el) => el.getBoundingClientRect())
+        return boxes.flatMap((a, i) =>
+          boxes
+            .slice(i + 1)
+            .filter(
+              (b) =>
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5,
+            )
+            .map(() => els[i]!.className),
+        )
+      })
+      expect(crossing, at).toEqual([])
+    }
     const sizes = [
       [1920, 1080],
+      [1366, 768],
+      [1280, 720],
       [1024, 768],
       [320, 568],
       [390, 844],
@@ -1468,24 +1493,31 @@ test.describe('owner', () => {
       await chip.evaluate((el: HTMLElement) => (el.style.display = 'none'))
       expect(await height(), `${width}x${size}`).toBe(withIt)
       await chip.evaluate((el: HTMLElement) => (el.style.display = ''))
-      expect(await tooSmall(page, '.replay-switch'), `${width}x${size}`).toEqual([])
-      // the line and the list take a finger, in a row no taller than it was
-      expect(await tooSmall(page, '.replay-range'), `${width}x${size}`).toEqual([])
-      expect((await line.boundingBox())!.height, `${width}x${size}`).toBe(24)
-      // and that much of each answers to it (with the notes up the screen's edge cuts some off)
-      for (const control of ['.replay-switch', '.replay-range', '.replay-clock select']) {
-        expect(
-          await hittable(page, control),
-          `${control} at ${width}x${size}`,
-        ).toBeGreaterThanOrEqual(44)
-      }
+      // the line's row is no taller than it looks, and above the buttons
+      const row = (await line.boundingBox())!
+      expect(row.height, `${width}x${size}`).toBe(24)
+      expect(row.y, `${width}x${size}`).toBeLessThan((await play.boundingBox())!.y)
+      await fingers(`${width}x${size}`)
     }
 
     await switchOn(page)
+    // the question has faded away, and is over nothing
+    await expect(page.locator('.el-overlay:visible')).toHaveCount(0)
+    // to the end of the day, so that there are notes to lie beside or under the bar
+    const slider = page.locator('.replay-range')
+    await slider.fill((await slider.getAttribute('max'))!)
+    await expect(notesList(page)).toBeVisible()
     for (const [width, size] of sizes) {
       await page.setViewportSize({ width, height: size })
       await height()
       expect((await line.boundingBox())!.height, `${width}x${size} with notes`).toBe(24)
+      await fingers(`${width}x${size} with notes`)
+      // where the bar has its own place below the notes, what reaches above it is clear of them
+      if (size > width && size >= 700) {
+        const notes = (await notesList(page).boundingBox())!
+        const above = (await slider.boundingBox())!.y
+        expect(notes.y + notes.height, `${width}x${size}`).toBeLessThanOrEqual(above)
+      }
       const small = await page
         .locator('.wall-bar :is(button, a, select)')
         .evaluateAll((els) =>
@@ -1845,6 +1877,49 @@ test.describe('owner', () => {
       await expect(idle(page)).toHaveCount(0)
     })
 
+    /** Where the line, the list and the notes' switch are touched from above the bar. */
+    const aboveBar = async (page: Page) => {
+      const y = (await page.locator('.wall-bar').boundingBox())!.y - 4
+      const middle = async (control: Locator) => {
+        const box = (await control.boundingBox())!
+        expect(box.y).toBeLessThan(y)
+        return [box.x + box.width / 2, y] as const
+      }
+      return {
+        line: [(await along(page, 0.8))[0], y] as const,
+        list: await middle(list(page)),
+        toggle: await middle(toggle(page)),
+      }
+    }
+    /** That the press only brought the bar back. */
+    const onlyShown = async (page: Page, before: number) => {
+      await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
+      await page.waitForTimeout(300)
+      expect(await value(page)).toBe(before)
+      await expect(list(page)).not.toBeFocused()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+
+    test('only brings the bar back with a click that has not moved, above it too', async ({
+      page,
+    }) => {
+      test.slow()
+      await open(page)
+      await pause(page)
+      const spots = await aboveBar(page)
+      const before = await value(page)
+      for (const spot of [spots.line, spots.list, spots.toggle]) {
+        await page.mouse.move(...spot)
+        await gone(page)
+        await page.mouse.down()
+        await page.mouse.up()
+        await onlyShown(page, before)
+      }
+      // with the bar up, the same places are theirs
+      await page.mouse.click(...spots.line)
+      await expect.poll(() => value(page)).toBeGreaterThan(before + 10_000)
+    })
+
     test('keeps no focus from a click or a drag, so that the bar still goes', async ({ page }) => {
       await open(page)
       await wake(page)
@@ -2020,19 +2095,25 @@ test.describe('owner', () => {
         await gone(page)
       })
 
-      test('jumps on a tap, but not on the one that only brings the bar back', async ({ page }) => {
+      test('only brings the bar back with the first tap, above it too', async ({ page }) => {
+        test.slow()
         await open(page)
         await page.touchscreen.tap(10, 10)
         await page.getByRole('button', { name: 'Pause', exact: true }).tap()
-        await expect(idle(page)).toHaveCount(1, { timeout: 10_000 })
+        await gone(page)
+        const spots = await aboveBar(page)
         const before = await value(page)
-        const where = await along(page, 0.8)
-        await page.touchscreen.tap(...where)
-        await expect(idle(page)).toHaveCount(0)
-        await page.waitForTimeout(300)
-        expect(await value(page)).toBe(before)
-        await page.touchscreen.tap(...where)
+        const inLine = await along(page, 0.8)
+        for (const spot of [inLine, spots.line, spots.list, spots.toggle]) {
+          await gone(page)
+          await page.touchscreen.tap(...spot)
+          await onlyShown(page, before)
+        }
+        // with the bar up, the same places are theirs
+        await page.touchscreen.tap(...spots.line)
         await expect.poll(() => value(page)).toBeGreaterThan(before + 10_000)
+        await page.touchscreen.tap(...spots.list)
+        await expect(list(page)).toBeFocused()
       })
     })
   })

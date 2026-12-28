@@ -239,9 +239,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     policy without chrome, for guests.
 │   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — owner only (authGuard),
 │   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
-│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, and one line with the "Secret notes" switch and
-│   │     ReplayTimeline; both sit there so that the bar, which lies over the couple's way in, is no taller for
-│   │     them).
+│   │     its `bar` slot holds one line with the "Secret notes" switch and ReplayTimeline, and under it
+│   │     play/pause, restart, 1/2/4×, day. The two share a line so that the bar, which lies over the couple's
+│   │     way in, is no taller for them; it is on top so that their 44px to touch reach up past the bar, not
+│   │     off the screen's foot.
 │   │     ReplayTimeline: the day as a range input with a mark for each moment played (momentsOf: no lights or
 │   │     Stop), and the clock, over which lies an unseen <select> of those moments ("time name"; a pick plays on
 │   │     from its start, and one picked by pointer takes the bar down). The line follows the pointer itself. Only

@@ -738,6 +738,8 @@ onUnmounted(() => {
     position: static;
     grid-row: 2;
     min-height: 0;
+    /* clear of the replay's line, which is touched from a little above the bar */
+    margin-bottom: 4px;
   }
 
   .wall--aside .wall-bar {
