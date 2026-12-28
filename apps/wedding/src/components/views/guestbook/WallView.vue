@@ -287,11 +287,6 @@ function onPointerDown() {
   showControls()
 }
 
-/** A finger reading or scrolling beside the picture is not asking for the bar; a mouse moved there is. */
-function beside(event: PointerEvent) {
-  if (event.pointerType === 'touch') event.stopPropagation()
-}
-
 /** A click must not leave the bar held open over the wall; keyboard focus keeps it. */
 function release(event: MouseEvent) {
   if (event.detail) (event.currentTarget as HTMLElement).blur()
@@ -483,8 +478,14 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
-    <!-- beside the picture -->
-    <div v-if="$slots.side" class="wall-side" @pointermove="beside" @pointerdown="beside">
+    <!-- beside the picture; scrolling or pointing there does not bring up the bar, a tap does -->
+    <div
+      v-if="$slots.side"
+      class="wall-side"
+      @pointermove.stop
+      @pointerdown.stop
+      @click="showControls"
+    >
       <slot name="side" />
     </div>
   </div>
@@ -647,9 +648,18 @@ onUnmounted(() => {
 
 /* under the picture, clear of the column */
 .wall--aside .wall-bar {
+  /* over what is beside the picture, where on a small screen it lies across it */
+  z-index: 1;
   bottom: max(2px, calc(6.25% - 46px));
   left: 37.5%;
   max-width: calc(75% - 16px);
+}
+
+/* a short screen has little room under a picture held in the middle: held to the top, it leaves twice that */
+@media (orientation: landscape) and (min-width: 800px) and (max-height: 500px) {
+  .wall--aside .wall-canvas {
+    transform-origin: left top;
+  }
 }
 
 /* upright or narrow: the picture above, the rest below it */
@@ -665,15 +675,19 @@ onUnmounted(() => {
     width: auto;
   }
 
-  /* over the foot of the picture, as ever, and small enough to stay well under the couple */
+  /* at the foot of the screen: over the smaller picture it would hide the couple on their way in */
   .wall--aside .wall-bar {
-    bottom: calc(40% + 4px);
+    bottom: 8px;
     left: 50%;
-    gap: 4px;
     max-width: calc(100% - 16px);
-    max-height: 45%;
+  }
+}
+
+/* with less room beside the picture or below it the bar is closer set, to stay as low as it was */
+@media (orientation: portrait), (max-width: 1099px) {
+  .wall--aside .wall-bar {
+    gap: 4px;
     padding: 4px;
-    overflow-y: auto;
   }
 
   .wall--aside .wall-bar :slotted(.wall-row) {

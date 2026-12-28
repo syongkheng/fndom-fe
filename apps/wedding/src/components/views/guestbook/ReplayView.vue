@@ -55,11 +55,16 @@ const notesStatus = ref<'loading' | 'failed' | 'signedOut' | 'ready'>('loading')
 /** Of the notes asked for, only the newest answer is kept. */
 let notesAsked = 0
 
-/** Asked for anew each time, with nothing from before: a note may have been hidden since. */
-async function loadNotes() {
-  const asked = ++notesAsked
+/** Takes down what was fetched, and drops any answer still on its way: it may be out of date. */
+function clearNotes() {
   notes.value = []
   notesStatus.value = 'loading'
+  return ++notesAsked
+}
+
+/** Asked for anew each time, with nothing from before: a note may have been hidden since. */
+async function loadNotes() {
+  const asked = clearNotes()
   try {
     const answer = await store.loadReplayNotes(id.value)
     if (asked !== notesAsked) return
@@ -75,9 +80,8 @@ async function loadNotes() {
 function showNotes(on: boolean) {
   noting.value = on
   asking.value = false
-  if (on) return void loadNotes()
-  notesAsked++
-  notes.value = []
+  if (on) void loadNotes()
+  else clearNotes()
 }
 
 function toggleNotes() {
@@ -128,6 +132,8 @@ function start() {
  */
 async function load() {
   if (state.value !== 'ready') state.value = 'loading'
+  // asked for again once the day is here
+  clearNotes()
   try {
     replay.value = await store.loadReplay(id.value)
     if (!days.value.length) {
@@ -194,6 +200,7 @@ const clock = computed(() =>
           :key="n"
           type="button"
           class="wall-cue"
+          :class="{ 'replay-tight': noting }"
           :aria-pressed="speed === n"
           @click="meant($event) && (speed = n)"
         >
@@ -213,12 +220,9 @@ const clock = computed(() =>
         <button
           type="button"
           class="wall-cue"
-          :aria-pressed="noting"
-          @click="meant($event) && toggleNotes()"
+          :class="{ 'replay-tight': noting }"
+          @click="meant($event) && fullscreen()"
         >
-          {{ t('guestbook.replay.notes.show') }}
-        </button>
-        <button type="button" class="wall-cue" @click="meant($event) && fullscreen()">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
         <RouterLink class="wall-cue" :to="`/guestbook/${id}`">
@@ -226,6 +230,15 @@ const clock = computed(() =>
         </RouterLink>
       </div>
       <div class="wall-row replay-progress">
+        <!-- in this line it makes the bar no taller, which lies over the couple's way in -->
+        <button
+          type="button"
+          class="replay-switch"
+          :aria-pressed="noting"
+          @click="meant($event) && toggleNotes()"
+        >
+          <span>{{ t('guestbook.replay.notes.show') }}</span>
+        </button>
         <progress
           :value="position"
           :max="timeline!.duration"
@@ -282,19 +295,72 @@ a.wall-cue {
   min-width: 6.5em;
 }
 
+/* with the notes up the bar is closer set: a short label still gets a finger's width */
+.replay-tight {
+  justify-content: center;
+  min-width: 44px;
+}
+
 option {
   background: #fbefe3;
   color: #161426;
 }
 
-.replay-progress {
+.wall-row.replay-progress {
+  flex-wrap: nowrap;
   align-items: center;
 }
 
 .replay-progress progress {
   flex: 1;
-  min-width: 160px;
+  min-width: 0;
   accent-color: #fbefe3;
+}
+
+/* as tall as this line to look at, and 44px to touch: the rest of it hangs into the space around */
+.replay-switch {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: 44px;
+  margin: -4px 0 -16px;
+  padding: 4px 0 16px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.replay-switch span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 239, 227, 0.1);
+  color: #fbefe3;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.replay-switch:hover span {
+  background: rgba(251, 239, 227, 0.22);
+}
+
+/* the ring goes round what is seen */
+.replay-switch:focus-visible {
+  outline: none;
+}
+
+.replay-switch:focus-visible span {
+  outline: 2px solid #ffd65a;
+}
+
+.replay-switch[aria-pressed='true'] span {
+  background: #fbefe3;
+  color: #161426;
 }
 
 .replay-progress time {

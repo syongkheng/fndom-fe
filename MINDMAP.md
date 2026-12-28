@@ -239,14 +239,18 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     policy without chrome, for guests.
 │   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — owner only (authGuard),
 │   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
-│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, "Show secret notes", progress with the time of
-│   │     day). Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
+│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, and a progress line with the "Secret notes"
+│   │     switch and the time of day; the switch sits there so that the bar, which lies over the couple's way in,
+│   │     is no taller for it).
+│   │     Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
 │   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start
 │   │     fetches anew; it ends once no message or welcome is waiting. WallModel is `lively` there: guests
 │   │     stroll, wave and jump by themselves.
 │   │     Secret notes (off each time it is opened; one confirm a visit): GET …/replay/notes, anew at every
 │   │     start, shown by ReplayNotes in WallView's `side` slot, a column right of the picture, or below it when
-│   │     upright or narrow. The canvas is only scaled down (CSS), never laid out again, so the couple stay
+│   │     upright or narrow (there a bar with no row of its own lies over the foot of the notes, never the picture;
+│   │     a tap on the notes brings it up, scrolling them does not).
+│   │     The canvas is only scaled down (CSS), never laid out again, so the couple stay
 │   │     clear. A note comes out when the replay's clock reaches when it was written (notesOut), all once it is
 │   │     over; the list drifts at a reading pace, held by Pause or a hand (steps with reduced motion). The
 │   │     notes never reach the wall model, the canvas or a socket.

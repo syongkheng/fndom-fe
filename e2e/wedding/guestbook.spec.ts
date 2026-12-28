@@ -1223,6 +1223,9 @@ test.describe('owner', () => {
     const stub = {
       asked: 0,
       answer: 'notes' as 'notes' | 'nothing' | 'signedOut',
+      /** While set, the day is not sent until it resolves. */
+      wait: null as Promise<void> | null,
+      twoDays: false,
       notes: [
         note(1, 'Written before anyone came in'),
         ...more.map(({ text }, i) => note(10 + i, text)),
@@ -1233,20 +1236,25 @@ test.describe('owner', () => {
       'access-control-allow-origin': new URL(page.url()).origin,
       'access-control-allow-credentials': 'true',
     })
-    await page.route(`${API}/guestbook/admin/events/5/replay`, (route) =>
-      route.fulfill({
+    const dayBefore = new Date(2027, 5, 11, 18).getTime()
+    await page.route(`${API}/guestbook/admin/events/5/replay`, async (route) => {
+      await stub.wait
+      const guests = [{ id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) }]
+      if (stub.twoDays) guests.push({ id: 2, nickname: 'Early Ben', avatar, createdAt: dayBefore })
+      return route.fulfill({
         headers: headers(),
         json: {
           data: {
             title: 'Mei & Jun',
             tableCount: 6,
-            guests: [{ id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) }],
+            guests,
+            // the day of the notes is the busier of the two, and the one chosen
             messages: [{ id: 1, guestId: 1, publicText: 'Be happy', createdAt: time(0, 9) }],
             moments: [],
           },
         },
-      }),
-    )
+      })
+    })
     await page.route(`${API}/guestbook/admin/events/5/replay/notes`, (route) => {
       stub.asked++
       if (stub.answer === 'nothing') return route.abort()
@@ -1264,10 +1272,10 @@ test.describe('owner', () => {
     await page.mouse.move(30, 30)
     await page.getByRole('button', { name, exact: true }).click()
   }
-  const toggle = (page: Page) => page.getByRole('button', { name: 'Show secret notes' })
+  const toggle = (page: Page) => page.getByRole('button', { name: 'Secret notes' })
   const notesList = (page: Page) => page.getByRole('region', { name: 'Secret notes' })
   const switchOn = async (page: Page) => {
-    await barButton(page, 'Show secret notes')
+    await barButton(page, 'Secret notes')
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   }
 
@@ -1280,7 +1288,7 @@ test.describe('owner', () => {
     await expect(page.locator('.wall-side')).toHaveCount(0)
 
     // not without a yes, and nothing is fetched for a no
-    await barButton(page, 'Show secret notes')
+    await barButton(page, 'Secret notes')
     const ask = page.getByRole('dialog')
     await expect(ask).toContainText('Anyone who can see this screen can read them.')
     await ask.getByRole('button', { name: 'Cancel' }).click()
@@ -1305,9 +1313,9 @@ test.describe('owner', () => {
     await shot(page, 'replay-notes')
 
     // off and on again, without the question, and fetched anew
-    await barButton(page, 'Show secret notes')
+    await barButton(page, 'Secret notes')
     await expect(page.locator('.wall-side')).toHaveCount(0)
-    await barButton(page, 'Show secret notes')
+    await barButton(page, 'Secret notes')
     await expect(notesList(page)).toContainText('Written before anyone came in')
     await expect(ask).toBeHidden()
     expect(stub.asked).toBe(2)
@@ -1346,10 +1354,10 @@ test.describe('owner', () => {
     // none written by this time of the day, and none at all
     stub.notes = stub.notes.slice(-1)
     await barButton(page, 'Start again')
-    await expect(page.locator('.wall-side')).toContainText('No secret notes yet.')
+    await expect(page.locator('.wall-side')).toContainText('No secret notes to show yet.')
     stub.notes = []
     await barButton(page, 'Start again')
-    await expect(page.locator('.wall-side')).toContainText('No secret notes on this day.')
+    await expect(page.locator('.wall-side')).toContainText('No secret notes to show on this day.')
 
     stub.answer = 'signedOut'
     await barButton(page, 'Start again')
@@ -1392,17 +1400,104 @@ test.describe('owner', () => {
     // once the bar has gone, the notes have its room
     await expect.poll(async () => (await box('.wall-side')).height).toBeGreaterThan(side.height)
 
-    // on a small phone the bar lies over the foot of the picture, as ever, clear of the notes
+    // on a small phone there is no room of its own: the bar lies over the foot of the notes, never over
+    // the picture, where the couple walk in
+    for (const [width, height] of [
+      [320, 568],
+      [667, 375],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(async () => (await drawn())[2]).toBe(width)
+      await page.mouse.move(20, 20)
+      picture = await box('.wall-canvas')
+      side = await box('.wall-side')
+      bar = await box('.wall-bar')
+      expect(side.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1)
+      expect(bar.y).toBeGreaterThanOrEqual(picture.y + picture.height)
+    }
+
+    // a short screen with the notes beside: the picture is held to the top, leaving the bar more room
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(async () => (await drawn())[2]).toBe(844)
+    expect((await box('.wall-canvas')).y).toBe(0)
+  })
+
+  test('costs the bar no height, and keeps every button wide enough for a finger', async ({
+    page,
+  }) => {
+    const stub = await stubNotes(page)
+    stub.twoDays = true
+    await page.goto('/guestbook/5/replay')
+    const bar = page.locator('.wall-bar')
+    const height = async () => {
+      await page.mouse.move(20, 20)
+      await page.mouse.move(30, 30)
+      return (await bar.boundingBox())!.height
+    }
+    const chip = page.locator('.replay-switch')
+    const sizes = [
+      [320, 568],
+      [390, 844],
+      [667, 375],
+      [800, 600],
+      [844, 390],
+    ] as const
+    for (const [width, size] of sizes) {
+      await page.setViewportSize({ width, height: size })
+      const withIt = await height()
+      await chip.evaluate((el: HTMLElement) => (el.style.display = 'none'))
+      expect(await height(), `${width}x${size}`).toBe(withIt)
+      await chip.evaluate((el: HTMLElement) => (el.style.display = ''))
+      expect(await tooSmall(page, '.replay-switch'), `${width}x${size}`).toEqual([])
+    }
+
+    await switchOn(page)
+    for (const [width, size] of sizes) {
+      await page.setViewportSize({ width, height: size })
+      await height()
+      const small = await page
+        .locator('.wall-bar :is(button, a, select)')
+        .evaluateAll((els) =>
+          (els as HTMLElement[])
+            .filter((el) => el.offsetWidth < 44 || el.offsetHeight < 44)
+            .map((el) => el.textContent!.trim()),
+        )
+      expect(small, `${width}x${size}`).toEqual([])
+      // and there to press, on top of whatever it lies across
+      await barButton(page, '1×')
+    }
+
+    // on a small phone a tap on the notes brings the bar up, over them
     await page.setViewportSize({ width: 320, height: 568 })
-    await expect.poll(async () => (await drawn())[2]).toBe(320)
+    await expect(bar).toHaveCSS('opacity', '0', { timeout: 10_000 })
+    await page.getByRole('heading', { name: 'Secret notes' }).click()
+    await expect(bar).toHaveCSS('opacity', '1')
+  })
+
+  test('takes the last notes down while the day is fetched again', async ({ page }) => {
+    const stub = await stubNotes(page)
+    stub.twoDays = true
+    await page.goto('/guestbook/5/replay')
+    await switchOn(page)
+    const first = page.getByText('Written before anyone came in')
+    await expect(first).toBeVisible()
+
+    // one may have been hidden since: nothing of the last fetch stays up meanwhile
+    let arrive!: () => void
+    stub.wait = new Promise<void>((done) => (arrive = done))
+    await barButton(page, 'Start again')
+    await expect(page.getByText('Loading the notes…')).toBeVisible()
+    await expect(first).toHaveCount(0)
+    arrive()
+    await expect(first).toBeVisible()
+
+    stub.wait = new Promise<void>((done) => (arrive = done))
     await page.mouse.move(20, 20)
-    picture = await box('.wall-canvas')
-    side = await box('.wall-side')
-    bar = await box('.wall-bar')
-    expect(side.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1)
-    expect(bar.y + bar.height).toBeLessThanOrEqual(side.y)
-    // and well under the two of them, who stand in the upper quarter
-    expect(bar.y).toBeGreaterThan(picture.y + picture.height * 0.3)
+    await page.getByRole('combobox', { name: 'Day' }).selectOption({ index: 0 })
+    await expect(page.getByText('Loading the notes…')).toBeVisible()
+    await expect(first).toHaveCount(0)
+    arrive()
+    await expect(page.locator('.wall-side')).toContainText('No secret notes to show on this day.')
   })
 
   test.describe('with a lot to read', () => {
@@ -1415,7 +1510,7 @@ test.describe('owner', () => {
       await page.clock.install()
       await stubNotes(page, long)
       await page.goto('/guestbook/5/replay')
-      await barButton(page, 'Show secret notes')
+      await barButton(page, 'Secret notes')
       // the question takes no yes at first
       await page.clock.runFor(600)
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()

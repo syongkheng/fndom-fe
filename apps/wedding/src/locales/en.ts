@@ -256,13 +256,13 @@ export default {
       progress: 'How far through the day',
       back: 'Back to the guestbook',
       notes: {
-        show: 'Show secret notes',
+        show: 'Secret notes',
         confirm: 'Show the secret notes? Anyone who can see this screen can read them.',
         heading: 'Secret notes',
         loading: 'Loading the notes…',
         failed: 'We could not load the notes.',
-        yet: 'No secret notes yet.',
-        none: 'No secret notes on this day.',
+        yet: 'No secret notes to show yet.',
+        none: 'No secret notes to show on this day.',
       },
     },
     controller: {

@@ -142,7 +142,7 @@ watch(
     margin-top: 4px;
     margin-right: 4px;
     margin-bottom: calc(1.5rem + 4px);
-    padding: 4px 10px;
+    padding: 4px 8px;
     line-height: 1.2;
   }
 }

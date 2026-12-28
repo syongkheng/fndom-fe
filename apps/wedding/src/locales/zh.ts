@@ -255,13 +255,13 @@ export default {
       progress: '当天进度',
       back: '返回留言册',
       notes: {
-        show: '显示悄悄话',
+        show: '悄悄话',
         confirm: '要显示悄悄话吗？能看到这个屏幕的人都能读到。',
         heading: '悄悄话',
         loading: '正在载入悄悄话…',
         failed: '无法载入悄悄话。',
-        yet: '还没有悄悄话。',
-        none: '这一天没有悄悄话。',
+        yet: '还没有可以显示的悄悄话。',
+        none: '这一天没有可以显示的悄悄话。',
       },
     },
     controller: {
