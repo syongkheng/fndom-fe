@@ -11,10 +11,10 @@ import type {
 import type { WallActor, WallModel } from './wallModel'
 
 /**
- * Bump whenever `world.ts` lays the same tables and screen out differently: a phone and a wall of
- * different versions would put people in different places, so the phone then shows its plain picture.
+ * Bump whenever `world.ts` lays the same tables and screen out differently, or a phone would draw
+ * someone else in the room: a phone and a wall of different versions then show the plain picture.
  */
-export const SCENE_VERSION = 1
+export const SCENE_VERSION = 2
 export const REPORT_MS = 250
 export const HEARTBEAT_MS = 5000
 /** Positions travel in this many steps across the floor. */
@@ -35,6 +35,7 @@ interface Pending {
   moment: string
   evening: boolean
   notes: string
+  stage: string
   at: number
 }
 
@@ -46,13 +47,16 @@ export function createSceneReporter() {
     moment: '',
     evening: false,
     notes: '',
+    stage: '',
     at: 0,
   }
   let pending: Pending | null = null
 
   /** Where they are heading, or where they have got to on their way in. */
   function whereabouts(model: WallModel, actor: WallActor): ScenePosition {
-    const { x, y } = actor.strolling ? actor.position : model.target(actor)
+    // the way out starts from their place, the same for a phone as for the wall
+    const onTheWay = actor.strolling && model.director.moment !== 'farewell'
+    const { x, y } = onTheWay ? actor.position : model.target(actor)
     return [actor.guest.id, inUnits(x), inUnits(y)]
   }
 
@@ -63,6 +67,8 @@ export function createSceneReporter() {
       const people = new Map<number, Sent>()
       const moved: ScenePosition[] = []
       for (const actor of model.actors.values()) {
+        // the phones are not told of someone who has come while the room empties
+        if (director.moment === 'farewell' && !model.present(actor.guest.id)) continue
         const position = whereabouts(model, actor)
         const [id, x, y] = position
         const hi = Math.round(actor.hiRemaining)
@@ -99,6 +105,7 @@ export function createSceneReporter() {
         moment: `${director.serial} ${director.moment} ${catcher}`,
         evening: director.evening,
         notes: `${quiet} ${notes.map(([id, greeting]) => `${id}.${greeting}`).join()}`,
+        stage: `${director.stage} ${[...model.back].join()}`,
         at: now,
       }
 
@@ -109,6 +116,7 @@ export function createSceneReporter() {
       if (full || next.moment !== last.moment) frame.moment = moment
       if (full || next.evening !== last.evening) frame.evening = director.evening
       if (full || next.notes !== last.notes) frame.notes = notes
+      if (full || next.stage !== last.stage) frame.stage = [director.stage, [...model.back]]
 
       const changed = Object.keys(frame).length > 2
       if (!changed && now - last.at < HEARTBEAT_MS) {

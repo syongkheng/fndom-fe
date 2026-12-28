@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, type AxiosResponse } from 'axios'
-import { BUBBLE_MS, MOMENT_MS } from '@/constants/Guestbook'
+import { BUBBLE_MS, GAP_MS, MOMENT_MS } from '@/constants/Guestbook'
 
 const { get, post, connect, wire } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -269,6 +269,35 @@ describe('guestbook guest store', () => {
     wire.receive({ type: 'cue', cue: 'dance' })
     store.disconnect()
     expect(store.moment).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('says what was picked on the way in once the couple have arrived, as the wall plays it', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+
+    wire.receive({ type: 'cue', cue: 'march' })
+    vi.advanceTimersByTime(4000)
+    wire.receive({ type: 'cue', cue: 'toast' })
+    wire.receive({ type: 'cue', cue: 'cake' })
+    expect(store.moment).toBe('march')
+    vi.advanceTimersByTime(MOMENT_MS.march - 4000)
+    expect(store.moment).toBeNull()
+    vi.advanceTimersByTime(GAP_MS)
+    expect(store.moment).toBe('cake')
+
+    // stopped, or reset, nothing is left waiting
+    for (const cue of ['stop', 'reset'] as const) {
+      wire.receive({ type: 'cue', cue: 'march' })
+      wire.receive({ type: 'cue', cue: 'kiss' })
+      wire.receive({ type: 'cue', cue })
+      expect(store.moment).toBeNull()
+      vi.advanceTimersByTime(MOMENT_MS.march + GAP_MS)
+      expect(store.moment).toBeNull()
+    }
     vi.useRealTimers()
   })
 })

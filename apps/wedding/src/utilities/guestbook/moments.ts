@@ -2,15 +2,14 @@
  * The day's moments: which one is playing, how far it has got, and where that puts the couple. No
  * DOM in here; `festivities.ts` draws what goes with each.
  */
-import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
-import type { GuestbookCue, GuestbookMoment } from '@/interfaces/Guestbook.model'
+import { GAP_MS, MOMENT_MS, MOMENTS, needsCouple } from '@/constants/Guestbook'
+import type { GuestbookCue, GuestbookMoment, GuestbookStage } from '@/interfaces/Guestbook.model'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, STAND, type Pose } from './couple'
+import { COUPLE_WALK_FROM, COUPLE_WALK_MS, coupleWaves, FADE_MS } from './farewell'
 import { pavilionBox, toArt } from './garden'
 import { banquetSpots } from './pavilion'
 import { pixel, type Area, type Point, type WorldLayout } from './world'
 
-/** A breath between moments when the whole day is played through. */
-const GAP_MS = 2000
 const DUSK_MS = 1500
 
 const pick = (ids: number[], random: () => number) =>
@@ -23,12 +22,16 @@ export class Director {
   serial = 0
   /** Counts moments cut short by hand. */
   stops = 0
-  /** The lights, switched by hand. The finale brings its own evening. */
+  /** The lights, switched by hand. The finale and the farewell bring their own evening. */
   evening = false
   /** How far into evening it is now, 0 to 1. */
   dusk = 0
   /** The guest the bouquet is thrown to. */
   catcher: number | null = null
+  /** Where the couple are. A moment that is played has them there; a live press may be refused. */
+  stage: GuestbookStage = 'here'
+  /** Counts the stage being reset by hand. */
+  resets = 0
   private queue: GuestbookMoment[] = []
   private wait = 0
 
@@ -39,16 +42,37 @@ export class Director {
 
   /**
    * Whether the guests' notes wait: while the couple travel the room, when a note would have to keep
-   * getting out of their way, and while the camera is out.
+   * getting out of their way, while the camera is out, and while the room empties.
    */
   get holdsNotes(): boolean {
     const { moment, elapsed } = this
-    return moment === 'march' || moment === 'dance' || (moment === 'photo' && elapsed > 3200)
+    return (
+      moment === 'march' ||
+      moment === 'dance' ||
+      moment === 'farewell' ||
+      (moment === 'photo' && elapsed > 3200)
+    )
+  }
+
+  /** Evening: switched on by hand, brought by the finale, or the end of the day. */
+  get dark(): boolean {
+    const { evening, moment, stage } = this
+    return evening || moment === 'finale' || moment === 'farewell' || stage === 'gone'
+  }
+
+  /** Whether a press of `cue` must wait for the march-in: the couple are not there to play it. */
+  refuses(cue: GuestbookCue): boolean {
+    return this.stage !== 'here' && needsCouple(cue)
   }
 
   play(cue: GuestbookCue, guests: Iterable<number>, random: () => number = Math.random): void {
     if (cue === 'lights') {
       this.evening = !this.evening
+      return
+    }
+    if (cue === 'reset') {
+      this.resets++
+      this.clear()
       return
     }
     // a newer server may know moments this screen does not
@@ -66,7 +90,28 @@ export class Director {
     this.queue = MOMENTS.slice(1)
   }
 
+  /** The couple off the stage again, with nothing playing or waiting. */
+  clear(): void {
+    this.queue = []
+    this.moment = null
+    this.catcher = null
+    this.stage = 'away'
+  }
+
+  /** Plays `moment` once what is playing has ended, in place of anything else that was waiting. */
+  after(moment: GuestbookMoment): void {
+    this.queue = [moment]
+  }
+
+  /** Takes a moment up part way through, as on a screen opened again while it plays. */
+  resume(moment: GuestbookMoment, elapsed: number): void {
+    this.moment = moment
+    this.elapsed = elapsed
+    this.stage = 'here'
+  }
+
   private start(moment: GuestbookMoment, guests: Iterable<number>, random: () => number): void {
+    this.stage = 'here'
     this.moment = moment
     this.elapsed = 0
     this.serial++
@@ -82,6 +127,7 @@ export class Director {
       }
       this.elapsed += elapsedMs
       if (this.elapsed >= MOMENT_MS[this.moment]) {
+        if (this.moment === 'farewell') this.stage = 'gone'
         this.moment = null
         this.wait = GAP_MS
       }
@@ -89,7 +135,7 @@ export class Director {
       this.wait -= elapsedMs
       if (this.wait <= 0) this.start(this.queue.shift()!, guests, Math.random)
     }
-    const dark = this.evening || this.moment === 'finale' ? 1 : 0
+    const dark = this.dark ? 1 : 0
     const step = elapsedMs / DUSK_MS
     this.dusk =
       dark > this.dusk ? Math.min(dark, this.dusk + step) : Math.max(dark, this.dusk - step)
@@ -233,6 +279,38 @@ function toss(t: number, m: Marks, anyone: boolean): Couple {
   return couple
 }
 
+/** They see their guests off from the stage, wave to the room, and go down the carpet, last of all. */
+function farewell(t: number, m: Marks, still: boolean): Couple {
+  // with less motion they have faded from the stage rather than walk
+  if (still) {
+    if (t >= COUPLE_WALK_FROM + FADE_MS) return pair(m.door, APART)
+    return pair(m.home, APART, { arm: coupleWaves(t, still) ? 'wave' : 'reach' })
+  }
+  const p = Math.max(0, Math.min(1, (t - COUPLE_WALK_FROM) / COUPLE_WALK_MS))
+  const at = { x: m.home.x, y: mix(m.home.y, m.door.y, p) }
+  const arm = p === 0 && coupleWaves(t, still) ? 'wave' : 'reach'
+  return pair(at, APART, { arm, step: p > 0 && p < 1 ? stride(t) : 0 })
+}
+
+/** How much of the couple is to be seen: only a screen asking for less motion ever fades them. */
+export const coupleAlpha = (
+  { moment, elapsed }: Pick<Director, 'moment' | 'elapsed'>,
+  still: boolean,
+) => (still && moment === 'farewell' ? 1 - ramp(elapsed, COUPLE_WALK_FROM, FADE_MS) : 1)
+
+/**
+ * Where the couple are now: while they are not on the stage, below the foot of the screen, out of
+ * sight.
+ */
+export function coupleNow(
+  director: Pick<Director, 'stage' | 'moment' | 'elapsed' | 'catcher'>,
+  m: Marks,
+  still = false,
+): Couple {
+  if (director.stage !== 'here') return pair(m.door, APART)
+  return coupleAt(director.moment, director.elapsed, m, still, director.catcher !== null)
+}
+
 /**
  * Where the couple are and how they stand, `t` ms into `moment`. `still` is for people who asked for
  * less motion: they are shown where each moment happens without travelling there.
@@ -273,6 +351,8 @@ export function coupleAt(
       const lean = t > 10_600 && t < 13_400
       return pair(m.home, mix(APART, KISSING, close), { arm: 'reach', lean })
     }
+    case 'farewell':
+      return farewell(t, m, still)
     default:
       return pair(m.home, APART)
   }

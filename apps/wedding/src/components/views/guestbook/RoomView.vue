@@ -16,7 +16,7 @@ import { useGuestControls } from '@/stores/guestControls'
 import { prefersStill } from '@/utilities/guestbook/ambient'
 import { closeZoom, coupleBox, createCamera, wholeView } from '@/utilities/guestbook/camera'
 import { MirrorModel } from '@/utilities/guestbook/mirror'
-import { cakeAt, cakeStop, coupleAt } from '@/utilities/guestbook/moments'
+import { cakeAt, cakeStop, coupleNow } from '@/utilities/guestbook/moments'
 import { drawPhone } from '@/utilities/guestbook/phoneView'
 import { feet, FONT, marksOf, paintBackdrop } from '@/utilities/guestbook/render'
 import { SCENE_VERSION } from '@/utilities/guestbook/scene'
@@ -129,7 +129,7 @@ function receive(message: RoomMessage) {
 /** A wave, a hop, a moment, the lights or a note that has yet to run out. */
 function busy() {
   const { director, actors, bubbles, state } = model
-  if (director.moment || director.dusk !== Number(director.evening)) return true
+  if (director.moment || director.dusk !== Number(director.dark)) return true
   if (!state.isPaused && bubbles.visible.length) return true
   return [...actors.values()].some((actor) => actor.hiRemaining > 0 || actor.hopRemaining > 0)
 }
@@ -155,8 +155,11 @@ function relayout() {
   draw()
 }
 
+/** The whole screen is shown: as asked, or to watch the room say goodbye, their own guest included. */
+const wide = () => whole.value || model.director.moment === 'farewell' || !model.present(ownId())
+
 function view(world: { width: number; height: number }, shown: WorldLayout) {
-  if (whole.value) {
+  if (wide()) {
     camera.reset()
     return wholeView(size, world)
   }
@@ -164,10 +167,7 @@ function view(world: { width: number; height: number }, shown: WorldLayout) {
   const u = pixel(shown)
   const stage = marksOf(shown)
   const sprite = crowdScale(shown, model.actors.size)
-  const couple = coupleBox(
-    coupleAt(director.moment, director.elapsed, stage, still, director.catcher !== null),
-    u,
-  )
+  const couple = coupleBox(coupleNow(director, stage, still), u)
   // the cake or the champagne the couple are at
   const prop =
     director.moment === 'cake'
@@ -226,7 +226,7 @@ function step(now: number) {
     view: view(world, layout),
     size,
     ownId: ownId(),
-    whole: whole.value,
+    whole: wide(),
   }
   drawPhone(ctx, scene, {
     backdrop,

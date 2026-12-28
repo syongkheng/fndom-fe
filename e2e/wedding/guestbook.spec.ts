@@ -224,7 +224,10 @@ test.describe('guest phone', () => {
     // nothing under a thumb moves to make room for the line
     expect(await arrow.boundingBox()).toEqual(before)
     await shot(page, 'guest-moment-march')
+    // picked while they are still walking in: said once they have arrived, as the screen plays it
     tell({ type: 'cue', cue: 'toast' })
+    await expect(page.getByText('The newlyweds are here!')).toBeVisible()
+    await page.clock.runFor(20_000)
     await expect(page.getByText('Raise your glass: Yum seng!')).toBeVisible()
     expect(await arrow.boundingBox()).toEqual(before)
     await shot(page, 'guest-moment')
@@ -922,12 +925,14 @@ test.describe('LED wall', () => {
     expect(await tooSmall(page, '.wall-cue')).toEqual([])
     const said = page.locator('.wall [aria-live]')
 
-    await page.getByRole('button', { name: 'Cake cutting' }).click()
-    await expect(said).toHaveText('Cake cutting')
     await page.keyboard.press('1')
     await expect(said).toHaveText('Grand march-in')
     await page.waitForTimeout(3000)
     await shot(page, 'wall-march')
+    await page.keyboard.press('Escape')
+    await page.mouse.move(500, 500)
+    await page.getByRole('button', { name: 'Cake cutting' }).click()
+    await expect(said).toHaveText('Cake cutting')
     await page.keyboard.press('Escape')
     await expect(said).toHaveText('')
     // left alone, the bar gets out of the way of the party
@@ -937,7 +942,69 @@ test.describe('LED wall', () => {
     expect(errors).toEqual([])
   })
 
-  for (const moment of ['rings', 'toast', 'cake', 'bouquet', 'photo', 'finale']) {
+  test('keeps the couple off the stage until the march-in, and after a reset', async ({ page }) => {
+    await page.goto('/guestbook/wall?demo')
+    const said = page.locator('.wall [aria-live]')
+    const cake = page.getByRole('button', { name: 'Cake cutting' })
+    const why = page.getByText('The couple are not on stage.')
+    await expect(cake).toHaveAttribute('aria-disabled', 'true')
+    await expect(why).toBeVisible()
+    await shot(page, 'wall-waiting')
+
+    // neither the button nor its key plays it; a key that does nothing brings the bar up to say why
+    await cake.click({ force: true })
+    await expect(said).toHaveText('')
+    await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '0', { timeout: 8000 })
+    await page.keyboard.press('f')
+    await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
+    await expect(said).toHaveText('')
+
+    await page.getByRole('button', { name: 'Grand march-in' }).click()
+    await expect(said).toHaveText('Grand march-in')
+    await page.mouse.move(500, 500)
+    await expect(cake).not.toHaveAttribute('aria-disabled')
+    await expect(why).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Reset the stage' }).click()
+    await expect(said).toHaveText('')
+    await page.mouse.move(400, 500)
+    await expect(cake).toHaveAttribute('aria-disabled', 'true')
+    expect(await tooSmall(page, '.wall-cue')).toEqual([])
+  })
+
+  test('sees everyone out and then the couple, and leaves the thanks up', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.clock.install()
+    await page.goto('/guestbook/wall?demo')
+    await expect(page.getByRole('toolbar', { name: 'Wedding moments' })).toBeVisible()
+    const said = page.locator('.wall [aria-live]')
+    await page.keyboard.press('1')
+    await expect(said).toHaveText('Grand march-in')
+    // the screen draws once its fonts are in: time is run on until the march-in is over
+    await expect(async () => {
+      await page.clock.runFor(4000)
+      await expect(said).toHaveText('', { timeout: 100 })
+    }).toPass()
+    await page.keyboard.press('f')
+    await expect(said).toHaveText('Farewell')
+    await page.clock.runFor(10_000)
+    await shot(page, 'wall-farewell')
+    await page.clock.runFor(18_000)
+    await shot(page, 'wall-farewell-couple')
+    await page.clock.runFor(10_000)
+    await expect(said).toHaveText('')
+    await shot(page, 'wall-farewell-end')
+    // the stage is empty again, and takes a march-in without a reset first
+    await page.mouse.move(400, 500)
+    await expect(page.getByRole('button', { name: 'First dance' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(errors).toEqual([])
+  })
+
+  for (const moment of ['rings', 'toast', 'cake', 'bouquet', 'photo', 'finale', 'farewell']) {
     test(`plays ${moment} through without an error`, async ({ page }) => {
       const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))
@@ -955,7 +1022,9 @@ test.describe('LED wall', () => {
         const frame = JSON.parse(String(data))
         heard.push(frame)
         if (frame.type !== 'auth') return
-        const snapshot = { ...event, guests: [], messages: [] }
+        // opened after the march-in, so the couple are there for the rest
+        const recent = [{ cue: 'march', ago: 0 }]
+        const snapshot = { ...event, guests: [], messages: [], recent }
         ws.send(JSON.stringify({ type: 'snapshot', ...snapshot }))
         ws.send(JSON.stringify({ type: 'cue', cue: 'kiss' }))
       })
@@ -2208,6 +2277,38 @@ test.describe('owner', () => {
     expect(sideways).toBe(0)
     expect(await tall(page)).toEqual([])
     await shot(page, 'choices-320', true)
+  })
+
+  test('is told when a moment must wait for the march-in, and can reset the stage', async ({
+    page,
+  }) => {
+    const { posted } = await stubOwner(page, 1)
+    await page.route(`${API}/guestbook/admin/events/5/cue`, (route) => {
+      const headers = {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': 'content-type, x-csrf-token',
+      }
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+      posted.push({ path: 'cue', body: route.request().postDataJSON() })
+      const refused = route.request().postDataJSON().cue === 'toast'
+      const data = refused ? { screens: 0, refused } : { screens: 1 }
+      return route.fulfill({ headers, json: { data } })
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/guestbook/5')
+    const panel = page.locator('section.moments')
+    await panel.getByRole('button', { name: 'Yum seng toast' }).click()
+    await expect(
+      page.getByText('The couple are not on stage. Play the grand march-in first.'),
+    ).toBeVisible()
+    await panel.getByRole('button', { name: 'Farewell' }).click()
+    await expect.poll(() => posted.at(-1)?.body).toEqual({ cue: 'farewell' })
+    await panel.getByRole('button', { name: 'Reset the stage' }).click()
+    await expect.poll(() => posted.at(-1)?.body).toEqual({ cue: 'reset' })
+    expect(await tooSmall(page, '.moments-cue')).toEqual([])
+    await panel.scrollIntoViewIfNeeded()
+    await shot(page, 'manage-moments-phone')
   })
 
   test('manages the one QR code, links and messages, then deletes', async ({ page }) => {

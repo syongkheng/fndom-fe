@@ -5,18 +5,23 @@
 import type {
   GuestbookCue,
   GuestbookGuest,
+  GuestbookMoment,
+  GuestbookStage,
   GuestbookState,
   GuestbookWallMessage,
   GuestbookWallServerMessage,
+  GuestbookWallSnapshot,
 } from '@/interfaces/Guestbook.model'
-import { HI_MS, HOP_MS } from '@/constants/Guestbook'
+import { HI_MS, HOP_MS, MOMENT_MS, MOMENTS, needsCouple } from '@/constants/Guestbook'
 import { BubbleQueue } from './bubbles'
+import { dayOf } from './day'
 import { Director } from './moments'
 import {
   crosses,
   doorSpot,
   inside,
   stepsApart,
+  STROLL,
   walkFloor,
   wayTo,
   type Area,
@@ -31,8 +36,6 @@ const ARRIVE_MS = 12_000
 /** How long the arch greets each arrival by name; a queue of them is greeted faster. */
 const WELCOME_MS = 3600
 const HURRY_MS = 1500
-/** A walk from the entrance, in floor fractions per millisecond. */
-const STROLL = { x: 0.00012, y: 0.00025 }
 /** Well past the longest walk. */
 const GIVE_UP_MS = 40_000
 /** People this many steps from everyone else can be seen, if not in full. */
@@ -78,6 +81,15 @@ export class WallModel {
   messages = new Map<number, GuestbookWallMessage>()
   bubbles = new BubbleQueue()
   director = new Director()
+  /** Those who have walked back in since everyone went home. */
+  back = new Set<number>()
+  /** Came while the farewell was playing: kept out of the picture until it is over. */
+  private late = new Set<number>()
+  /** To walk back in once the farewell is over: the late, and whoever has written meanwhile. */
+  private returning = new Set<number>()
+  /** The farewell being followed, by the director's serial; null with none. */
+  private farewell: number | null = null
+  private day = dayOf(Date.now())
   /** Who the arch is greeting, and who it has yet to. */
   welcomed: WallActor | null = null
   private arrivals: WallActor[] = []
@@ -89,11 +101,24 @@ export class WallModel {
   private walls: Area[] = []
   private aisle: Area | null = null
 
-  /** `lively`: guests stroll, wave and jump by themselves, as for a day played back. */
+  /**
+   * `lively`: guests stroll, wave and jump by themselves, as for a day played back. `stage`: a screen
+   * of a real day starts with the couple away; a picture only for show has them there.
+   */
   constructor(
     private random: () => number = Math.random,
     private lively = false,
-  ) {}
+    stage: GuestbookStage = 'here',
+  ) {
+    this.director.stage = stage
+  }
+
+  /** Whether they are in the room. Those on their way out in the farewell still are. */
+  present(guestId: number): boolean {
+    const { moment, stage } = this.director
+    if (moment === 'farewell') return !this.late.has(guestId)
+    return stage !== 'gone' || this.back.has(guestId)
+  }
 
   /** Whether this one goes about by itself. */
   private strolls({ guest }: WallActor): boolean {
@@ -126,16 +151,26 @@ export class WallModel {
 
   apply(message: GuestbookWallServerMessage): void {
     switch (message.type) {
-      case 'snapshot':
+      case 'snapshot': {
+        const first = !this.loaded
+        const { serial, stops, resets } = this.director
         this.setState(message)
         this.applySnapshot(message.guests, message.messages)
+        // only as the screen opens: later it knows better than what has reached the server
+        if (first && !serial && !stops && !resets && message.recent) {
+          this.restore(message.recent)
+        }
         break
+      }
       case 'event_updated':
         this.setState(message)
         break
       case 'guest_joined':
+        this.upsertGuest(message.guest)
+        break
       case 'guest_updated':
         this.upsertGuest(message.guest)
+        this.comeBack(message.guest.id)
         break
       case 'guest_removed':
         this.actors.delete(message.guestId)
@@ -150,6 +185,7 @@ export class WallModel {
         this.messages.set(added.id, added)
         this.bubbles.push(added)
         this.actors.get(added.guestId)!.nameRemaining = NAME_MS
+        this.comeBack(added.guestId)
         break
       }
       case 'message_removed':
@@ -160,18 +196,127 @@ export class WallModel {
         this.act(message.guestId, message.action)
         break
       case 'cue':
-        this.play(message.cue)
+        this.press(message.cue)
         break
     }
   }
 
-  /** One of the day's moments, sent by the couple's phone or picked at the screen itself. */
+  /** One of the day's moments, played as it is: what a replay does with those the day kept. */
   play(cue: GuestbookCue): void {
     this.director.play(cue, this.catchers())
+    this.follow()
+  }
+
+  /**
+   * A moment picked now, at the screen or from the couple's phone. False where it has to wait for the
+   * march-in.
+   */
+  press(cue: GuestbookCue): boolean {
+    const { moment } = this.director
+    if (this.director.refuses(cue)) return false
+    // one goodbye: asked for twice, it does not start over
+    if (cue === 'farewell' && moment === 'farewell') return true
+    // nor are they taken off the carpet half way up it: the rest waits for them to arrive
+    if (moment === 'march' && needsCouple(cue)) this.director.after(cue as GuestbookMoment)
+    else this.play(cue)
+    return true
   }
 
   playAll(): void {
     this.director.playAll(this.catchers())
+    this.follow()
+  }
+
+  /** A screen left up overnight starts the next day with the couple away. */
+  turnOver(now = Date.now()): void {
+    const day = dayOf(now)
+    // a party that runs past four in the morning finishes what it is doing
+    if (day === this.day || this.director.moment || this.director.playingAll) return
+    this.day = day
+    this.director.clear()
+  }
+
+  /**
+   * Finds out from what screens have played today where the day has got to. A screen that was cut off
+   * looks only `since` so many ms back, for what it may have missed, and goes on from where it stands.
+   */
+  restore(
+    recent: NonNullable<GuestbookWallSnapshot['recent']>,
+    now = Date.now(),
+    since = Infinity,
+  ): void {
+    const today = dayOf(now)
+    const { director } = this
+    const whole = since === Infinity
+    let stage: GuestbookStage = whole ? 'away' : director.stage
+    /** How long ago a farewell began that nothing has since undone. */
+    let farewell = !whole && director.moment === 'farewell' ? director.elapsed : null
+    for (const { cue, ago } of recent) {
+      if (ago > since || dayOf(now - ago) !== today) continue
+      if (cue === 'stop') {
+        // cut short it leaves them on the stage; a stop after its end changes nothing
+        if (farewell !== null && farewell - ago < MOMENT_MS.farewell) farewell = null
+      } else if (cue === 'reset') [stage, farewell] = ['away', null]
+      else if (cue === 'farewell') [stage, farewell] = ['here', ago]
+      else if ((MOMENTS as readonly string[]).includes(cue)) [stage, farewell] = ['here', null]
+    }
+    if (farewell !== null && farewell < MOMENT_MS.farewell) director.resume('farewell', farewell)
+    else {
+      if (farewell !== null) stage = 'gone'
+      // whatever was playing went with the couple, and a goodbye cut off elsewhere ends here too
+      if (stage !== 'here' || director.moment === 'farewell') director.clear()
+      director.stage = stage
+    }
+    director.dusk = director.dark ? 1 : 0
+    this.follow()
+  }
+
+  /** Keeps up with the director: who stays out of a farewell, and who walks back in after it. */
+  private follow(): void {
+    const { moment, serial, stage } = this.director
+    if (moment === 'farewell') {
+      if (this.farewell === serial) return
+      this.farewell = serial
+      this.back.clear()
+      this.arrivals = []
+      this.welcomed = null
+      return
+    }
+    if (this.farewell === null) return
+    this.farewell = null
+    // run its course, whoever wrote has gone with the rest; cut short, only the late are outside
+    for (const id of stage === 'gone' ? this.returning : this.late) {
+      const actor = this.actors.get(id)
+      if (actor) this.walkIn(actor)
+    }
+    // whoever joined meanwhile has yet to be greeted by name
+    for (const id of this.late) {
+      const actor = this.actors.get(id)
+      if (actor && !isExtra(actor.guest)) this.arrivals.push(actor)
+    }
+    this.late.clear()
+    this.returning.clear()
+    if (stage === 'gone') {
+      this.bubbles.retain([...this.messages.values()].filter((m) => this.present(m.guestId)))
+    }
+  }
+
+  /** Walks in from the arch, with an arrow for a guest to find themselves by. */
+  private walkIn(actor: WallActor): void {
+    if (this.director.stage === 'gone') this.back.add(actor.guest.id)
+    actor.position = doorSpot(actor.guest.id)
+    actor.strolling = !this.marching
+    actor.strolled = 0
+    if (!actor.strolling) actor.position = this.target(actor)
+    if (!isExtra(actor.guest)) actor.nameRemaining = actor.pointRemaining = ARRIVE_MS
+  }
+
+  /** Joining in after going home brings them back: at once, or when the farewell is over. */
+  private comeBack(guestId: number): void {
+    const actor = this.actors.get(guestId)
+    if (!actor) return
+    if (this.director.moment === 'farewell') this.returning.add(guestId)
+    else if (!this.present(guestId)) this.walkIn(actor)
   }
 
   /** The couple are walking in, and the carpet is theirs. */
@@ -207,7 +352,8 @@ export class WallModel {
     while (taken.has(slot)) slot++
     // whoever was here when the wall opened is already in place; later arrivals walk in, unless that
     // would be in front of the couple. An extra walks in too, but nobody is told of it
-    const arrives = this.loaded && !isExtra(guest)
+    const farewell = this.loaded && this.director.moment === 'farewell'
+    const arrives = this.loaded && !isExtra(guest) && !farewell
     const added: WallActor = {
       guest,
       slot,
@@ -224,6 +370,13 @@ export class WallModel {
     if (arrives) this.arrivals.push(added)
     if (!added.strolling) added.position = this.target(added)
     this.actors.set(guest.id, added)
+    // nobody walks in against those going home; after they have gone, only guests come
+    if (farewell) {
+      this.late.add(guest.id)
+      if (!isExtra(guest)) this.returning.add(guest.id)
+    } else if (this.loaded && this.director.stage === 'gone' && !isExtra(guest)) {
+      this.back.add(guest.id)
+    }
   }
 
   target({ guest, slot, walkedTo }: WallActor): Point {
@@ -234,8 +387,18 @@ export class WallModel {
   private act(guestId: number, action: string): void {
     const actor = this.actors.get(guestId)
     if (!actor || this.state.isPaused) return
+    const walks = action === 'up' || action === 'down' || action === 'left' || action === 'right'
     actor.nameRemaining = NAME_MS
-    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+    if (this.director.moment === 'farewell') {
+      // nobody is steered while the room says goodbye; a message asked for brings its guest back
+      if (action !== 'say_greeting') return
+      this.returning.add(guestId)
+    } else if (!this.present(guestId)) {
+      this.walkIn(actor)
+      // the press that brought them back is not also a step
+      if (walks) return
+    }
+    if (walks) {
       actor.pointRemaining = POINT_MS
       // a press takes over from the stroll, from wherever it has got to
       const from = actor.strolling ? actor.position : this.target(actor)
@@ -331,13 +494,17 @@ export class WallModel {
   tick(elapsedMs: number): void {
     // the couple's own moments go on even while guests' messages are paused
     this.director.tick(elapsedMs, this.catchers())
+    this.follow()
     const glide = Math.min(1, elapsedMs / 180)
+    const leaving = this.director.moment === 'farewell'
     for (const actor of this.actors.values()) {
+      // whoever is not in the room stays as they were
+      if (!this.present(actor.guest.id)) continue
       if (this.marching) this.makeWay(actor)
-      else if (this.strolls(actor) && !actor.strolling && !this.state.isPaused) {
+      else if (this.strolls(actor) && !actor.strolling && !this.state.isPaused && !leaving) {
         this.wander(actor, elapsedMs)
       }
-      if (this.lively && !actor.strolling) this.gesture(actor, elapsedMs)
+      if (this.lively && !actor.strolling && !leaving) this.gesture(actor, elapsedMs)
       const goal = this.target(actor)
       const to = actor.strolling ? wayTo(actor.position, goal, this.walls) : goal
       const dx = to.x - actor.position.x
@@ -362,7 +529,8 @@ export class WallModel {
     if (!this.state.isPaused) this.greetArrivals(elapsedMs)
     // paused, or posing for the photo: bubbles are held back, their time does not run
     if (!this.state.isPaused && !this.director.holdsNotes) {
-      this.bubbles.tick(elapsedMs, [...this.messages.values()])
+      const here = [...this.messages.values()].filter((m) => this.present(m.guestId))
+      this.bubbles.tick(elapsedMs, here)
     }
   }
 }

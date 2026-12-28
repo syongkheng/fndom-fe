@@ -4,11 +4,12 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiRoute } from '@shared/constants/ApiRoute'
 import { StorageKey, StorageUtils } from '@shared/utilities/StorageUtils'
-import { MOMENTS } from '@/constants/Guestbook'
+import { MOMENTS, needsCouple } from '@/constants/Guestbook'
 import type {
   GuestbookCue,
   GuestbookMoment,
   GuestbookPlayedCue,
+  GuestbookStage,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
 import { createDemo } from '@/utilities/guestbook/demo'
@@ -32,12 +33,15 @@ const CONTROLS_MS = 3000
 const REPORT_BACKLOG = 32 * 1024
 /** For a screen that stays cut off: the latest, and no more than the server takes at once. */
 const UNTOLD_MAX = 60
+/** A drop can go unnoticed for a while: a screen that was cut off looks back this much further. */
+const UNNOTICED_MS = 60_000
 
 /** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
 type Command = GuestbookCue | 'all'
 /** The bar's two rows, each with its keys: the day in order, then the screen's own controls. */
 const ROWS: { command: Command; key: string }[][] = [
-  MOMENTS.map((command, i) => ({ command, key: String(i + 1) })),
+  // the number keys go as far as nine
+  MOMENTS.map((command, i) => ({ command, key: command === 'farewell' ? 'F' : String(i + 1) })),
   [
     { command: 'lights', key: '0' },
     { command: 'all', key: 'P' },
@@ -60,6 +64,8 @@ const paused = ref(false)
 const controls = ref(true)
 const playing = ref<GuestbookMoment | null>(null)
 const evening = ref(false)
+/** The couple are not on the stage: what needs them there waits for the march-in. */
+const away = ref(true)
 /** Whether guests' phones may show the room: the organiser's switch for the day, remembered. */
 const showRoom = ref(StorageUtils.get<boolean>(StorageKey.GUESTBOOK_ROOM) !== false)
 /** False when phones are following another screen. */
@@ -98,8 +104,12 @@ const screenId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(
 let untold: { cue: GuestbookPlayedCue; catcher?: number; at: number }[] = []
 /** The server has sent the picture on this connection, so it is listening. */
 let listening = false
+/** When the connection was lost, until the picture has come again. */
+let lostAt: number | null = null
 /** The director as last looked at, to tell what it has played since. */
-let seen = { serial: 0, stops: 0, evening: false }
+let seen = { serial: 0, stops: 0, resets: 0, evening: false }
+/** The stage as the server was last told it, on this connection: it turns down what must wait. */
+let told: GuestbookStage | null = null
 
 /** Chinese fonts arrive in slices, only when asked for by the characters that need them. */
 function loadFonts(text: string) {
@@ -112,6 +122,11 @@ function receive(message: GuestbookWallServerMessage) {
   if (message.type === 'snapshot') {
     ready.value = true
     listening = true
+    // back after a drop: what the other screens did meanwhile, unless this one was in use itself
+    if (lostAt !== null && message.recent && !untold.length) {
+      model.restore(message.recent, Date.now(), Date.now() - lostAt + UNNOTICED_MS)
+    }
+    lostAt = null
     tell()
     // said again now: the server drops a flick made while this snapshot was on its way
     saySwitch()
@@ -147,9 +162,11 @@ const socket = createGuestbookSocket<GuestbookWallServerMessage>({
   onStatus: (s) => {
     status.value = s
     if (s === 'open') return
+    if (listening) lostAt = Date.now()
     asked = false
     followed.value = true
     listening = false
+    told = null
   },
   onRefused: () => (refused.value = true),
 })
@@ -211,7 +228,7 @@ function onResize() {
 
 /** A new model, told from the start of the day again: a replay taken back. The screen stays. */
 function renew() {
-  model = new WallModel(Math.random, true)
+  model = new WallModel(Math.random, true, 'away')
   props.source!.start(model, receive)
 }
 
@@ -227,7 +244,10 @@ function loop(now: number) {
   // a replay keeps its own time, and moves the model on itself
   let time = now
   if (props.source) time = props.source.advance(passed, renew)
-  else model.tick(passed)
+  else {
+    model.turnOver()
+    model.tick(passed)
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.drawImage(backdrop, 0, 0)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -244,16 +264,25 @@ function loop(now: number) {
 function sync() {
   playing.value = model.director.moment
   evening.value = model.director.evening
+  away.value = model.director.stage !== 'here'
+  tellStage()
   record()
+}
+
+function tellStage() {
+  if (demo.value || props.source || !listening) return
+  const { stage } = model.director
+  if (stage !== told && socket.send({ type: 'stage', stage })) told = stage
 }
 
 /** Whatever it was asked by, what the director has done since last time is noted. */
 function record() {
-  const { serial, stops, evening, moment, catcher } = model.director
+  const { serial, stops, resets, evening, moment, catcher } = model.director
+  if (resets !== seen.resets) note('reset')
   if (serial !== seen.serial && moment) note(moment, catcher)
   if (stops !== seen.stops) note('stop')
   if (evening !== seen.evening) note(evening ? 'lights_on' : 'lights_off')
-  seen = { serial, stops, evening }
+  seen = { serial, stops, resets, evening }
 }
 
 function note(cue: GuestbookPlayedCue, catcher: number | null = null) {
@@ -273,11 +302,16 @@ function tell() {
   }
 }
 
-/** Picked here at the screen: it stays on this screen and nothing is sent. */
-function run(command: Command) {
+/**
+ * Picked here at the screen: it stays on this screen and nothing is sent. False where it has to wait
+ * for the march-in.
+ */
+function run(command: Command): boolean {
+  let taken = true
   if (command === 'all') model.playAll()
-  else model.play(command)
+  else taken = model.press(command)
   sync()
+  return taken
 }
 
 /** A tap that brought the hidden bar up: nobody meant whichever button turned out to be under it. */
@@ -301,7 +335,8 @@ function release(event: MouseEvent) {
 function press(event: MouseEvent, command: Command) {
   release(event)
   if (event.detail && revealing) return
-  run(command)
+  // refused: the bar stays, with the reason on it
+  if (!run(command)) return
   // the bar lies over the couple's way in, so it goes at once when a moment is picked by hand
   if (event.detail && command !== 'lights' && command !== 'stop') hideControls()
 }
@@ -320,9 +355,9 @@ function onKey(event: KeyboardEvent) {
     event.metaKey || event.ctrlKey || event.altKey
       ? undefined
       : (ALSO[pressed] ?? COMMANDS.find(({ key }) => key.toLowerCase() === pressed)?.command)
-  // a shortcut plays without bringing the bar up over the wall; any other key brings it
-  if (!command) showControls()
-  else if (!event.repeat) run(command)
+  // a shortcut plays without bringing the bar up over the wall; any other key brings it, and so does
+  // one that has to wait, to say why
+  if (!command || (!event.repeat && !run(command))) showControls()
 }
 
 function start() {
@@ -330,12 +365,14 @@ function start() {
   asked = false
   followed.value = true
   clearInterval(demoTimer)
-  model = new WallModel(Math.random, !!props.source)
+  model = new WallModel(Math.random, !!props.source, 'away')
   refused.value = false
   ready.value = false
   listening = false
+  lostAt = null
+  told = null
   untold = []
-  seen = { serial: 0, stops: 0, evening: false }
+  seen = { serial: 0, stops: 0, resets: 0, evening: false }
   if (props.source) {
     props.source.start(model, receive)
   } else if (demo.value) {
@@ -355,12 +392,19 @@ function start() {
     )
     status.value = 'open'
     receive(party.snapshot)
-    // ?demo&show plays the whole day; ?demo&show=cake plays one moment of it
+    // ?demo&show plays the whole day; ?demo&show=cake plays one moment of it, march-in or not
     const show = route.query.show
     if (show !== undefined) {
-      run(COMMANDS.find(({ command }) => command === show)?.command ?? 'all')
+      const command = COMMANDS.find(({ command }) => command === show)?.command ?? 'all'
+      if (command === 'all') model.playAll()
+      else model.play(command)
+      sync()
     }
-    demoTimer = setInterval(() => receive(party.next()), 700)
+    demoTimer = setInterval(() => {
+      // the party is over once the goodbyes begin, until the stage is reset
+      const { moment, stage } = model.director
+      if (moment !== 'farewell' && stage !== 'gone') receive(party.next())
+    }, 700)
   } else if (key.value) {
     socket.connect()
   }
@@ -476,6 +520,7 @@ onUnmounted(() => {
           :aria-keyshortcuts="shortcut"
           :aria-current="command === playing ? 'true' : undefined"
           :aria-pressed="command === 'lights' ? evening : undefined"
+          :aria-disabled="away && needsCouple(command) ? 'true' : undefined"
           @click="press($event, command)"
         >
           <kbd aria-hidden="true">{{ shortcut }}</kbd>
@@ -496,6 +541,18 @@ onUnmounted(() => {
         <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
+        <!-- apart from the rest, and with no key: not to be had by a slip of the hand -->
+        <button
+          v-if="index"
+          type="button"
+          class="wall-cue wall-cue--apart"
+          @click="press($event, 'reset')"
+        >
+          {{ t('guestbook.moments.name.reset') }}
+        </button>
+        <span v-if="!index && away" class="wall-note wall-note--line">
+          {{ t('guestbook.moments.marchFirst') }}
+        </span>
       </div>
     </div>
     <!-- beside the picture; scrolling or pointing there does not bring up the bar, a tap does -->
@@ -622,6 +679,19 @@ onUnmounted(() => {
   color: #161426;
 }
 
+/* there to be seen, with the reason beside it, but not to be had yet */
+.wall-cue[aria-disabled='true'] {
+  background: rgba(251, 239, 227, 0.1);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wall-cue--apart {
+  margin-left: 24px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(251, 239, 227, 0.45);
+}
+
 /* beside the switch it is about, on a line of its own where the row is full */
 .wall-note {
   align-self: center;
@@ -629,6 +699,13 @@ onUnmounted(() => {
   color: #ffd65a;
   font-size: 0.85rem;
   line-height: 1.3;
+}
+
+/* on a line of its own, under the buttons it is about */
+.wall-note--line {
+  flex-basis: 100%;
+  max-width: none;
+  text-align: center;
 }
 
 .wall-cue kbd {

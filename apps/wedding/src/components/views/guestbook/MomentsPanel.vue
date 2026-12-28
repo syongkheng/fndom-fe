@@ -13,6 +13,7 @@ const store = useGuestbookAdminStore()
 /** Requests not yet answered. */
 const pending = ref(0)
 
+/** 'reset' is not among them: it has a place of its own. */
 const CUES: GuestbookCue[] = [...MOMENTS, 'lights', 'stop']
 
 /** Stop always goes; anything else waits, or a second press would switch the lights straight back. */
@@ -28,8 +29,9 @@ async function play(cue: GuestbookCue) {
   if (waiting(cue)) return
   pending.value++
   try {
-    const screens = await store.playMoment(cue)
-    if (screens) toast.success(t('guestbook.moments.sent', { n: screens }, screens))
+    const { screens, refused } = await store.playMoment(cue)
+    if (refused) toast.warning(t('guestbook.moments.marchFirst'))
+    else if (screens) toast.success(t('guestbook.moments.sent', { n: screens }, screens))
     else toast.warning(t('guestbook.moments.noScreen'))
   } catch (error) {
     if (!signedOut(error)) toast.error(t('guestbook.moments.failed'))
@@ -53,6 +55,18 @@ async function play(cue: GuestbookCue) {
         @click="play(cue)"
       >
         {{ t(`guestbook.moments.name.${cue}`) }}
+      </button>
+    </div>
+    <div class="moments-reset">
+      <p id="moments-reset-hint">{{ t('guestbook.moments.resetHint') }}</p>
+      <button
+        type="button"
+        class="bp-btn moments-cue"
+        aria-describedby="moments-reset-hint"
+        :aria-disabled="waiting('reset')"
+        @click="play('reset')"
+      >
+        {{ t('guestbook.moments.name.reset') }}
       </button>
     </div>
   </section>
@@ -85,6 +99,18 @@ async function play(cue: GuestbookCue) {
 
 .moments-cue {
   min-height: 44px;
+}
+
+/* apart from the moments, so that it is not pressed for one of them */
+.moments-reset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
 }
 
 /* still focusable, so a keyboard user is not thrown back to the top of the page */

@@ -37,12 +37,20 @@ describe('guestbook owner store', () => {
     post.mockReturnValue(ok({ screens: 2 }))
     const store = useGuestbookAdminStore()
     await store.load(3)
-    expect(await store.playMoment('cake')).toBe(2)
+    expect(await store.playMoment('cake')).toEqual({ screens: 2 })
     expect(post).toHaveBeenCalledWith(
       '/guestbook/admin/events/3/cue',
       { cue: 'cake' },
       { timeout: 10_000 },
     )
+  })
+
+  it('hears when a moment is turned down because the couple are not on stage', async () => {
+    get.mockImplementation(reply)
+    post.mockReturnValue(ok({ screens: 0, refused: true }))
+    const store = useGuestbookAdminStore()
+    await store.load(3)
+    expect(await store.playMoment('toast')).toEqual({ screens: 0, refused: true })
   })
 
   it('asks for as many extras as wanted, each with a look, and takes the updated guestbook', async () => {

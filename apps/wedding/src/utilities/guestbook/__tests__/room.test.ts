@@ -52,10 +52,81 @@ describe('the world a phone rebuilds', () => {
     const digest = createHash('sha1').update(JSON.stringify(layouts)).digest('hex').slice(0, 16)
     expect([SCENE_VERSION, digest]).toMatchInlineSnapshot(`
       [
-        1,
+        2,
         "e28827c6de7035c1",
       ]
     `)
+  })
+})
+
+describe('the empty stage, on a phone', () => {
+  /** The wall's frames as the server would pass them on. */
+  function follow() {
+    const { model } = wall(3)
+    const reporter = createSceneReporter()
+    const phone = new MirrorModel()
+    let at = 0
+    const tell = () => {
+      const frame = reporter.next(model, SIZE, (at += 1000))
+      if (!frame) return
+      reporter.commit()
+      const { type: _, p, stage, ...rest } = frame
+      const sent = { ...rest, type: 'room', ...(p && { p }), ...(stage && { stage }) }
+      const guests = [...model.actors.values()].map((actor) => actor.guest)
+      phone.receive((frame.full ? { ...sent, guests } : sent) as RoomFrame)
+    }
+    const run = (ms: number) => {
+      for (let t = 0; t < ms; t += 100) {
+        model.tick(100)
+        phone.tick(100)
+      }
+    }
+    return { model, phone, tell, run }
+  }
+
+  it('says where the couple are, and who has walked back in', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('reset')
+    tell()
+    expect(phone.director.stage).toBe('away')
+    model.press('march')
+    run(MOMENT_MS.march)
+    model.press('farewell')
+    tell()
+    expect([phone.director.moment, phone.director.stage]).toEqual(['farewell', 'here'])
+    run(MOMENT_MS.farewell)
+    tell()
+    expect([phone.director.stage, [1, 2, 3].filter((id) => phone.present(id))]).toEqual([
+      'gone',
+      [],
+    ])
+    model.apply({ type: 'action', guestId: 2, action: 'say_hi' })
+    tell()
+    expect([1, 2, 3].filter((id) => phone.present(id))).toEqual([2])
+  })
+
+  it('has the couple there when a wall of the earlier kind says nothing of it', () => {
+    const phone = new MirrorModel()
+    phone.director.stage = 'gone'
+    phone.receive({ type: 'room', full: true, v: SCENE_VERSION, guests: [], size: SIZE })
+    expect(phone.director.stage).toBe('here')
+  })
+
+  it('works out the way out from where each stood, as the wall does', () => {
+    const { model, phone, tell, run } = follow()
+    model.apply({ type: 'guest_joined', guest: guest(4) })
+    tell()
+    model.press('farewell')
+    run(3000)
+    tell()
+    // the fourth was still on the way in when the goodbye began: they too leave from their place
+    expect(model.actors.get(4)!.strolling).toBe(true)
+    for (const id of [1, 2, 3, 4]) {
+      const place = model.target(model.actors.get(id)!)
+      const told = phone.target(phone.actors.get(id)!)
+      expect(Math.abs(told.x - place.x)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+      expect(Math.abs(told.y - place.y)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+    }
   })
 })
 

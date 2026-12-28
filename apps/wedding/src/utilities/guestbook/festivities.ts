@@ -273,7 +273,11 @@ export function drawProps({ ctx, u, director, couple }: Show): void {
   const hands = raisedHands(couple)
   if (moment === 'toast' && couple.bride.pose.arm === 'raise') {
     for (const { x, y } of hands) coupe(p, x, y - 4)
-  } else if (moment === 'bouquet' && t > 900 && t < THROW_MS) {
+  } else if (
+    (moment === 'bouquet' && t > 900 && t < THROW_MS) ||
+    (moment === 'farewell' && couple.bride.pose.arm === 'wave')
+  ) {
+    // she waves with her flowers in her hand
     posy(p, hands[0].x, hands[0].y - 5)
   }
 }
@@ -400,7 +404,9 @@ export function drawEffects(show: Show, catcher: Point | null): void {
   switch (moment) {
     case null:
       // now and then, a little heart between them
-      if (!still) risingHearts(p, timeMs % 9000, over(48), 1, 0, 0)
+      if (!still && director.stage === 'here') {
+        risingHearts(p, timeMs % 9000, over(48), 1, 0, 0)
+      }
       break
     case 'march':
       if (!still) marchPetals(p, t, show)
@@ -586,8 +592,11 @@ function headline(
   say: Say,
   catcherName: string | null,
 ): { from: number; to: number; text: string } | undefined {
-  const { moment, elapsed: t } = director
-  if (!moment) return
+  const { moment, elapsed: t, stage } = director
+  if (!moment) {
+    // the day is over: the thanks stay up
+    return stage === 'gone' ? { from: -Infinity, to: Infinity, text: say('finale') } : undefined
+  }
   const end = MOMENT_MS[moment]
   const lines: [number, number, () => string][] = []
   if (moment === 'march') lines.push([300, 4800, () => say('march')])
@@ -614,6 +623,7 @@ function headline(
     lines.push([0, 1200, () => say('smile')], [FLASH_AT - 600, PRINT_AT, () => say('cheese')])
   }
   if (moment === 'finale') lines.push([2500, end - 800, () => say('finale')])
+  if (moment === 'farewell') lines.push([2500, end, () => say('finale')])
   const line = lines.find(([from, to]) => t >= from && t < to)
   return line && { from: line[0], to: line[1], text: line[2]() }
 }

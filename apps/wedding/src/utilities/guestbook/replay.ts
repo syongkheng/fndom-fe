@@ -12,10 +12,11 @@ import type {
   GuestbookWallMessage,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
+import { dayOf } from './day'
 import { isExtra, type WallModel } from './wallModel'
 
-/** A day runs from 4 in the morning to 4 the next, so that a party past midnight is still one. */
-const DAY_STARTS_MS = 4 * 3_600_000
+export { dayOf }
+
 /** A quiet stretch takes no longer than this to sit through. */
 export const QUIET_MS = 3000
 export const BETWEEN_MESSAGES_MS = 3500
@@ -26,12 +27,6 @@ const LEAD_MS = 1500
 const TAIL_MS = 6000
 /** The model moves on in steps no longer than this, however fast the replay goes. */
 const STEP_MS = 100
-
-export function dayOf(time: number): string {
-  const day = new Date(time - DAY_STARTS_MS)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`
-}
 
 export interface ReplayDay {
   day: string
@@ -95,7 +90,7 @@ function paced(happenings: Happening[]): { events: ReplayEvent[]; duration: numb
     at = next
     if (one.kind === 'moment') {
       if (isMoment(one.cue)) moment = { at, time: one.time, length: MOMENT_MS[one.cue] }
-      else if (one.cue === 'stop') moment = null
+      else if (one.cue === 'stop' || one.cue === 'reset') moment = null
     }
     events.push({ ...one, at })
   }

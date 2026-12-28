@@ -7,9 +7,11 @@ import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import {
   BUBBLE_MS,
   CLOSE_REPLACED,
+  GAP_MS,
   GREET_COOLDOWN_MS,
   MOMENT_MS,
   MOMENTS,
+  needsCouple,
 } from '@/constants/Guestbook'
 import {
   findSession,
@@ -58,6 +60,9 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** What is playing on the wall, so a guest knows to look up. */
   const moment = ref<GuestbookMoment | null>(null)
   let momentTimer: ReturnType<typeof setTimeout> | undefined
+  /** When the couple will have walked in, and the line kept until then. */
+  let arrivesAt = 0
+  let nextTimer: ReturnType<typeof setTimeout> | undefined
   /** What they have begun to write to the couple, until it is sent. */
   const drafts = reactive({ own: '', secret: '' })
   /** A message is on its way, whether or not they have left its form meanwhile. */
@@ -135,11 +140,20 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** Said on the phone for as long as the wall takes to play it. */
   function showMoment(cue: GuestbookCue) {
     if (cue === 'lights') return
+    clearTimeout(nextTimer)
+    // the wall lets the couple arrive first: what is asked for on their way is said after it
+    const arriving = moment.value === 'march' ? arrivesAt - Date.now() : 0
+    if (needsCouple(cue) && arriving > 0) {
+      nextTimer = setTimeout(() => showMoment(cue), arriving + GAP_MS)
+      return
+    }
     clearMoment()
-    // stopping, or a moment a newer server knows and this phone does not
-    if (cue === 'stop' || !(MOMENTS as readonly string[]).includes(cue)) return
-    moment.value = cue
-    momentTimer = setTimeout(clearMoment, MOMENT_MS[cue])
+    // stopping, resetting, or a moment a newer server knows and this phone does not
+    if (!(MOMENTS as readonly string[]).includes(cue)) return
+    const playing = cue as GuestbookMoment
+    moment.value = playing
+    if (playing === 'march') arrivesAt = Date.now() + MOMENT_MS.march
+    momentTimer = setTimeout(clearMoment, MOMENT_MS[playing])
   }
 
   function settle(value: typeof outcome.value) {
@@ -152,6 +166,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** There is nothing left to wait for or to say. */
   function quiet() {
     clearGreetWait()
+    clearTimeout(nextTimer)
     clearMoment()
     settle(null)
   }

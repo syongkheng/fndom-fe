@@ -127,11 +127,14 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
       avatars: Array.from({ length: count }, (_, i) => character(EVERYONE[i % EVERYONE.length])),
     })
 
-  /** Asks every open wall screen to play something, and says how many heard. */
-  async function playMoment(cue: GuestbookCue): Promise<number> {
+  /**
+   * Asks every open wall screen to play something, and says how many heard; `refused` when it has to
+   * wait for the march-in.
+   */
+  async function playMoment(cue: GuestbookCue): Promise<{ screens: number; refused?: boolean }> {
     // one that hangs must not leave the buttons waiting for good
     const path = ADMIN.CUE(event.value!.id)
-    return (await HttpClient.post(path, { cue }, { timeout: CUE_TIMEOUT_MS })).data.data.screens
+    return (await HttpClient.post(path, { cue }, { timeout: CUE_TIMEOUT_MS })).data.data
   }
 
   async function remove() {

@@ -20,10 +20,12 @@ export interface GuestbookAvatar {
 export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say_greeting' | 'jump'
 
 export type GuestbookMoment = (typeof MOMENTS)[number]
-/** What the owner can ask of the wall: a moment, the evening lights, or stop. */
-export type GuestbookCue = GuestbookMoment | 'lights' | 'stop'
+/** What the owner can ask of the wall: a moment, the evening lights, stop, or the stage reset. */
+export type GuestbookCue = GuestbookMoment | 'lights' | 'stop' | 'reset'
 /** What a screen says it has played, for the replay: the lights as they were left. */
-export type GuestbookPlayedCue = GuestbookMoment | 'lights_on' | 'lights_off' | 'stop'
+export type GuestbookPlayedCue = GuestbookMoment | 'lights_on' | 'lights_off' | 'stop' | 'reset'
+/** Where the couple are: not walked in yet (or the stage was reset), on the stage, or gone home. */
+export type GuestbookStage = 'away' | 'here' | 'gone'
 
 /**
  * A message choice the owner picked: a ready-made one by id (`WISH_TEMPLATES`), or their own words in
@@ -80,6 +82,11 @@ export interface GuestbookWallMessage {
 export interface GuestbookWallSnapshot extends GuestbookState {
   guests: GuestbookGuest[]
   messages: GuestbookWallMessage[]
+  /**
+   * What screens have played in the last day, oldest first, `ago` in ms: a screen opened again finds
+   * out from it where the day has got to. Absent from an older server.
+   */
+  recent?: { cue: GuestbookPlayedCue; ago: number }[]
 }
 
 /** What a guestbook keeps of its days, for playing one back to its owner. */
@@ -124,6 +131,8 @@ export type ScenePosition = [guestId: number, x: number, y: number, hiMs?: numbe
 /** `name` is '' between moments; `catcherId` is 0 when nobody is to catch anything. */
 export type SceneMoment = [name: GuestbookMoment | '', elapsedMs: number, catcherId: number]
 export type SceneNote = [messageId: number, greeting: 0 | 1, remainingMs: number]
+/** `back` are those who have walked back in since everyone went home. */
+export type SceneStage = [stage: GuestbookStage, back: number[]]
 /** A note as a phone gets it, with the words. */
 export type RoomNote = [
   messageId: number,
@@ -145,6 +154,7 @@ export interface SceneFrame {
   moment?: SceneMoment
   evening?: boolean
   notes?: SceneNote[]
+  stage?: SceneStage
 }
 
 /** What a watching phone is told: everything when `full`, else only what changed. */
@@ -158,6 +168,7 @@ export interface RoomFrame {
   moment?: SceneMoment
   evening?: boolean
   notes?: RoomNote[]
+  stage?: SceneStage
 }
 
 export type RoomMessage =

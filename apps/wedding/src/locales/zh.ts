@@ -303,6 +303,7 @@ export default {
         bouquet: '抛捧花啦，说不定接到的就是您！',
         photo: '大合照：看着大屏幕笑一个！',
         finale: '圆满礼成，感谢您的光临！',
+        farewell: '到了道别的时刻，感谢您的光临！',
       },
     },
     wall: {
@@ -331,7 +332,7 @@ export default {
     },
     moments: {
       heading: '婚礼环节',
-      hint: '会在所有打开的大屏幕上播放。在大屏幕前，可移动鼠标或按数字键操作。',
+      hint: '会在所有打开的大屏幕上播放。在大屏幕前，可移动鼠标或按数字键操作，按 F 欢送宾客。',
       name: {
         march: '新人入场',
         rings: '交换戒指',
@@ -342,12 +343,16 @@ export default {
         bouquet: '抛捧花',
         photo: '大合照',
         finale: '圆满礼成',
+        farewell: '欢送宾客',
+        reset: '重置舞台',
         lights: '日间 / 夜晚',
         all: '全部播放',
         stop: '停止',
       },
       sent: '已发送到 {n} 个大屏幕',
       noScreen: '没有打开的大屏幕，所以什么也没有播放。',
+      marchFirst: '新人不在场上，请先播放“新人入场”。',
+      resetHint: '彩排后使用：新人离场，所有宾客回到现场。',
       failed: '无法连接大屏幕，请重试。',
     },
     extras: {

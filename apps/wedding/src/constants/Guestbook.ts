@@ -95,7 +95,7 @@ export const HOP_MS = 600
 
 /**
  * The wedding moments the owner can play on the wall, in the order of the day. Keep in sync with
- * qindom's GUESTBOOK_CUES (these, then 'lights' and 'stop').
+ * qindom's GUESTBOOK_CUES (these, then 'lights', 'stop' and 'reset').
  */
 export const MOMENTS = [
   'march',
@@ -107,7 +107,15 @@ export const MOMENTS = [
   'bouquet',
   'photo',
   'finale',
+  'farewell',
 ] as const
+
+/** Whether the couple must be on the stage for `cue`: any moment but the march-in that brings them. */
+export const needsCouple = (cue: string): boolean =>
+  cue !== 'march' && (MOMENTS as readonly string[]).includes(cue)
+
+/** A breath between a moment and one that waited for it. */
+export const GAP_MS = 2000
 
 /** How long each plays; the phone says what is on for as long. */
 export const MOMENT_MS: Record<(typeof MOMENTS)[number], number> = {
@@ -120,4 +128,5 @@ export const MOMENT_MS: Record<(typeof MOMENTS)[number], number> = {
   bouquet: 9000,
   photo: 11_000,
   finale: 22_000,
+  farewell: 34_000,
 }

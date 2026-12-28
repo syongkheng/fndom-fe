@@ -213,6 +213,46 @@ describe('a day of the guestbook', () => {
     expect(model.director.moment).toBeNull()
   })
 
+  it('has the stage as it was: away, then the couple, then everyone gone, and away again', () => {
+    const whole = {
+      ...day,
+      moments: [
+        moment('march', at(18, 0)),
+        moment('farewell', at(21, 0)),
+        moment('reset', at(22, 0)),
+      ],
+    }
+    const timeline = buildTimeline(whole, wedding)
+    const [march, farewell, reset] = timeline.events.filter((e) => e.kind === 'moment')
+    // the goodbye is marked like any moment, the reset is not
+    expect(momentsOf(timeline).map((m) => m.cue)).toEqual(['march', 'farewell'])
+    // what came after the goodbye waits for its end
+    expect(reset!.at).toBeGreaterThanOrEqual(farewell!.at + MOMENT_MS.farewell)
+
+    const stageAt = (position: number) => {
+      const model = new WallModel(() => 0.5, true, 'away')
+      const player = createPlayer(timeline)
+      player.start(model, (m) => model.apply(m))
+      player.seek(position)
+      const here = [...model.actors.keys()].filter((id) => model.present(id))
+      return [model.director.stage, model.director.moment, here.length === model.actors.size]
+    }
+    expect(stageAt(march!.at - 50)).toEqual(['away', null, true])
+    expect(stageAt(march!.at + 1000)).toEqual(['here', 'march', true])
+    expect(stageAt(farewell!.at + 5000)).toEqual(['here', 'farewell', true])
+    expect(stageAt(reset!.at - 50)).toEqual(['gone', null, false])
+    expect(stageAt(reset!.at + 50)).toEqual(['away', null, true])
+  })
+
+  it('still shows a moment kept from a day nobody marched in', () => {
+    const timeline = buildTimeline({ ...day, moments: [moment('cake', at(18, 0))] }, wedding)
+    const model = new WallModel(() => 0.5, true, 'away')
+    const player = createPlayer(timeline)
+    player.start(model, (m) => model.apply(m))
+    player.seek(momentsOf(timeline)[0]!.at + 1000)
+    expect([model.director.stage, model.director.moment]).toEqual(['here', 'cake'])
+  })
+
   it('has nothing to offer before anyone has come', () => {
     expect(replayDays({ ...day, guests: [guest(9, at(9, 0), '')], messages: [] })).toEqual([])
   })

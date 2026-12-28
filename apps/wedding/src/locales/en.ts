@@ -304,6 +304,7 @@ export default {
         bouquet: 'Bouquet toss: you might catch it!',
         photo: 'Group photo! Look up and smile!',
         finale: 'Grand finale. Thank you for coming!',
+        farewell: 'Time to say goodbye. Thank you for coming!',
       },
     },
     wall: {
@@ -333,7 +334,7 @@ export default {
     },
     moments: {
       heading: 'Wedding moments',
-      hint: 'Plays on every open wall screen. At the screen itself, move the mouse or use the number keys.',
+      hint: 'Plays on every open wall screen. At the screen itself, move the mouse or use the number keys, and F for the farewell.',
       name: {
         march: 'Grand march-in',
         rings: 'Exchange of rings',
@@ -344,12 +345,16 @@ export default {
         bouquet: 'Bouquet toss',
         photo: 'Group photo',
         finale: 'Grand finale',
+        farewell: 'Farewell',
+        reset: 'Reset the stage',
         lights: 'Day / evening',
         all: 'Play all',
         stop: 'Stop',
       },
       sent: 'Sent to {n} screen | Sent to {n} screens',
       noScreen: 'No wall screen is open, so nothing was shown.',
+      marchFirst: 'The couple are not on stage. Play the grand march-in first.',
+      resetHint: 'For after a rehearsal: the couple leave the stage and every guest is back.',
       failed: 'Could not reach the wall screen. Try again.',
     },
     extras: {

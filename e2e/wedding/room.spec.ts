@@ -36,7 +36,7 @@ const positions = [
 const picture = (more = {}) => ({
   type: 'room',
   full: true,
-  v: 1,
+  v: 2,
   size: WALL,
   guests,
   p: positions,
@@ -187,7 +187,7 @@ for (const [width, height] of [
       await shot(page, `whole-${width}x${height}`)
       await roomCanvas(page).click()
 
-      room.tell({ type: 'room', v: 1, moment: ['kiss', 0, 0] })
+      room.tell({ type: 'room', v: 2, moment: ['kiss', 0, 0] })
       room.tell({ type: 'cue', cue: 'kiss' })
       await page.waitForTimeout(600)
       expect(await couple(page, 'kiss')).toBe('whole')
@@ -293,28 +293,30 @@ test.describe('the big screen’s switch for phones', () => {
     })
     await page.goto(`/guestbook/wall#${TOKEN}`)
 
+    // where the couple are is said too, and is another matter
+    const switched = () => sent.filter((f) => f.type !== 'stage').at(-1)
     const toggle = page.getByRole('button', { name: 'Show the room on phones' })
     const note = page.getByText('Phones are following another screen.')
     await page.mouse.move(400, 400)
     await expect(note).toBeVisible()
     await shot(page, 'wall-not-followed')
     // every snapshot is answered with the switch: a flick made while it was on its way is lost
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: false })
 
     // said even though this screen was never asked for anything
     await toggle.click()
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: true })
     await expect(note).toBeHidden()
 
     // and it says so again when it connects
     await page.reload()
     await expect.poll(() => sent.filter((f) => f.type === 'auth').length).toBe(2)
     expect(sent.filter((f) => f.type === 'auth').at(-1)).toMatchObject({ off: true })
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: true })
 
     await page.mouse.move(500, 500)
     await toggle.click()
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: false })
     await expect(note).toBeVisible()
     tell({ type: 'report', on: false, lead: true })
     await expect(note).toBeHidden()
