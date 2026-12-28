@@ -618,8 +618,12 @@ function headline(
   return line && { from: line[0], to: line[1], text: line[2]() }
 }
 
-/** The group photo's print, kept from the flash until the moment ends. */
-let print: { serial: number; image: HTMLCanvasElement } | null = null
+/**
+ * The group photo's print, kept from the flash until the moment ends. It is one director's: a replay
+ * taken back has a new one, which counts from the start again.
+ */
+let print: { of: Director; serial: number; image: HTMLCanvasElement } | null = null
+const printed = (director: Director) => print?.of === director && print.serial === director.serial
 const FLASH_AT = 4200
 const PRINT_AT = FLASH_AT + 600
 
@@ -650,11 +654,11 @@ function takePrint({ ctx, size, director }: Show): void {
       image.width,
       image.height,
     )
-  print = { serial: director.serial, image }
+  print = { of: director, serial: director.serial, image }
 }
 
 function showPrint({ ctx, size, director, coupleFoot, still }: Show, title: string): void {
-  if (!print || print.serial !== director.serial) return
+  if (!print || !printed(director)) return
   const t = director.elapsed
   const shown = still ? Number(t >= PRINT_AT) : ramp(t, PRINT_AT, 450)
   const gone = ramp(t, MOMENT_MS.photo - 500, 500)
@@ -733,7 +737,7 @@ export function drawHeadline(show: Show, words: Words, at: { y: number; size: nu
 
   if (moment === 'photo') {
     // taken before anything of the headline is on the screen
-    if (t >= FLASH_AT && print?.serial !== director.serial) takePrint(show)
+    if (t >= FLASH_AT && !printed(director)) takePrint(show)
     if (!still && t >= FLASH_AT && t < FLASH_AT + 600) {
       ctx.fillStyle = `rgba(255, 253, 244, ${0.95 * (1 - (t - FLASH_AT) / 600)})`
       ctx.fillRect(0, 0, size.width, size.height)

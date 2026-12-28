@@ -3,7 +3,7 @@ import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { cakeArt } from '../banquet'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, STAND, type Pose } from '../couple'
-import { drawCake, drawEffects, drawProps, type Show } from '../festivities'
+import { drawCake, drawEffects, drawHeadline, drawProps, type Show } from '../festivities'
 import { pixel } from '../garden'
 import {
   APART,
@@ -351,6 +351,48 @@ describe('what each moment paints', () => {
       drawEffects(show, { x: 120.4, y: 160.7 })
     }
     expect(rects.filter((rect) => rect.some((v) => !Number.isInteger(v / u)))).toEqual([])
+  })
+})
+
+describe('the group photo’s print', () => {
+  it('is one director’s own: a replay taken back, counting again, takes its own', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const drawn: unknown[] = []
+    const canvas = document.createElement('canvas')
+    canvas.width = 1512
+    const own: Record<string | symbol, unknown> = {
+      canvas,
+      measureText: () => ({ width: 40 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      drawImage: (image: unknown) => drawn.push(image),
+    }
+    const ctx = new Proxy(own, {
+      get: (held, name) => (name in held ? held[name] : () => {}),
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D
+    /** A director well into its first photo, the print held up. */
+    const photo = () => {
+      const director = new Director()
+      director.play('photo', [])
+      director.elapsed = 6000
+      return director
+    }
+    const printFor = (director: Director) => {
+      drawn.length = 0
+      const size = { width: 1512, height: 982 }
+      drawHeadline(
+        { ctx, size, director, couple: coupleAt('photo', 0, stage), coupleFoot: 270 } as Show,
+        { say: (key) => key, title: 'Mei & Jun', catcherName: null },
+        { y: 40, size: 24 },
+      )
+      return drawn[0]
+    }
+
+    const first = photo()
+    const print = printFor(first)
+    expect(print).toBeInstanceOf(HTMLCanvasElement)
+    expect(printFor(first)).toBe(print)
+    expect(printFor(photo())).not.toBe(print)
   })
 })
 
