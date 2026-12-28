@@ -40,6 +40,11 @@ export class Director {
     return this.queue.length > 0
   }
 
+  /** What is to follow the march-in: waiting while the couple walk, and in the pause after. */
+  get waiting(): GuestbookMoment | null {
+    return !this.moment || this.moment === 'march' ? (this.queue[0] ?? null) : null
+  }
+
   /**
    * Whether the guests' notes wait: while the couple travel the room, when a note would have to keep
    * getting out of their way, while the camera is out, and while the room empties.

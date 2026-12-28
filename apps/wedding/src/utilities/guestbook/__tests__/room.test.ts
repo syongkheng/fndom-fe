@@ -9,6 +9,7 @@ import { cakeAt, coupleAt, Director, marks } from '../moments'
 import { tabOf, writingFor, type PhoneScene } from '../phoneView'
 import type { Anchor } from '../render'
 import { createSceneReporter, HEARTBEAT_MS, SCENE_UNIT, SCENE_VERSION } from '../scene'
+import { PERSON } from '../sprite'
 import { WallModel } from '../wallModel'
 import {
   aisle,
@@ -498,6 +499,15 @@ describe('what the phone writes over its picture', () => {
       }
     }
     expect(arrows).toBeGreaterThan(0)
+  })
+
+  it('writes a name under the guest as they are drawn, not where they still stand', () => {
+    const { scene, anchors, scale } = room(1, () => [60, 200], [])
+    // on the way out they are drawn further down than the place they count as standing in
+    const { head, chin, foot, x } = anchors.get(1)!
+    anchors.set(1, { x, head: head + 20, chin: chin + 20, foot: foot + 20 })
+    const [own] = writingFor(ctx, scene, anchors, scale, couple).names
+    expect(own!.y).toBeCloseTo(head + 20 + PERSON.tall * scale + 2)
   })
 
   it('writes their own note first, one only in a short picture, none while paused', () => {

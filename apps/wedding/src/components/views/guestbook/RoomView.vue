@@ -9,19 +9,26 @@ let tooSlow = false
  * of it. It says through `live` whether it has a picture to show; whoever holds it shows the plain one
  * otherwise. Loaded on its own, after the controls.
  */
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { RoomMessage } from '@/interfaces/Guestbook.model'
+import type { RoomFarewell, RoomMessage } from '@/interfaces/Guestbook.model'
 import { useGuestControls } from '@/stores/guestControls'
 import { prefersStill } from '@/utilities/guestbook/ambient'
 import { closeZoom, coupleBox, createCamera, wholeView } from '@/utilities/guestbook/camera'
+import { departure } from '@/utilities/guestbook/farewell'
 import { MirrorModel } from '@/utilities/guestbook/mirror'
 import { cakeAt, cakeStop, coupleNow } from '@/utilities/guestbook/moments'
 import { drawPhone } from '@/utilities/guestbook/phoneView'
 import { feet, FONT, marksOf, paintBackdrop } from '@/utilities/guestbook/render'
 import { SCENE_VERSION } from '@/utilities/guestbook/scene'
 import { PERSON } from '@/utilities/guestbook/sprite'
-import { crowdScale, layoutWorld, pixel, type WorldLayout } from '@/utilities/guestbook/world'
+import {
+  crowdScale,
+  layoutWorld,
+  pixel,
+  wayOut,
+  type WorldLayout,
+} from '@/utilities/guestbook/world'
 
 /** About 20 pictures a second. */
 const FRAME_MS = 1000 / 20
@@ -35,7 +42,8 @@ const SLOW_FRAMES = 40
 /** How much taller than them the camera takes a guest to be. */
 const HEADROOM = 1.4
 
-const emit = defineEmits<{ live: [on: boolean] }>()
+/** `farewell` is null while there is no picture to tell from. */
+const emit = defineEmits<{ live: [on: boolean]; farewell: [seen: RoomFarewell | null] }>()
 const whole = defineModel<boolean>('whole', { default: false })
 const { t } = useI18n()
 const store = useGuestControls()
@@ -64,9 +72,28 @@ let stop = () => {}
 const ownId = () => store.me?.guest.id ?? 0
 const showing = () => !tooSlow && document.visibilityState === 'visible'
 
+let farewell: RoomFarewell | null = null
+function tellFarewell(seen: RoomFarewell | null) {
+  if (seen === farewell) return
+  farewell = seen
+  emit('farewell', seen)
+}
+
+/** As on the big screen, which is taken to walk them out rather than fade them. */
+function farewellNow(shown: WorldLayout): RoomFarewell {
+  const { director } = model
+  if (director.moment !== 'farewell') return 'none'
+  const actor = model.placed(ownId()) ? model.actors.get(ownId()) : undefined
+  if (!actor) return 'out'
+  const place = model.target(actor)
+  const gone = departure(ownId(), place, director.elapsed, wayOut(shown), false) === 'gone'
+  return gone ? 'out' : 'in'
+}
+
 function setLive(on: boolean) {
   if (on === live) return
   live = on
+  if (!on) tellFarewell(null)
   emit('live', on)
   run()
 }
@@ -218,6 +245,7 @@ function step(now: number) {
   const ctx = canvas.value?.getContext('2d')
   if (!ctx || !store.me || !live || !layout || !backdrop || !size.width) return
   advance(now)
+  tellFarewell(farewellNow(layout))
   const world = { width: layout.width, height: layout.height }
   const scene = {
     model,
@@ -282,6 +310,9 @@ onMounted(() => {
   void document.fonts?.load(`700 14px ${FONT}`, store.me?.guest.nickname).catch(() => {})
   if (showing()) ask(true)
 })
+
+// gone with the picture, while it can still be said
+onBeforeUnmount(() => tellFarewell(null))
 
 watch(whole, draw)
 watch(

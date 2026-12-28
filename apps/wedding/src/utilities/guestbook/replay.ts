@@ -109,10 +109,16 @@ export function buildTimeline(replay: GuestbookReplay, day: string): Timeline {
   const messages: Happening[] = replay.messages
     .filter((m) => during(m.createdAt))
     .map((message) => ({ kind: 'message', time: message.createdAt, message }))
-  // moments tried out before anyone was there are left out
+  const played = replay.moments.filter((m) => during(m.createdAt))
+  // what was tried out before anyone was there and then reset is left out; whatever else was played
+  // stands, or an early march-in would be missing and the couple with it
   const first = Math.min(...joins.map((j) => j.time), ...messages.map((m) => m.time))
-  const moments: Happening[] = replay.moments
-    .filter((m) => during(m.createdAt) && m.createdAt >= first)
+  const rehearsed = Math.max(
+    ...played.filter((m) => m.cue === 'reset' && m.createdAt < first).map((m) => m.createdAt),
+  )
+  const moments: Happening[] = played
+    // the lights are not put out by a reset
+    .filter((m) => m.createdAt > rehearsed || m.cue.startsWith('lights'))
     .map((m) => ({ kind: 'moment', time: m.createdAt, cue: m.cue, catcherId: m.catcherId }))
   // of two at once, a guest is there before they speak
   const happenings = [...joins, ...messages, ...moments].sort((a, b) => a.time - b.time)

@@ -13,7 +13,15 @@ export interface RoomFeed {
 
 export type GuestControls = Pick<
   ReturnType<typeof useGuestbookGuestStore>,
-  'me' | 'connection' | 'greetWait' | 'outcome' | 'drafts' | 'sending' | 'act' | 'sendMessage'
+  | 'me'
+  | 'connection'
+  | 'greetWait'
+  | 'moment'
+  | 'outcome'
+  | 'drafts'
+  | 'sending'
+  | 'act'
+  | 'sendMessage'
 > & {
   /** Only a real guest's phone can show the room. */
   room?: RoomFeed

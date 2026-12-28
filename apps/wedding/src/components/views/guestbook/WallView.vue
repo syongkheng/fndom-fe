@@ -33,15 +33,14 @@ const CONTROLS_MS = 3000
 const REPORT_BACKLOG = 32 * 1024
 /** For a screen that stays cut off: the latest, and no more than the server takes at once. */
 const UNTOLD_MAX = 60
-/** A drop can go unnoticed for a while: a screen that was cut off looks back this much further. */
-const UNNOTICED_MS = 60_000
 
 /** What the screen can be told by hand: a moment, the lights, the whole day, or enough. */
 type Command = GuestbookCue | 'all'
 /** The bar's two rows, each with its keys: the day in order, then the screen's own controls. */
 const ROWS: { command: Command; key: string }[][] = [
   // the number keys go as far as nine
-  MOMENTS.map((command, i) => ({ command, key: command === 'farewell' ? 'F' : String(i + 1) })),
+  // and G for the goodbye: F is what a hand reaches for to fill the screen
+  MOMENTS.map((command, i) => ({ command, key: command === 'farewell' ? 'G' : String(i + 1) })),
   [
     { command: 'lights', key: '0' },
     { command: 'all', key: 'P' },
@@ -104,10 +103,12 @@ const screenId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(
 let untold: { cue: GuestbookPlayedCue; catcher?: number; at: number }[] = []
 /** The server has sent the picture on this connection, so it is listening. */
 let listening = false
-/** When the connection was lost, until the picture has come again. */
-let lostAt: number | null = null
+/** The connection dropped, and the picture has not come again since. */
+let lost = false
 /** The director as last looked at, to tell what it has played since. */
 let seen = { serial: 0, stops: 0, resets: 0, evening: false }
+/** When the stage was last changed here, by whatever means. */
+let actedAt = -Infinity
 /** The stage as the server was last told it, on this connection: it turns down what must wait. */
 let told: GuestbookStage | null = null
 
@@ -119,14 +120,22 @@ function loadFonts(text: string) {
 function receive(message: GuestbookWallServerMessage) {
   if (message.type === 'report') return reportWhenAsked(message.on, message.lead)
   model.apply(message)
+  // a reset from the couple's phone is written down by the server, which is not told of it again
+  if (message.type === 'cue' && message.cue === 'reset') {
+    seen.resets = model.director.resets
+    actedAt = Date.now()
+  }
   if (message.type === 'snapshot') {
     ready.value = true
     listening = true
-    // back after a drop: what the other screens did meanwhile, unless this one was in use itself
-    if (lostAt !== null && message.recent && !untold.length) {
-      model.restore(message.recent, Date.now(), Date.now() - lostAt + UNNOTICED_MS)
+    // back after a drop: whatever has happened since this screen last did something. Not since the
+    // drop was noticed, for a link can be dead long before that, and nothing older, which would undo
+    // what was pressed into it
+    if (lost && message.recent) {
+      const now = Date.now()
+      model.restore(message.recent, now, now - actedAt, message.newcomers)
     }
-    lostAt = null
+    lost = false
     tell()
     // said again now: the server drops a flick made while this snapshot was on its way
     saySwitch()
@@ -162,7 +171,7 @@ const socket = createGuestbookSocket<GuestbookWallServerMessage>({
   onStatus: (s) => {
     status.value = s
     if (s === 'open') return
-    if (listening) lostAt = Date.now()
+    if (listening) lost = true
     asked = false
     followed.value = true
     listening = false
@@ -278,6 +287,7 @@ function tellStage() {
 /** Whatever it was asked by, what the director has done since last time is noted. */
 function record() {
   const { serial, stops, resets, evening, moment, catcher } = model.director
+  if (serial !== seen.serial || stops !== seen.stops || resets !== seen.resets) actedAt = Date.now()
   if (resets !== seen.resets) note('reset')
   if (serial !== seen.serial && moment) note(moment, catcher)
   if (stops !== seen.stops) note('stop')
@@ -307,11 +317,21 @@ function tell() {
  * for the march-in.
  */
 function run(command: Command): boolean {
+  const { director } = model
+  const { moment, serial, waiting } = director
   let taken = true
   if (command === 'all') model.playAll()
   else taken = model.press(command)
+  // whatever this takes off the screen, or out of the wait, may have come from the couple's phone
+  const cut = !!moment && (director.moment !== moment || director.serial !== serial)
+  if (cut || (waiting && director.waiting !== waiting) || command === 'reset') hush()
   sync()
   return taken
+}
+
+/** Guests' phones hear of a moment from the server, which cannot know that the screen has dropped it. */
+function hush() {
+  if (!demo.value && !props.source && listening) socket.send({ type: 'hush' })
 }
 
 /** A tap that brought the hidden bar up: nobody meant whichever button turned out to be under it. */
@@ -369,10 +389,11 @@ function start() {
   refused.value = false
   ready.value = false
   listening = false
-  lostAt = null
+  lost = false
   told = null
   untold = []
   seen = { serial: 0, stops: 0, resets: 0, evening: false }
+  actedAt = -Infinity
   if (props.source) {
     props.source.start(model, receive)
   } else if (demo.value) {

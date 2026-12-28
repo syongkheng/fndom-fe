@@ -955,7 +955,7 @@ test.describe('LED wall', () => {
     await cake.click({ force: true })
     await expect(said).toHaveText('')
     await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '0', { timeout: 8000 })
-    await page.keyboard.press('f')
+    await page.keyboard.press('g')
     await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
     await expect(said).toHaveText('')
 
@@ -986,7 +986,7 @@ test.describe('LED wall', () => {
       await page.clock.runFor(4000)
       await expect(said).toHaveText('', { timeout: 100 })
     }).toPass()
-    await page.keyboard.press('f')
+    await page.keyboard.press('g')
     await expect(said).toHaveText('Farewell')
     await page.clock.runFor(10_000)
     await shot(page, 'wall-farewell')
@@ -2291,8 +2291,10 @@ test.describe('owner', () => {
       }
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
       posted.push({ path: 'cue', body: route.request().postDataJSON() })
-      const refused = route.request().postDataJSON().cue === 'toast'
-      const data = refused ? { screens: 0, refused } : { screens: 1 }
+      const { cue } = route.request().postDataJSON()
+      const refused = cue === 'toast'
+      // as with no screen open: the server keeps a reset all the same
+      const data = refused ? { screens: 0, refused } : { screens: cue === 'reset' ? 0 : 1 }
       return route.fulfill({ headers, json: { data } })
     })
     await page.setViewportSize({ width: 390, height: 844 })
@@ -2306,6 +2308,10 @@ test.describe('owner', () => {
     await expect.poll(() => posted.at(-1)?.body).toEqual({ cue: 'farewell' })
     await panel.getByRole('button', { name: 'Reset the stage' }).click()
     await expect.poll(() => posted.at(-1)?.body).toEqual({ cue: 'reset' })
+    await expect(
+      page.getByText('The stage is reset. The wall screen will open that way.'),
+    ).toBeVisible()
+    await expect(page.getByText('nothing was shown')).toHaveCount(0)
     expect(await tooSmall(page, '.moments-cue')).toEqual([])
     await panel.scrollIntoViewIfNeeded()
     await shot(page, 'manage-moments-phone')

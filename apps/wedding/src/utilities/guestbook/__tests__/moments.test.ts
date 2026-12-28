@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
+import { GAP_MS, MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { cakeArt } from '../banquet'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, STAND, type Pose } from '../couple'
@@ -147,6 +147,18 @@ describe('the stage and the director', () => {
     run(director, 10_000)
     director.play('stop', [])
     expect([director.moment, director.stage, director.dark]).toEqual([null, 'here', false])
+  })
+
+  it('knows what is still to follow the march-in, until it begins', () => {
+    const director = new Director()
+    director.play('march', [])
+    director.after('toast')
+    expect(director.waiting).toBe('toast')
+    // the couple have arrived, and it has not begun
+    director.tick(MOMENT_MS.march, [])
+    expect([director.moment, director.waiting]).toEqual([null, 'toast'])
+    director.tick(GAP_MS, [])
+    expect([director.moment, director.waiting]).toEqual(['toast', null])
   })
 
   it('ends the whole day with the farewell', () => {

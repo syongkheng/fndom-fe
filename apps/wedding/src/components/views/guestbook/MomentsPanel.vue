@@ -32,6 +32,8 @@ async function play(cue: GuestbookCue) {
     const { screens, refused } = await store.playMoment(cue)
     if (refused) toast.warning(t('guestbook.moments.marchFirst'))
     else if (screens) toast.success(t('guestbook.moments.sent', { n: screens }, screens))
+    // a reset is kept by the server, screen or no screen
+    else if (cue === 'reset') toast.success(t('guestbook.moments.resetKept'))
     else toast.warning(t('guestbook.moments.noScreen'))
   } catch (error) {
     if (!signedOut(error)) toast.error(t('guestbook.moments.failed'))

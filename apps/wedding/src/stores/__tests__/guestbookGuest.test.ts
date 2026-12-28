@@ -272,6 +272,21 @@ describe('guestbook guest store', () => {
     vi.useRealTimers()
   })
 
+  it('says goodbye for as long as the wall takes, however often it is asked for', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+
+    wire.receive({ type: 'cue', cue: 'farewell' })
+    vi.advanceTimersByTime(MOMENT_MS.farewell - 10_000)
+    wire.receive({ type: 'cue', cue: 'farewell' })
+    vi.advanceTimersByTime(10_000)
+    expect(store.moment).toBeNull()
+    vi.useRealTimers()
+  })
+
   it('says what was picked on the way in once the couple have arrived, as the wall plays it', async () => {
     vi.useFakeTimers()
     store_({ 5: session('tok') })

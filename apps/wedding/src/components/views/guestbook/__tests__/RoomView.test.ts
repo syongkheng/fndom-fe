@@ -5,6 +5,7 @@ import { i18n } from '@/i18n'
 import type { RoomMessage } from '@/interfaces/Guestbook.model'
 import { GUEST_CONTROLS } from '@/stores/guestControls'
 import { characters } from '@/utilities/guestbook/cast'
+import { GUESTS_GONE_MS } from '@/utilities/guestbook/farewell'
 import { SCENE_VERSION } from '@/utilities/guestbook/scene'
 import RoomView from '../RoomView.vue'
 
@@ -121,6 +122,27 @@ describe('the room on a phone that asks for less motion', () => {
     expect(latest()).toContain('Hi!')
     vi.advanceTimersByTime(1000)
     expect(latest()).not.toContain('Hi!')
+  })
+
+  it('says whether a goodbye is on, and whether its own guest is still in the room', () => {
+    const said = () => wrapper.emitted('farewell')?.map(([seen]) => seen)
+    expect(said()).toEqual(['none'])
+    // the screen is heard from all along, as a real one is
+    const wait = (ms: number) => {
+      for (let t = 0; t < ms; t += 1000) {
+        vi.advanceTimersByTime(1000)
+        changed({})
+      }
+    }
+    changed({ moment: ['farewell', 0, 0] })
+    expect(said()).toEqual(['none', 'in'])
+    wait(GUESTS_GONE_MS)
+    expect(said()).toEqual(['none', 'in', 'out'])
+    wait(MOMENT_MS.farewell - GUESTS_GONE_MS)
+    expect(said()).toEqual(['none', 'in', 'out', 'none'])
+    // and nothing to tell from once the screen has gone quiet
+    say({ type: 'room_off' })
+    expect(said()?.at(-1)).toBeNull()
   })
 
   it('draws while a moment or the lights run their course, and then rests', () => {

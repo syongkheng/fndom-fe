@@ -55,7 +55,9 @@ const day: GuestbookReplay = {
     message(4, 2, at(1, 30, 0, 1)),
   ],
   moments: [
+    // a rehearsal, cleared away before the guests came
     moment('march', at(16, 0)),
+    moment('reset', at(16, 1)),
     moment('march', at(18, 0)),
     moment('cake', at(18, 0, 5)),
     moment('bouquet', at(20, 0), 3),
@@ -87,7 +89,7 @@ describe('a day of the guestbook', () => {
     expect(snapshot.messages.map((m) => m.id)).toEqual([1])
   })
 
-  it('leaves out what was tried before anyone was there', () => {
+  it('leaves out what was tried and reset before anyone was there', () => {
     const { events } = buildTimeline(day, wedding)
     expect(events.map((e) => (e.kind === 'moment' ? e.cue : e.kind))).toEqual([
       'join',
@@ -100,6 +102,34 @@ describe('a day of the guestbook', () => {
       'lights_on',
       'message',
     ])
+  })
+
+  it('keeps a march-in played before anyone came, and the couple with it', () => {
+    const early = {
+      ...day,
+      moments: [
+        moment('lights_on', at(15, 0)),
+        moment('march', at(15, 30)),
+        moment('reset', at(15, 40)),
+        moment('march', at(16, 0)),
+        moment('kiss', at(18, 0)),
+      ],
+    }
+    const timeline = buildTimeline(early, wedding)
+    // the lights as they were left, but nothing else of what the reset cleared
+    expect(timeline.events.flatMap((e) => (e.kind === 'moment' ? [e.cue] : []))).toEqual([
+      'lights_on',
+      'march',
+      'kiss',
+    ])
+    const march = momentsOf(timeline)[0]!
+    const model = new WallModel(() => 0.5, true, 'away')
+    const player = createPlayer(timeline)
+    player.start(model, (m) => model.apply(m))
+    // long over, with the guests in: the couple are still on the stage
+    player.seek(march.at + MOMENT_MS.march + 2000)
+    expect([model.director.stage, model.director.moment]).toEqual(['here', null])
+    expect(model.director.evening).toBe(true)
   })
 
   it('cuts the quiet short, but never a moment, and lets each one have its say', () => {

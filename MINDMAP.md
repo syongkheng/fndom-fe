@@ -206,6 +206,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Taps are ignored for 400ms after a step changes (double taps). With no saved language the page follows
 │   │     a Chinese phone (apps/wedding/src/i18n.ts). While a moment plays on the wall, a line over the title says so
 │   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
+│   │     While a farewell plays, PhoneController greys the arrows and Jump with a goodbye line, and Say hi too unless
+│   │     the room view shows their character still in the room (it tells `farewell`: none / in / out); a wave then
+│   │     is drawn on their way out. With the plain picture only the cue from the couple's phone says one is on.
 │   │     On PhoneController a real guest sees the big screen itself (RoomPicture → RoomView, a chunk of its own):
 │   │     a close-up following their character, tap for the whole screen, the couple during a moment, what is said
 │   │     in a strip below. It sends `watch` only while shown and visible; with no screen, its switch off, 12s of
@@ -213,7 +216,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     is GuestScene again, at the same height. The landing page's demo has no `room`, so keeps GuestScene.
 │   ├── /guestbook/wall#<key>  (wedding) guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
-│   │     one moment). Toolbar + keys 1–9 (moments), F farewell, 0/L evening, P all, S/Esc stop: local to that
+│   │     one moment). Toolbar + keys 1–9 (moments), G farewell (goodbye; not F), 0/L evening, P all, S/Esc stop: local to that
 │   │     screen. The couple start away: what needs them is greyed until the grand march-in; "Reset the stage" (no
 │   │     key, set apart) takes them off again (GUESTBOOK LOGIC → THE STAGE).
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
@@ -221,14 +224,16 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     gives the lead to another screen; one that phones are not following says so beside the switch.
 │   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; kept while offline, never
 │   │     from a demo), for the replay and for a screen opened later, and where the couple are (`stage`), so that
-│   │     the server turns down what must wait. Contract: qindom/docs/guestbook-protocol.md.
+│   │     the server turns down what must wait. A reset from the couple's phone the server writes down itself, so
+│   │     the screen does not report it; and it says `hush` when something done at the screen takes off a moment
+│   │     that phones may be saying is on. Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
 │   │     and clears on sign-out. /guestbook redirects here.
 │   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue; `refused` while the couple are away, said in a toast; "Reset the
-│   │     stage" set apart), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
+│   │     stage" set apart, kept by the server even with no screen open), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
 │   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), "Replay the day"
 │   │     (→ /guestbook/:id/replay), ModerationList (CSV; secret notes stay covered until asked for, one by one, as
 │   │     the page may be projected; re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears
@@ -255,7 +260,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     new one, run from the day's start. Nothing is fetched again and WallView is not remounted. Paused
 │   │     stays paused; a replay that ran out plays on when taken back.
 │   │     Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
-│   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start
+│   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages; of what was played
+│   │     before the first arrival or message, only what a reset cleared is left out). Every start
 │   │     fetches anew; it ends once no message or welcome is waiting. WallModel is `lively` there: guests
 │   │     stroll, wave and jump by themselves.
 │   │     Secret notes (off each time it is opened; one confirm a visit): GET …/replay/notes, anew at every
@@ -330,11 +336,13 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     'gone' (garden empty, thank-you ribbon). Reset → 'away', every guest back. What needs them
 │     (constants.needsCouple: all but march, lights, stop, reset) waits: greyed on the screen, refused by the server
 │     (200, `refused`) when every open screen says they are not here. One picked during the march-in waits for them
-│     to arrive. Farewell (F): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
+│     to arrive. Farewell (G): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
 │     count), then the couple wave and walk down the carpet, last (22.5–32.5 s). Whoever presses or joins afterwards
 │     walks back in (wallModel.back). A screen opened mid-day takes the stage from the snapshot's `recent`
-│     (wallModel.restore), one back from a lost line catches up, a new day starts 'away'. The phone's welcome card
-│     and the landing page's "Try it" keep the couple.
+│     (wallModel.restore), with the snapshot's `newcomers` (joined since the last farewell) in the room; one back
+│     from a lost line catches up, going no further back than what was last done at it, and whoever wrote meanwhile
+│     walks in to say it. A new day starts 'away'. The phone's welcome card and the landing page's "Try it" keep
+│     the couple.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):

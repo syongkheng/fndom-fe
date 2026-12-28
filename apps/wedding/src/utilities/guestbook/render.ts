@@ -302,6 +302,8 @@ export interface WorldOptions {
   present?: (actor: WallActor) => boolean
   /** The part of the screen being looked at: tables and guests outside it are not drawn. */
   only?: Box
+  /** This one's place is still told while they walk out, so that they can be followed. */
+  keep?: number
 }
 
 /** How far a guest or a table may reach outside its own place, to the side and up. */
@@ -318,7 +320,7 @@ export function drawWorld(
   size: { width: number; height: number },
   timeMs: number,
   labels: Pick<FrameLabels, 'welcome' | 'say'>,
-  { begin, person, present, only }: WorldOptions = {},
+  { begin, person, present, only, keep }: WorldOptions = {},
 ) {
   const { cells } = layout
   const { director } = model
@@ -415,14 +417,15 @@ export function drawWorld(
         x: at.x + (actor.position.x - place.x) * (1 - done),
         y: at.y + (actor.position.y - place.y) * (1 - done),
       }
-      const hiRemaining = waving ? 1 : 0
+      // a wave of their own, or one asked for from their phone
+      const hiRemaining = waving || actor.hiRemaining ? 1 : 0
       shown = { ...actor, position, moving: walking, hiRemaining, hopRemaining: 0 }
     }
     const { x, y } = feet(shown, layout)
     const cheer = cheerOf(director, id, still)
     // a jump and a cheer do not add up: whichever is higher
     const lift = Math.max(cheer.lift, still ? 0 : hopLift(shown))
-    if (!left) {
+    if (!left || id === keep) {
       // from where they stand, not the top of a hop, so their note does not hop with them
       const foot = y + 1 + nameSize * 1.1
       const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }

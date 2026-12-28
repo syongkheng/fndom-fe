@@ -132,7 +132,7 @@ describe('WallView', () => {
 
     expect(sent()).toEqual([{ type: 'stage', stage: 'away' }])
     // all the moments with the couple, and not the march-in that brings them
-    expect(held()).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', 'F'])
+    expect(held()).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', 'G'])
     expect(wrapper.text()).toContain('The couple are not on stage.')
 
     // refused from the screen's keys, its buttons, or the couple's phone
@@ -156,6 +156,88 @@ describe('WallView', () => {
     ])
     expect(held()).toHaveLength(9)
     wrapper.unmount()
+  })
+
+  it("does not tell the server of a reset it sent itself, only of the screen's own", async () => {
+    const wrapper = await wall('#key')
+    server.send(arrived)
+    const told = () => server.heard.filter((frame) => ['played', 'stage'].includes(`${frame.type}`))
+    server.send({ type: 'cue', cue: 'reset' })
+    await flushPromises()
+    expect(told()).toEqual([
+      { type: 'stage', stage: 'here' },
+      { type: 'stage', stage: 'away' },
+    ])
+    wrapper.unmount()
+  })
+
+  it('has phones stop announcing what is taken off at the screen itself', async () => {
+    const wrapper = await wall('#key')
+    server.send(snapshot)
+    const hushes = () => server.heard.filter((frame) => frame.type === 'hush').length
+    const asked = (...cues: string[]) => cues.forEach((cue) => server.send({ type: 'cue', cue }))
+
+    // what the couple's phone does the other phones hear of from the server
+    asked('march', 'toast', 'stop', 'march', 'reset')
+    // and the lights, or a stop with nothing playing, take nothing off
+    await press('l')
+    await press('s')
+    expect(hushes()).toBe(0)
+
+    asked('march')
+    await press('s')
+    expect(hushes()).toBe(1)
+    // a moment waiting for the couple to arrive, pushed aside by another
+    asked('march', 'toast')
+    await press('2')
+    expect(hushes()).toBe(2)
+    // asked for again, nothing changes
+    await press('2')
+    expect(hushes()).toBe(2)
+    // one playing, cut short by another
+    await press('s')
+    asked('toast')
+    await press('3')
+    expect(hushes()).toBe(4)
+    wrapper.unmount()
+  })
+
+  it('is not taken back by older history over what it did while its link was quietly dead', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const wrapper = await wall('#key')
+    server.send(snapshot)
+    const said = () => wrapper.get('[aria-live]').text()
+    const reconnect = async (...recent: [string, number][]) => {
+      server.drop()
+      server.send({ ...snapshot, recent: recent.map(([cue, ago]) => ({ cue, ago })) })
+      await flushPromises()
+    }
+    await press('1')
+    // or the goodbye would wait for the couple to arrive
+    await press('s')
+    vi.advanceTimersByTime(10_000)
+    // the link has died unnoticed: the goodbye is said into it
+    await press('g')
+    vi.advanceTimersByTime(10_000)
+    await reconnect(['march', 20_000])
+    expect(said()).toBe('Farewell')
+    // what was done elsewhere since is taken
+    vi.advanceTimersByTime(10_000)
+    await reconnect(['march', 30_000], ['reset', 1000])
+    expect(said()).toBe('')
+    expect(wrapper.text()).toContain('The couple are not on stage.')
+
+    // offline and in use: what the server was sent meanwhile still counts, if it is the later
+    server.open = false
+    server.drop()
+    await press('1')
+    vi.advanceTimersByTime(5000)
+    server.open = true
+    await reconnect(['reset', 1000])
+    expect(said()).toBe('')
+    expect(server.heard.at(-1)).toMatchObject({ type: 'stage', stage: 'away' })
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 
   it('catches up with the other screens after it was cut off', async () => {

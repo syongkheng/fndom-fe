@@ -273,6 +273,7 @@ export default {
       unsent: 'That was not sent.\nPlease try again.',
       kept: 'Shh! Your secret note is saved for the couple.',
       shown: 'Look up! Your message will pop up on the big screen.',
+      goodbye: 'Goodbye!\nWe are all\nheading home.',
       paused: 'The big screen is taking a short break.',
       reconnecting: 'One moment,\nI am finding\nthe big screen…',
       up: 'Move up',
@@ -334,7 +335,7 @@ export default {
     },
     moments: {
       heading: 'Wedding moments',
-      hint: 'Plays on every open wall screen. At the screen itself, move the mouse or use the number keys, and F for the farewell.',
+      hint: 'Plays on every open wall screen. At the screen itself, move the mouse or use the number keys, and G for the farewell.',
       name: {
         march: 'Grand march-in',
         rings: 'Exchange of rings',
@@ -353,6 +354,7 @@ export default {
       },
       sent: 'Sent to {n} screen | Sent to {n} screens',
       noScreen: 'No wall screen is open, so nothing was shown.',
+      resetKept: 'The stage is reset. The wall screen will open that way.',
       marchFirst: 'The couple are not on stage. Play the grand march-in first.',
       resetHint: 'For after a rehearsal: the couple leave the stage and every guest is back.',
       failed: 'Could not reach the wall screen. Try again.',

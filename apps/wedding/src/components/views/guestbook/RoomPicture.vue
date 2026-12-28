@@ -14,7 +14,7 @@ import {
   type Component,
   type ShallowRef,
 } from 'vue'
-import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
+import type { GuestbookAvatar, RoomFarewell } from '@/interfaces/Guestbook.model'
 import GuestScene from './GuestScene.vue'
 
 /** Shorter than this, or wider than tall, there is no room for a second picture of any use. */
@@ -28,6 +28,7 @@ defineProps<{
   lines: readonly string[]
 }>()
 
+const emit = defineEmits<{ farewell: [seen: RoomFarewell | null] }>()
 const view: ShallowRef<Component | null> = shallowRef(null)
 const live = ref(false)
 const whole = ref(false)
@@ -68,7 +69,13 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 <template>
   <div v-if="possible" ref="root" class="room">
     <div class="room-picture" :class="{ 'room-hidden': !live }">
-      <component :is="view" v-if="view" v-model:whole="whole" @live="live = $event" />
+      <component
+        :is="view"
+        v-if="view"
+        v-model:whole="whole"
+        @live="live = $event"
+        @farewell="emit('farewell', $event)"
+      />
     </div>
     <!-- as tall as its longest line, shown or not: the plain picture is then the same height -->
     <div class="room-says" :class="{ 'room-hidden': !live }">

@@ -1,6 +1,6 @@
 /** The couple's stage, and the end of the day: who is in the room, and how they leave it. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MOMENT_MS } from '@/constants/Guestbook'
+import { HI_MS, MOMENT_MS } from '@/constants/Guestbook'
 import type {
   GuestbookGuest,
   GuestbookPlayedCue,
@@ -47,11 +47,11 @@ const snapshot = (guests: number, recent?: [GuestbookPlayedCue, number][]) =>
   }) satisfies GuestbookWallServerMessage
 
 /** The screen of a real day: the couple have yet to march in. */
-function wall(guests = 6, recent?: [GuestbookPlayedCue, number][]) {
+function wall(guests = 6, recent?: [GuestbookPlayedCue, number][], newcomers?: number[]) {
   const layout = layoutWorld(12, 1512, 982)
   const model = new WallModel(() => 0.5, false, 'away')
   model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
-  model.apply(snapshot(guests, recent))
+  model.apply({ ...snapshot(guests, recent), newcomers })
   return { model, layout }
 }
 
@@ -271,6 +271,41 @@ describe("the couple's stage on a wall", () => {
     expect(model.welcomed?.guest.id).toBe(7)
   })
 
+  const bye = { id: 1, guestId: 3, publicText: 'Bye!', createdAt: 1 }
+
+  it('has whoever wrote while the screen was cut off there to say it', () => {
+    const { model } = wall()
+    farewellOf(model)
+    model.apply({ ...snapshot(6), messages: [bye] })
+    expect(here(model)).toEqual([3])
+    model.tick(100)
+    expect(model.bubbles.visible.map((b) => b.guestId)).toEqual([3])
+  })
+
+  it('has them there too when the goodbye itself came while it was cut off', () => {
+    const { model } = wall()
+    model.press('march')
+    run(model, MOMENT_MS.march)
+    model.apply({ ...snapshot(6), messages: [bye] })
+    model.restore([{ cue: 'farewell', ago: 40_000 }], Date.now(), 60_000)
+    expect([model.director.stage, here(model)]).toEqual(['gone', [3]])
+    model.tick(100)
+    expect(model.bubbles.visible.map((b) => b.guestId)).toEqual([3])
+  })
+
+  it('lets a guest still in the room wave as they go, and do nothing else', () => {
+    const { model } = wall()
+    model.press('march')
+    run(model, MOMENT_MS.march)
+    model.press('farewell')
+    run(model, 3000)
+    for (const action of ['say_hi', 'left', 'jump'] as const) {
+      model.apply({ type: 'action', guestId: 2, action })
+    }
+    const actor = model.actors.get(2)!
+    expect([actor.hiRemaining, actor.walkedTo, actor.hopRemaining]).toEqual([HI_MS, null, 0])
+  })
+
   it('takes no steps while the room empties, and lets the late in only when it has', () => {
     const { model } = wall()
     model.press('march')
@@ -317,10 +352,10 @@ describe("the couple's stage on a wall", () => {
 
 describe('a screen opened part way through the day', () => {
   afterEach(() => vi.useRealTimers())
-  const open = (recent: [GuestbookPlayedCue, number][]) => {
+  const open = (recent: [GuestbookPlayedCue, number][], newcomers?: number[]) => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2027, 0, 2, 20, 0))
-    return wall(6, recent).model
+    return wall(6, recent, newcomers).model
   }
   const hour = 3_600_000
 
@@ -366,6 +401,32 @@ describe('a screen opened part way through the day', () => {
       ['stop', hour - 5000],
     ])
     expect([cut.director.stage, cut.director.moment]).toEqual(['here', null])
+  })
+
+  it('has in the room whoever joined after the goodbye: they were not there to leave', () => {
+    const model = open(
+      [
+        ['march', hour],
+        ['farewell', hour / 2],
+      ],
+      [5, 6],
+    )
+    expect([model.director.stage, here(model)]).toEqual(['gone', [5, 6]])
+    // and they come in by the arch
+    expect(model.actors.get(5)!.position).toEqual(doorSpot(5))
+  })
+
+  it('lets them in after a goodbye that is still playing', () => {
+    const model = open(
+      [
+        ['march', hour],
+        ['farewell', 10_000],
+      ],
+      [6],
+    )
+    expect([model.present(6), here(model)]).toEqual([false, [1, 2, 3, 4, 5]])
+    run(model, MOMENT_MS.farewell - 10_000)
+    expect(here(model)).toEqual([6])
   })
 
   it('leaves the day before out of it', () => {

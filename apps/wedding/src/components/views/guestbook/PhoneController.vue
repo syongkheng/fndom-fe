@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HI_MS, HOP_MS } from '@/constants/Guestbook'
+import type { RoomFarewell } from '@/interfaces/Guestbook.model'
 import { useGuestControls } from '@/stores/guestControls'
 import GuestScene from './GuestScene.vue'
 import RoomPicture from './RoomPicture.vue'
@@ -18,6 +19,7 @@ const LINES = [
   'hiSent',
   'unsent',
   'kept',
+  'goodbye',
   'shown',
   'paused',
   'reconnecting',
@@ -41,12 +43,20 @@ let jumpTimer: ReturnType<typeof setTimeout> | undefined
 let waveTimer: ReturnType<typeof setTimeout> | undefined
 let timer: ReturnType<typeof setInterval> | undefined
 
+/** What the room view has of a farewell; null with no picture, when the cue is all there is. */
+const seen = ref<RoomFarewell | null>(null)
+/** While the room says goodbye nobody can be walked about. */
+const leaving = computed(() => (seen.value ? seen.value !== 'none' : store.moment === 'farewell'))
+/** Only a guest seen to be still in the room is sure to be there to wave. */
+const mayWave = computed(() => !leaving.value || seen.value === 'in')
+
 const line = computed<(typeof LINES)[number]>(() => {
   if (store.me?.event.isPaused) return 'paused'
   if (store.connection !== 'open') return 'reconnecting'
   if (waving.value) return 'hiSent'
   if (store.outcome === 'failed') return 'unsent'
   if (store.outcome === 'kept') return 'kept'
+  if (leaving.value) return 'goodbye'
   if (store.greetWait) return 'shown'
   return isOpen.value ? 'hello' : 'closed'
 })
@@ -91,8 +101,11 @@ function stop() {
   walking.value = false
 }
 
+// an arrow still held as the goodbye begins lets go
+watch(leaving, (on) => on && stop())
+
 function hold(direction: Direction, event: PointerEvent) {
-  if (event.button !== 0 || !ready.value) return
+  if (event.button !== 0 || !ready.value || leaving.value) return
   stop()
   store.act(direction)
   walking.value = true
@@ -120,6 +133,7 @@ onUnmounted(() => {
       :name="store.me.guest.nickname"
       :mood="mood"
       :lines="roomLines"
+      @farewell="seen = $event"
     >
       <template #default="{ live, whole }">
         <p role="status" tabindex="-1" data-focus>{{ said(live, whole) }}</p>
@@ -142,7 +156,7 @@ onUnmounted(() => {
         type="button"
         class="pad-btn"
         :class="`pad-btn--${d}`"
-        :disabled="!ready"
+        :disabled="!ready || leaving"
         :aria-label="t(`guestbook.controller.${d}`)"
         @pointerdown="hold(d, $event)"
         @pointerup="stop"
@@ -157,11 +171,11 @@ onUnmounted(() => {
     <div class="step-more">
       <!-- two quick ones in the room of one, so that the screen is no taller -->
       <div class="quick">
-        <button type="button" class="bp-btn says" :disabled="!ready" @click="sayHi">
+        <button type="button" class="bp-btn says" :disabled="!ready || !mayWave" @click="sayHi">
           <PixelIcon name="hi" />
           {{ t('guestbook.controller.sayHi') }}
         </button>
-        <button type="button" class="bp-btn says" :disabled="!ready" @click="jump">
+        <button type="button" class="bp-btn says" :disabled="!ready || leaving" @click="jump">
           <PixelIcon name="jump" />
           {{ t('guestbook.controller.jump') }}
         </button>

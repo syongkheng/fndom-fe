@@ -197,6 +197,35 @@ for (const [width, height] of [
   })
 }
 
+test.describe('while the room says goodbye', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('greys what cannot be done, and lets a guest still in the room wave', async ({ page }) => {
+    const room = await open(page)
+    await goLive(page, room)
+    const arrow = page.locator('.pad button').first()
+    const jump = page.getByRole('button', { name: 'Jump' })
+    const hi = page.getByRole('button', { name: 'Say hi' })
+
+    room.tell({ type: 'room', v: 2, moment: ['farewell', 0, 0] })
+    await expect(arrow).toBeDisabled()
+    await expect(jump).toBeDisabled()
+    await expect(hi).toBeEnabled()
+    await expect(page.getByRole('status')).toHaveText('Goodbye! We are all heading home.')
+    await shot(page, 'farewell-390x844')
+
+    // far enough on that this guest has left
+    room.tell({ type: 'room', v: 2, moment: ['farewell', 25_000, 0] })
+    await expect(hi).toBeDisabled()
+
+    // it is over, and pressing anything brings them back
+    room.tell({ type: 'room', v: 2, moment: ['', 0, 0] })
+    await expect(arrow).toBeEnabled()
+    await expect(jump).toBeEnabled()
+    await expect(hi).toBeEnabled()
+  })
+})
+
 test.describe('when the room cannot be shown', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 

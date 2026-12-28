@@ -139,7 +139,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
 
   /** Said on the phone for as long as the wall takes to play it. */
   function showMoment(cue: GuestbookCue) {
-    if (cue === 'lights') return
+    // as on the wall: lights are not a moment, and one goodbye asked for twice does not start over
+    if (cue === 'lights' || (cue === 'farewell' && moment.value === 'farewell')) return
     clearTimeout(nextTimer)
     // the wall lets the couple arrive first: what is asked for on their way is said after it
     const arriving = moment.value === 'march' ? arrivesAt - Date.now() : 0

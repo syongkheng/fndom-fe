@@ -79,6 +79,12 @@ export interface GuestbookWallMessage {
   createdAt: number
 }
 
+/**
+ * A farewell as a phone's room view has it: none, or one playing with the guest still `in` the room
+ * or already `out` of it.
+ */
+export type RoomFarewell = 'none' | 'in' | 'out'
+
 export interface GuestbookWallSnapshot extends GuestbookState {
   guests: GuestbookGuest[]
   messages: GuestbookWallMessage[]
@@ -87,6 +93,8 @@ export interface GuestbookWallSnapshot extends GuestbookState {
    * out from it where the day has got to. Absent from an older server.
    */
   recent?: { cue: GuestbookPlayedCue; ago: number }[]
+  /** Those who have joined since the last farewell in `recent` began. Absent from an older server. */
+  newcomers?: number[]
 }
 
 /** What a guestbook keeps of its days, for playing one back to its owner. */
