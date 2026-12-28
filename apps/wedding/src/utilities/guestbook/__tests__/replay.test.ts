@@ -9,6 +9,8 @@ import {
   busiestDay,
   createPlayer,
   dayOf,
+  notesOfDay,
+  notesOut,
   QUIET_MS,
   replayDays,
   timeAt,
@@ -211,5 +213,58 @@ describe('a day of the guestbook', () => {
 
   it('has nothing to offer before anyone has come', () => {
     expect(replayDays({ ...day, guests: [guest(9, at(9, 0), '')], messages: [] })).toEqual([])
+  })
+})
+
+describe('the secret notes beside a replay', () => {
+  const note = (id: number, createdAt: number) => ({
+    id,
+    guestId: 2,
+    nickname: 'Guest 2',
+    text: `Note ${id}`,
+    createdAt,
+  })
+  const written = [
+    note(3, at(17, 45)),
+    note(1, at(16, 0)),
+    note(2, at(17, 30)),
+    note(4, at(2, 0, 0, 1)),
+    // the week before, and after 4 the next morning
+    note(5, at(12, 0, 0, -7)),
+    note(6, at(5, 0, 0, 1)),
+  ]
+  const own = notesOfDay(written, wedding)
+  const timeline = buildTimeline(day, wedding)
+  const out = (position: number, over = false) => notesOut(own, timeline, position, over)
+  const atEvent = (time: number) => timeline.events.find((e) => e.time === time)!.at
+
+  it('are those written on the day played, oldest first', () => {
+    expect(timeline.day).toBe(wedding)
+    expect(own.map((n) => n.id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('come out as the replay’s clock reaches when each was written', () => {
+    // written before anyone came in: there from the start
+    expect(out(0)).toBe(1)
+    const vows = atEvent(at(17, 30))
+    expect(out(vows - 1)).toBe(1)
+    expect(out(vows)).toBe(2)
+    // a quiet stretch is cut short, so its note waits for what came after it
+    const march = atEvent(at(18, 0))
+    expect(out(march - 1)).toBe(2)
+    expect(out(march)).toBe(3)
+  })
+
+  it('are all out once it is over, those written after the last of it too', () => {
+    expect(out(timeline.duration)).toBe(3)
+    expect(out(timeline.duration, true)).toBe(4)
+  })
+
+  it('leave the pacing of the replay as it was', () => {
+    const player = createPlayer(timeline)
+    player.start(new WallModel(), () => {})
+    const before = structuredClone(timeline)
+    notesOut(own, timeline, player.advance(20_000), false)
+    expect(timeline).toEqual(before)
   })
 })

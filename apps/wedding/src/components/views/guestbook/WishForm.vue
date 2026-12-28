@@ -176,7 +176,8 @@ function putOff() {
   <form v-if="store.me" class="step" novalidate @submit.prevent="send">
     <GuestScene :avatar="store.me.guest.avatar" :name="store.me.guest.nickname" :room="lines">
       <p v-if="noted" class="wish-preview">{{ t('guestbook.wish.noteSaved') }}</p>
-      <p v-else class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
+      <p v-else-if="isSecret" class="wish-preview">{{ t('guestbook.wish.hush') }}</p>
+      <p v-else class="wish-preview wish-words">{{ words || '…' }}</p>
     </GuestScene>
     <p class="sr-only" role="status">{{ announced }}</p>
 
@@ -258,7 +259,8 @@ function putOff() {
   white-space: nowrap;
 }
 
-.wish-preview {
+/* their own may run long; what we tell them is never cut */
+.wish-words {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

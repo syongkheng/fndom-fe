@@ -100,6 +100,7 @@ export const ApiRoute = {
         `/guestbook/admin/events/${id}/messages/${messageId}/delete`,
       EXPORT: (id: number) => `/guestbook/admin/events/${id}/export`,
       REPLAY: (id: number) => `/guestbook/admin/events/${id}/replay`,
+      REPLAY_NOTES: (id: number) => `/guestbook/admin/events/${id}/replay/notes`,
     },
   },
   APPLEPAY: {

@@ -8,6 +8,7 @@ import type {
   GuestbookMoment,
   GuestbookPlayedCue,
   GuestbookReplay,
+  GuestbookReplayNote,
   GuestbookWallMessage,
   GuestbookWallServerMessage,
 } from '@/interfaces/Guestbook.model'
@@ -66,6 +67,8 @@ type Happening =
 export type ReplayEvent = Happening & { at: number }
 
 export interface Timeline {
+  /** The day it plays. */
+  day: string
   /** What the screen showed before the day began. */
   snapshot: GuestbookWallServerMessage
   events: ReplayEvent[]
@@ -119,6 +122,7 @@ export function buildTimeline(replay: GuestbookReplay, day: string): Timeline {
   // of two at once, a guest is there before they speak
   const happenings = [...joins, ...messages, ...moments].sort((a, b) => a.time - b.time)
   return {
+    day,
     snapshot: {
       type: 'snapshot',
       title: replay.title,
@@ -140,6 +144,25 @@ export function timeAt({ events }: Timeline, position: number): number {
   const passed = time + (position - at)
   const next = events[i + 1]
   return next ? Math.min(passed, next.time) : passed
+}
+
+/** The secret notes written on a day, oldest first. */
+export const notesOfDay = (notes: readonly GuestbookReplayNote[], day: string) =>
+  notes.filter((note) => dayOf(note.createdAt) === day).sort((a, b) => a.createdAt - b.createdAt)
+
+/**
+ * How many of a day's notes, oldest first, are out `position` into its replay: each once the replay's clock
+ * reaches when it was written, and every one once the replay is over. The notes have no part in its pacing.
+ */
+export function notesOut(
+  notes: readonly GuestbookReplayNote[],
+  timeline: Timeline,
+  position: number,
+  over: boolean,
+): number {
+  if (over) return notes.length
+  const now = timeAt(timeline, position)
+  return notes.filter((note) => note.createdAt <= now).length
 }
 
 /** What a screen is told and shown from, where there is no server: see `WallView`. */

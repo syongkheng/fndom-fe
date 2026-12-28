@@ -287,6 +287,11 @@ function onPointerDown() {
   showControls()
 }
 
+/** A finger reading or scrolling beside the picture is not asking for the bar; a mouse moved there is. */
+function beside(event: PointerEvent) {
+  if (event.pointerType === 'touch') event.stopPropagation()
+}
+
 /** A click must not leave the bar held open over the wall; keyboard focus keeps it. */
 function release(event: MouseEvent) {
   if (event.detail) (event.currentTarget as HTMLElement).blur()
@@ -424,7 +429,7 @@ onUnmounted(() => {
 <template>
   <div
     class="wall"
-    :class="{ 'wall--idle': !controls }"
+    :class="{ 'wall--idle': !controls, 'wall--aside': $slots.side }"
     @pointermove="showControls"
     @pointerdown="onPointerDown"
   >
@@ -477,6 +482,10 @@ onUnmounted(() => {
           {{ t('guestbook.wall.fullscreen') }}
         </button>
       </div>
+    </div>
+    <!-- beside the picture -->
+    <div v-if="$slots.side" class="wall-side" @pointermove="beside" @pointerdown="beside">
+      <slot name="side" />
     </div>
   </div>
 </template>
@@ -617,5 +626,100 @@ onUnmounted(() => {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * With something beside it the picture is only made smaller, never laid out again: nobody in it moves, and
+ * nothing more lies over the couple than before.
+ */
+.wall--aside .wall-canvas {
+  transform: scale(0.75);
+  transform-origin: left center;
+}
+
+.wall-side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 25%;
+}
+
+/* under the picture, clear of the column */
+.wall--aside .wall-bar {
+  bottom: max(2px, calc(6.25% - 46px));
+  left: 37.5%;
+  max-width: calc(75% - 16px);
+}
+
+/* upright or narrow: the picture above, the rest below it */
+@media (orientation: portrait), (max-width: 799px) {
+  .wall--aside .wall-canvas {
+    transform: scale(0.6);
+    transform-origin: center top;
+  }
+
+  .wall-side {
+    top: 60%;
+    left: 0;
+    width: auto;
+  }
+
+  /* over the foot of the picture, as ever, and small enough to stay well under the couple */
+  .wall--aside .wall-bar {
+    bottom: calc(40% + 4px);
+    left: 50%;
+    gap: 4px;
+    max-width: calc(100% - 16px);
+    max-height: 45%;
+    padding: 4px;
+    overflow-y: auto;
+  }
+
+  .wall--aside .wall-bar :slotted(.wall-row) {
+    gap: 4px;
+  }
+
+  .wall--aside .wall-bar :slotted(.wall-cue) {
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+}
+
+/* tall enough for the bar to have a place of its own at the foot, over neither the picture nor the notes */
+@media (orientation: portrait) and (min-height: 700px) {
+  .wall--aside {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 60% minmax(0, 1fr) auto;
+  }
+
+  .wall--aside .wall-canvas {
+    position: absolute;
+  }
+
+  .wall--aside .wall-side {
+    position: static;
+    grid-row: 2;
+    min-height: 0;
+  }
+
+  .wall--aside .wall-bar {
+    position: static;
+    grid-row: 3;
+    justify-self: center;
+    max-height: none;
+    margin-bottom: 8px;
+    transform: none;
+  }
+
+  /* gone, it gives its place to the notes */
+  .wall--aside.wall--idle .wall-bar:not(:has(:focus-visible)) {
+    position: absolute;
+    grid-row: auto;
+    bottom: 8px;
+    margin: 0;
+    transform: translateX(-50%);
+  }
 }
 </style>

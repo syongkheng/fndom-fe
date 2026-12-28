@@ -239,10 +239,17 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     policy without chrome, for guests.
 │   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — owner only (authGuard),
 │   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
-│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, progress with the time of day). Data: GET
-│   │     /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run 4am–4am, the busiest
-│   │     first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start fetches anew; it ends once
-│   │     no note or welcome is waiting. WallModel is `lively` there: guests stroll, wave and jump by themselves.
+│   │     its `bar` slot holds play/pause, restart, 1/2/4×, day, "Show secret notes", progress with the time of
+│   │     day). Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
+│   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start
+│   │     fetches anew; it ends once no message or welcome is waiting. WallModel is `lively` there: guests
+│   │     stroll, wave and jump by themselves.
+│   │     Secret notes (off each time it is opened; one confirm a visit): GET …/replay/notes, anew at every
+│   │     start, shown by ReplayNotes in WallView's `side` slot, a column right of the picture, or below it when
+│   │     upright or narrow. The canvas is only scaled down (CSS), never laid out again, so the couple stay
+│   │     clear. A note comes out when the replay's clock reaches when it was written (notesOut), all once it is
+│   │     over; the list drifts at a reading pace, held by Pause or a hand (steps with reduced motion). The
+│   │     notes never reach the wall model, the canvas or a socket.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
@@ -286,7 +293,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
 │     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
 │     4000/4401), sessions, demo, tryParty (the landing page's demo: pretend room + phone stand-in), text,
-│     links, wishes (the message choices a phone shows), replay (a day → timeline → player that feeds the wall).
+│     links, wishes (the message choices a phone shows), replay (a day → timeline → player that feeds the wall,
+│     and which secret notes are out by then).
 │     Constants: constants/Guestbook.ts (WISH_TEMPLATES, MAX_WISHES and the lengths, as qindom has them)
 │   The room on a phone: the wall alone decides, the phone only mirrors. scene (what the wall reports; positions
 │     in ten-thousandths of the floor), mirror (MirrorModel: a WallModel fed by `room` frames, gliding), camera
@@ -326,7 +334,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
 │   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
-│   │         extras, message choices, rotate links, CSV export built by the server), and the replay's data.
+│   │         extras, message choices, rotate links, CSV export built by the server), and the replay's data and
+│   │         secret notes (a 401 clears what is on screen).
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)

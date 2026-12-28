@@ -9,6 +9,7 @@ import type {
   GuestbookAdminMessage,
   GuestbookCue,
   GuestbookReplay,
+  GuestbookReplayNote,
   GuestbookSummary,
   GuestbookWish,
 } from '@/interfaces/Guestbook.model'
@@ -74,6 +75,13 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     messages.value = []
   }
 
+  /** Once the sign-in has run out, secret notes must not stay up for whoever sits down next. */
+  function signOut(error: unknown) {
+    if (!isAxiosError(error) || error.response?.status !== 401) return
+    clear()
+    expired.value = true
+  }
+
   async function load(id: number) {
     wanted = id
     clear()
@@ -93,11 +101,7 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
         HttpClient.get(ADMIN.MESSAGES(id)),
       ])
     } catch (error) {
-      // secret notes must not stay up for whoever sits down next
-      if (wanted === id && isAxiosError(error) && error.response?.status === 401) {
-        clear()
-        expired.value = true
-      }
+      if (wanted === id) signOut(error)
       throw error
     }
     const [g, m] = answers
@@ -155,6 +159,16 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
   const loadReplay = async (id: number): Promise<GuestbookReplay> =>
     (await HttpClient.get(ADMIN.REPLAY(id))).data.data
 
+  /** The secret notes that may be shown beside a replay, as the guestbook holds them now. */
+  async function loadReplayNotes(id: number): Promise<GuestbookReplayNote[]> {
+    try {
+      return (await HttpClient.get(ADMIN.REPLAY_NOTES(id))).data.data.notes
+    } catch (error) {
+      signOut(error)
+      throw error
+    }
+  }
+
   /** The server builds the CSV and neutralises cells that a spreadsheet would run as formulas. */
   async function exportCsv(): Promise<Blob> {
     const res = await HttpClient.get(ADMIN.EXPORT(event.value!.id), { responseType: 'blob' })
@@ -184,5 +198,6 @@ export const useGuestbookAdminStore = defineStore('guestbookAdmin', () => {
     removeGuest,
     exportCsv,
     loadReplay,
+    loadReplayNotes,
   }
 })

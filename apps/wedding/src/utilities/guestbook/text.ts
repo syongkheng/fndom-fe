@@ -4,6 +4,9 @@ export const textLength = (text: string): number => [...text].length
 /** Blank or made only of invisible characters. */
 export const isBlank = (text: string): boolean => !text.replace(/[\p{C}\p{Z}\s]/gu, '')
 
+/** However many blank lines someone left in a row, one is shown. */
+export const tidyLines = (text: string): string => text.replace(/\n(?:[^\S\n]*\n)+/g, '\n\n')
+
 /** Cuts to `maxWidth` and ends with "…", so a long name is never squashed. */
 export function truncate(text: string, maxWidth: number, measure: (s: string) => number): string {
   if (measure(text) <= maxWidth) return text

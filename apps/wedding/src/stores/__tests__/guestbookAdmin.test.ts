@@ -58,6 +58,20 @@ describe('guestbook owner store', () => {
     expect(store.event?.extraCount).toBe(8)
   })
 
+  it('takes the private notes off once the sign-in has ended, asked for beside a replay', async () => {
+    get.mockImplementation(reply)
+    const store = useGuestbookAdminStore()
+    await store.load(3)
+    get.mockReturnValueOnce(ok({ notes: [{ id: 1 }] }))
+    await expect(store.loadReplayNotes(3)).resolves.toEqual([{ id: 1 }])
+    expect(get).toHaveBeenLastCalledWith('/guestbook/admin/events/3/replay/notes')
+
+    get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } })
+    await expect(store.loadReplayNotes(3)).rejects.toBeTruthy()
+    expect(store.expired).toBe(true)
+    expect(store.event).toBeNull()
+  })
+
   it('drops a slow answer for a guestbook no longer asked for', async () => {
     let release: (() => void) | undefined
     get.mockImplementation((path: string) =>

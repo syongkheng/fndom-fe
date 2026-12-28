@@ -46,7 +46,7 @@ import {
   SPRITE_WIDTH,
   type Stance,
 } from '../sprite'
-import { isBlank, textLength, truncate, wrapText } from '../text'
+import { isBlank, textLength, tidyLines, truncate, wrapText } from '../text'
 import { VASE_HEIGHT, VASE_WIDTH, vasePixels } from '../vase'
 import {
   CARPET,
@@ -89,6 +89,11 @@ describe('text', () => {
     expect(wrapText('happy for you both', 9, measure)).toEqual(['happy for', 'you both'])
     expect(wrapText('祝你们幸福快乐', 3, measure)).toEqual(['祝你们', '幸福快', '乐'])
     expect(wrapText('abcdefg', 3, measure)).toEqual(['abc', 'def', 'g'])
+  })
+
+  it('shows one blank line however many were left', () => {
+    expect(tidyLines('Love you.\n\n\n \n　\nAuntie\nMay')).toBe('Love you.\n\nAuntie\nMay')
+    expect(tidyLines('one\n\ntwo\n  three')).toBe('one\n\ntwo\n  three')
   })
 })
 

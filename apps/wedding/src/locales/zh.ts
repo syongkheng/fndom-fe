@@ -24,7 +24,7 @@ export default {
       features: {
         wishes: {
           title: '祝福登上大屏幕',
-          text: '每句祝福都化作对话气泡，全场都看得到。宾客也可以留一句写给新人、不上大屏的悄悄话。',
+          text: '每句祝福都化作对话气泡，全场都看得到。宾客也可以给新人留一句悄悄话：当天不上大屏，回放时新人可能会展示。',
         },
         character: {
           title: '每位宾客一个小人',
@@ -189,7 +189,7 @@ export default {
       ownLabel: '我的祝福',
       secret: '悄悄话',
       secretLabel: '我的悄悄话',
-      hush: '嘘！\n只给新人看。',
+      hush: '嘘！\n给新人看的，\n回放时可能展示。',
       left: '还可以写 {n} 个字',
       over: '多了 {n} 个字',
       send: '送上大屏幕',
@@ -242,7 +242,7 @@ export default {
     },
     replay: {
       button: '回放当天',
-      hint: '在这个屏幕上重温当天：来宾进场、留言，还有您播放过的环节。',
+      hint: '在这个屏幕上重温当天：来宾进场、留言，还有您播放过的环节。也可以一并显示悄悄话。',
       loading: '正在载入当天的记录…',
       failed: '无法载入回放。',
       empty: '还没有可以回放的内容。',
@@ -254,6 +254,15 @@ export default {
       day: '日期',
       progress: '当天进度',
       back: '返回留言册',
+      notes: {
+        show: '显示悄悄话',
+        confirm: '要显示悄悄话吗？能看到这个屏幕的人都能读到。',
+        heading: '悄悄话',
+        loading: '正在载入悄悄话…',
+        failed: '无法载入悄悄话。',
+        yet: '还没有悄悄话。',
+        none: '这一天没有悄悄话。',
+      },
     },
     controller: {
       hello: '带我走走吧！\n大屏幕上，\n金箭头指着我。',

@@ -469,7 +469,9 @@ test.describe('guest phone', () => {
     // a secret is sent instead of a wish, never with one, and the button says where it goes
     await page.getByText('Secret note', { exact: true }).click()
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(1)
-    await expect(page.locator('.wish-preview')).toHaveText('Shh! Only for the couple.')
+    await expect(page.locator('.wish-preview')).toHaveText(
+      'Shh! For the couple. They may show it in a replay.',
+    )
     const note = page.getByLabel('My secret note')
     await expect(note).toBeFocused()
     await note.fill('x'.repeat(501))
@@ -1205,6 +1207,271 @@ test.describe('owner', () => {
     await page.mouse.move(300, 250)
     await page.getByRole('link', { name: 'Back to the guestbook' }).click()
     await expect(page).toHaveURL(/\/guestbook\/5$/)
+  })
+
+  /** A replay of a short day with secret notes: how often they were asked for, and how that goes. */
+  async function stubNotes(page: Page, more: { text: string }[] = []) {
+    await stubOwner(page, 1, [], { wishes: null })
+    const time = (minute: number, second = 0) => new Date(2027, 5, 12, 18, minute, second).getTime()
+    const note = (id: number, text: string, createdAt = time(0)) => ({
+      id,
+      guestId: 1,
+      nickname: 'Auntie May',
+      text,
+      createdAt,
+    })
+    const stub = {
+      asked: 0,
+      answer: 'notes' as 'notes' | 'nothing' | 'signedOut',
+      notes: [
+        note(1, 'Written before anyone came in'),
+        ...more.map(({ text }, i) => note(10 + i, text)),
+        note(2, 'Written long after the last of it', time(30)),
+      ],
+    }
+    const headers = () => ({
+      'access-control-allow-origin': new URL(page.url()).origin,
+      'access-control-allow-credentials': 'true',
+    })
+    await page.route(`${API}/guestbook/admin/events/5/replay`, (route) =>
+      route.fulfill({
+        headers: headers(),
+        json: {
+          data: {
+            title: 'Mei & Jun',
+            tableCount: 6,
+            guests: [{ id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) }],
+            messages: [{ id: 1, guestId: 1, publicText: 'Be happy', createdAt: time(0, 9) }],
+            moments: [],
+          },
+        },
+      }),
+    )
+    await page.route(`${API}/guestbook/admin/events/5/replay/notes`, (route) => {
+      stub.asked++
+      if (stub.answer === 'nothing') return route.abort()
+      if (stub.answer === 'signedOut') {
+        return route.fulfill({ status: 401, headers: headers(), json: { status: 'token_invalid' } })
+      }
+      return route.fulfill({ headers: headers(), json: { data: { notes: stub.notes } } })
+    })
+    return stub
+  }
+
+  /** The bar leaves by itself: a move of the mouse over the picture brings it back. */
+  const barButton = async (page: Page, name: string) => {
+    await page.mouse.move(20, 20)
+    await page.mouse.move(30, 30)
+    await page.getByRole('button', { name, exact: true }).click()
+  }
+  const toggle = (page: Page) => page.getByRole('button', { name: 'Show secret notes' })
+  const notesList = (page: Page) => page.getByRole('region', { name: 'Secret notes' })
+  const switchOn = async (page: Page) => {
+    await barButton(page, 'Show secret notes')
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  }
+
+  test('shows secret notes beside a replay only once asked to, anew at every start', async ({
+    page,
+  }) => {
+    const stub = await stubNotes(page)
+    await page.goto('/guestbook/5/replay')
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('.wall-side')).toHaveCount(0)
+
+    // not without a yes, and nothing is fetched for a no
+    await barButton(page, 'Show secret notes')
+    const ask = page.getByRole('dialog')
+    await expect(ask).toContainText('Anyone who can see this screen can read them.')
+    await ask.getByRole('button', { name: 'Cancel' }).click()
+    await expect(ask).toBeHidden()
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
+    expect(stub.asked).toBe(0)
+
+    await switchOn(page)
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(notesList(page)).toContainText('Written before anyone came in')
+    await expect(notesList(page)).toContainText('Auntie May')
+    await expect(page.getByText('Written long after the last of it')).toHaveCount(0)
+    // nothing of it is announced
+    await expect(page.locator('.wall-side [aria-live], .wall-side [role=log]')).toHaveCount(0)
+    expect(stub.asked).toBe(1)
+
+    // the day's notes are all out once it is over
+    await barButton(page, '4×')
+    await expect(notesList(page)).toContainText('Written long after the last of it', {
+      timeout: 20_000,
+    })
+    await shot(page, 'replay-notes')
+
+    // off and on again, without the question, and fetched anew
+    await barButton(page, 'Show secret notes')
+    await expect(page.locator('.wall-side')).toHaveCount(0)
+    await barButton(page, 'Show secret notes')
+    await expect(notesList(page)).toContainText('Written before anyone came in')
+    await expect(ask).toBeHidden()
+    expect(stub.asked).toBe(2)
+
+    // still on after starting again, with what stands now
+    stub.notes = [{ ...stub.notes[0]!, text: 'What is left after one was hidden' }]
+    await barButton(page, 'Start again')
+    await expect(notesList(page)).toContainText('What is left after one was hidden')
+    await expect(page.getByText('Written before anyone came in')).toHaveCount(0)
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true')
+    expect(stub.asked).toBe(3)
+
+    // opened again, it is off
+    await page.mouse.move(40, 40)
+    await page.getByRole('link', { name: 'Back to the guestbook' }).click()
+    await page.getByRole('link', { name: 'Replay the day' }).click()
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('.wall-side')).toHaveCount(0)
+    expect(stub.asked).toBe(3)
+  })
+
+  test('shows no notes it could not fetch just now, and offers to try again', async ({ page }) => {
+    const stub = await stubNotes(page)
+    await page.goto('/guestbook/5/replay')
+    await switchOn(page)
+    await expect(notesList(page)).toContainText('Written before anyone came in')
+
+    stub.answer = 'nothing'
+    await barButton(page, 'Start again')
+    await expect(page.getByText('We could not load the notes.')).toBeVisible()
+    await expect(page.getByText('Written before anyone came in')).toHaveCount(0)
+    stub.answer = 'notes'
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(notesList(page)).toContainText('Written before anyone came in')
+
+    // none written by this time of the day, and none at all
+    stub.notes = stub.notes.slice(-1)
+    await barButton(page, 'Start again')
+    await expect(page.locator('.wall-side')).toContainText('No secret notes yet.')
+    stub.notes = []
+    await barButton(page, 'Start again')
+    await expect(page.locator('.wall-side')).toContainText('No secret notes on this day.')
+
+    stub.answer = 'signedOut'
+    await barButton(page, 'Start again')
+    await expect(page.locator('.wall-side')).toContainText('Your sign-in has ended.')
+    await expect(page.getByText('Written before anyone came in')).toHaveCount(0)
+  })
+
+  test('only makes the picture smaller for the notes, beside it or below it', async ({ page }) => {
+    await stubNotes(page)
+    await page.goto('/guestbook/5/replay')
+    const canvas = page.locator('.wall-canvas')
+    const drawn = () =>
+      canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height, el.clientWidth])
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+    await expect.poll(async () => (await drawn())[2]).toBe(1280)
+    const full = await drawn()
+
+    await switchOn(page)
+    await expect(notesList(page)).toBeVisible()
+    expect(await drawn()).toEqual(full)
+    let picture = await box('.wall-canvas')
+    expect(Math.round(picture.width)).toBe(960)
+    let side = await box('.wall-side')
+    expect(side.x).toBeGreaterThanOrEqual(picture.x + picture.width - 1)
+    await page.mouse.move(20, 20)
+    let bar = await box('.wall-bar')
+    expect(bar.x + bar.width).toBeLessThanOrEqual(side.x)
+
+    // upright: the notes go below, and the bar lies on neither them nor, where there is room, the picture
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(async () => (await drawn())[2]).toBe(390)
+    await page.mouse.move(20, 20)
+    picture = await box('.wall-canvas')
+    side = await box('.wall-side')
+    bar = await box('.wall-bar')
+    expect(side.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1)
+    expect(bar.y).toBeGreaterThanOrEqual(side.y + side.height)
+    await shot(page, 'replay-notes-390x844')
+    expect(await tooSmall(page, '.wall-bar .wall-cue')).toEqual([])
+    // once the bar has gone, the notes have its room
+    await expect.poll(async () => (await box('.wall-side')).height).toBeGreaterThan(side.height)
+
+    // on a small phone the bar lies over the foot of the picture, as ever, clear of the notes
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect.poll(async () => (await drawn())[2]).toBe(320)
+    await page.mouse.move(20, 20)
+    picture = await box('.wall-canvas')
+    side = await box('.wall-side')
+    bar = await box('.wall-bar')
+    expect(side.y).toBeGreaterThanOrEqual(picture.y + picture.height - 1)
+    expect(bar.y + bar.height).toBeLessThanOrEqual(side.y)
+    // and well under the two of them, who stand in the upper quarter
+    expect(bar.y).toBeGreaterThan(picture.y + picture.height * 0.3)
+  })
+
+  test.describe('with a lot to read', () => {
+    test.use({ viewport: { width: 1000, height: 500 } })
+    const long = Array.from({ length: 3 }, (_, i) => ({
+      text: `Number ${i}. ${'May you always be happy together. '.repeat(8)}`,
+    }))
+    const top = (page: Page) => notesList(page).evaluate((el) => el.scrollTop)
+    const start = async (page: Page) => {
+      await page.clock.install()
+      await stubNotes(page, long)
+      await page.goto('/guestbook/5/replay')
+      await barButton(page, 'Show secret notes')
+      // the question takes no yes at first
+      await page.clock.runFor(600)
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+      await expect(notesList(page)).toContainText('Number 2.')
+    }
+
+    test('drifts up at a reading pace, held by Pause or a hand, to the last one', async ({
+      page,
+    }) => {
+      await start(page)
+      await page.clock.runFor(4000)
+      // 27 px a second
+      expect(await top(page)).toBeGreaterThan(70)
+      expect(await top(page)).toBeLessThan(140)
+
+      await barButton(page, 'Pause')
+      const paused = await top(page)
+      await page.clock.runFor(4000)
+      expect(await top(page)).toBe(paused)
+      await barButton(page, 'Play')
+      await page.clock.runFor(2000)
+      expect(await top(page)).toBeGreaterThan(paused + 30)
+
+      await notesList(page).hover()
+      await page.mouse.wheel(0, -1000)
+      // the browser may scroll a frame before the page hears of the wheel
+      await expect.poll(() => top(page)).toBeLessThan(5)
+      const back = await top(page)
+      await page.clock.runFor(8000)
+      expect(await top(page)).toBe(back)
+      await page.clock.runFor(4000)
+      expect(await top(page)).toBeGreaterThan(back + 20)
+
+      // long after the replay is over, which also stops it "playing", the last one comes into view
+      await page.clock.runFor(50_000)
+      await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(1)
+      const left = await notesList(page).evaluate(
+        (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+      )
+      expect(left).toBeLessThanOrEqual(1)
+      await expect(page.getByText('Written long after the last of it')).toBeInViewport()
+    })
+
+    test('steps from note to note for anyone who asks for less motion', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await start(page)
+      const seen = [await top(page)]
+      for (let i = 0; i < 40; i++) {
+        await page.clock.runFor(500)
+        seen.push(await top(page))
+      }
+      const moves = seen.slice(1).filter((at, i) => at !== seen[i])
+      // it moved, but stood still nearly all the time: a drift would have moved at every look
+      expect(moves.length).toBeGreaterThan(0)
+      expect(moves.length).toBeLessThan(12)
+    })
   })
 
   test('chooses the message choices, and goes back to the standard six', async ({ page }) => {

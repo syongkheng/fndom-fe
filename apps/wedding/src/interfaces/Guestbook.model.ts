@@ -93,6 +93,15 @@ export interface GuestbookReplay {
   moments: { cue: GuestbookPlayedCue; catcherId: number | null; createdAt: number }[]
 }
 
+/** A secret note the owner may show beside a replay. It never goes to the screen itself. */
+export interface GuestbookReplayNote {
+  id: number
+  guestId: number
+  nickname: string
+  text: string
+  createdAt: number
+}
+
 export type GuestbookWallServerMessage =
   | ({ type: 'snapshot' } & GuestbookWallSnapshot)
   | { type: 'guest_joined' | 'guest_updated'; guest: GuestbookGuest }

@@ -2,17 +2,22 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import type { GuestbookReplay } from '@/interfaces/Guestbook.model'
+import { isAxiosError } from 'axios'
+import type { GuestbookReplay, GuestbookReplayNote } from '@/interfaces/Guestbook.model'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import {
   buildTimeline,
   busiestDay,
   createPlayer,
+  notesOfDay,
+  notesOut,
   replayDays,
   timeAt,
   type Timeline,
   type WallSource,
 } from '@/utilities/guestbook/replay'
+import ConfirmDialog from './ConfirmDialog.vue'
+import ReplayNotes from './ReplayNotes.vue'
 import WallView from './WallView.vue'
 
 /** A day of the guestbook played back to its owner, on the screen as the guests saw it. */
@@ -39,6 +44,61 @@ const source = shallowRef<WallSource | null>(null)
 /** It has played to its end. */
 const over = ref(false)
 
+/** Whether the secret notes are beside the picture: off each time the replay is opened. */
+const noting = ref(false)
+/** The question before they first show: anyone who can see this screen can read them. */
+const asking = ref(false)
+/** Once answered yes it is not asked again, until another guestbook is opened. */
+let agreed = false
+const notes = shallowRef<GuestbookReplayNote[]>([])
+const notesStatus = ref<'loading' | 'failed' | 'signedOut' | 'ready'>('loading')
+/** Of the notes asked for, only the newest answer is kept. */
+let notesAsked = 0
+
+/** Asked for anew each time, with nothing from before: a note may have been hidden since. */
+async function loadNotes() {
+  const asked = ++notesAsked
+  notes.value = []
+  notesStatus.value = 'loading'
+  try {
+    const answer = await store.loadReplayNotes(id.value)
+    if (asked !== notesAsked) return
+    notes.value = answer
+    notesStatus.value = 'ready'
+  } catch (error) {
+    if (asked !== notesAsked) return
+    const signedOut = isAxiosError(error) && error.response?.status === 401
+    notesStatus.value = signedOut ? 'signedOut' : 'failed'
+  }
+}
+
+function showNotes(on: boolean) {
+  noting.value = on
+  asking.value = false
+  if (on) return void loadNotes()
+  notesAsked++
+  notes.value = []
+}
+
+function toggleNotes() {
+  if (noting.value) showNotes(false)
+  else if (agreed) showNotes(true)
+  else asking.value = true
+}
+
+function agree() {
+  agreed = true
+  showNotes(true)
+}
+
+const dayNotes = computed(() => (timeline.value ? notesOfDay(notes.value, timeline.value.day) : []))
+/** A count, so that the list is made again only when another note comes out. */
+const out = computed(() =>
+  timeline.value ? notesOut(dayNotes.value, timeline.value, position.value, over.value) : 0,
+)
+const notesShown = computed(() => dayNotes.value.slice(0, out.value))
+const avatars = computed(() => new Map(replay.value?.guests.map((g) => [g.id, g.avatar])))
+
 function start() {
   const now = buildTimeline(replay.value!, day.value)
   const player = createPlayer(now)
@@ -58,6 +118,7 @@ function start() {
       return at
     },
   }
+  if (noting.value) void loadNotes()
 }
 
 /**
@@ -87,6 +148,8 @@ watch(
   () => {
     state.value = 'loading'
     day.value = ''
+    agreed = false
+    showNotes(false)
     void load()
   },
   { immediate: true },
@@ -147,6 +210,14 @@ const clock = computed(() =>
             {{ dayName(one.day) }}
           </option>
         </select>
+        <button
+          type="button"
+          class="wall-cue"
+          :aria-pressed="noting"
+          @click="meant($event) && toggleNotes()"
+        >
+          {{ t('guestbook.replay.notes.show') }}
+        </button>
         <button type="button" class="wall-cue" @click="meant($event) && fullscreen()">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
@@ -162,6 +233,16 @@ const clock = computed(() =>
         />
         <time>{{ clock }}</time>
       </div>
+    </template>
+    <template v-if="noting" #side>
+      <ReplayNotes
+        :notes="notesShown"
+        :total="dayNotes.length"
+        :status="notesStatus"
+        :avatars="avatars"
+        :held="!playing && !over"
+        @retry="loadNotes"
+      />
     </template>
   </WallView>
 
@@ -179,6 +260,15 @@ const clock = computed(() =>
       </RouterLink>
     </template>
   </main>
+
+  <!-- in the middle, which the couple stand above -->
+  <ConfirmDialog
+    align-center
+    :open="asking"
+    :message="t('guestbook.replay.notes.confirm')"
+    @confirm="agree"
+    @cancel="asking = false"
+  />
 </template>
 
 <style scoped>

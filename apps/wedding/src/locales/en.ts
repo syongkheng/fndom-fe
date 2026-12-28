@@ -24,7 +24,7 @@ export default {
       features: {
         wishes: {
           title: 'Messages on the big screen',
-          text: 'Each message pops up in a speech bubble for the whole room. A guest can also leave a secret note that never shows on the screen.',
+          text: 'Each message pops up in a speech bubble for the whole room. A guest can also leave a secret note for the couple: it stays off the live screen, and they may show it in a replay.',
         },
         character: {
           title: 'A little character for each guest',
@@ -190,7 +190,7 @@ export default {
       ownLabel: 'My message',
       secret: 'Secret note',
       secretLabel: 'My secret note',
-      hush: 'Shh! Only for the couple.',
+      hush: 'Shh! For the couple. They may show it in a replay.',
       left: 'Letters left: {n}',
       over: '{n} letter too many | {n} letters too many',
       send: 'Send to the big screen',
@@ -243,7 +243,7 @@ export default {
     },
     replay: {
       button: 'Replay the day',
-      hint: 'Watch the day again on this screen: guests walking in, their messages and the moments you played.',
+      hint: 'Watch the day again on this screen: guests walking in, their messages and the moments you played. You can show the secret notes there too.',
       loading: 'Loading the day…',
       failed: 'We could not load the replay.',
       empty: 'There is nothing to replay yet.',
@@ -255,6 +255,15 @@ export default {
       day: 'Day',
       progress: 'How far through the day',
       back: 'Back to the guestbook',
+      notes: {
+        show: 'Show secret notes',
+        confirm: 'Show the secret notes? Anyone who can see this screen can read them.',
+        heading: 'Secret notes',
+        loading: 'Loading the notes…',
+        failed: 'We could not load the notes.',
+        yet: 'No secret notes yet.',
+        none: 'No secret notes on this day.',
+      },
     },
     controller: {
       hello: 'Walk me around!\nFind my gold arrow on the big screen.',
