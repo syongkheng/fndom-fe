@@ -18,6 +18,19 @@ const tooSmall = async (page: Page, selector: string) => {
   expect(found.length, selector).toBeGreaterThan(0)
   return found.filter((h) => h < 44)
 }
+/** How tall the run of points answering to a control is, down its middle: what can really be hit. */
+const hittable = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    let best = 0
+    let run = 0
+    for (let y = Math.floor(box.top) - 8; y < box.bottom + 8; y++) {
+      const hit = document.elementFromPoint(box.left + box.width / 2, y + 0.5)
+      run = el.contains(hit) ? run + 1 : 0
+      best = Math.max(best, run)
+    }
+    return best
+  })
 const avatar = {
   hair: 'bob',
   top: 'suit',
@@ -1430,6 +1443,8 @@ test.describe('owner', () => {
     const stub = await stubNotes(page)
     stub.twoDays = true
     await page.goto('/guestbook/5/replay')
+    // the dev server's own button would lie over the middle of the bar
+    await page.addStyleTag({ content: '#__vue-devtools-container__ { display: none }' })
     const bar = page.locator('.wall-bar')
     const height = async () => {
       await page.mouse.move(20, 20)
@@ -1457,6 +1472,13 @@ test.describe('owner', () => {
       // the line and the list take a finger, in a row no taller than it was
       expect(await tooSmall(page, '.replay-range'), `${width}x${size}`).toEqual([])
       expect((await line.boundingBox())!.height, `${width}x${size}`).toBe(24)
+      // and that much of each answers to it (with the notes up the screen's edge cuts some off)
+      for (const control of ['.replay-switch', '.replay-range', '.replay-clock select']) {
+        expect(
+          await hittable(page, control),
+          `${control} at ${width}x${size}`,
+        ).toBeGreaterThanOrEqual(44)
+      }
     }
 
     await switchOn(page)
@@ -1641,6 +1663,9 @@ test.describe('owner', () => {
     const playing = (page: Page) => page.locator('.wall [aria-live]')
     const value = async (page: Page) => Number(await line(page).inputValue())
     const idle = (page: Page) => page.locator('.wall--idle')
+    /** The bar unseen: idle is not enough, keyboard focus in it keeps it up. */
+    const gone = (page: Page, timeout = 10_000) =>
+      expect(page.locator('.wall-bar')).toHaveCSS('opacity', '0', { timeout })
     /** A point `share` of the way along the line, as the middle of its thumb goes. */
     const along = async (page: Page, share: number) => {
       const box = (await line(page).boundingBox())!
@@ -1688,7 +1713,7 @@ test.describe('owner', () => {
       await expect(playing(page)).toHaveText('Bouquet toss')
       await isPaused(page)
       // and it leaves by itself once let go
-      await expect(idle(page)).toHaveCount(1, { timeout: 10_000 })
+      await gone(page)
 
       // taking hold of the thumb and letting go goes nowhere
       await barButton(page, 'Play')
@@ -1776,6 +1801,14 @@ test.describe('owner', () => {
       ])
       const box = (await list(page).boundingBox())!
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      // a press on the little arrow is a press on the list
+      const caret = (await page.locator('.replay-caret').boundingBox())!
+      expect(
+        await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x!, y!)?.tagName,
+          [caret.x + caret.width / 2, caret.y + caret.height / 2],
+        ),
+      ).toBe('SELECT')
       await pause(page)
 
       const pick = async (label: string) => {
@@ -1788,7 +1821,7 @@ test.describe('owner', () => {
       await expect(playing(page)).toHaveText('Cake cutting')
       await isPlaying(page)
       // gone at once, not after its few seconds
-      await expect(idle(page)).toHaveCount(1, { timeout: 1000 })
+      await gone(page, 2000)
       await expect(page.locator('.replay-time')).toContainText(/6:10\sPM/)
 
       // the same one again, from its start again
@@ -1810,6 +1843,78 @@ test.describe('owner', () => {
       await expect(playing(page)).toHaveText('Grand march-in')
       await expect(list(page)).toBeFocused()
       await expect(idle(page)).toHaveCount(0)
+    })
+
+    test('keeps no focus from a click or a drag, so that the bar still goes', async ({ page }) => {
+      await open(page)
+      await wake(page)
+      await page.mouse.click(...(await along(page, 0.5)))
+      for (const key of ['Shift', 'Escape', 'Meta']) await page.keyboard.press(key)
+      await gone(page)
+
+      // nor the keyboard's, once the mouse is on the line
+      await line(page).focus()
+      await wake(page)
+      await page.mouse.move(...(await along(page, 0.3)))
+      await page.mouse.down()
+      await page.mouse.move(...(await along(page, 0.6)), { steps: 3 })
+      await page.mouse.up()
+      await page.keyboard.press('Shift')
+      await gone(page)
+    })
+
+    test('works out only the last of jumps asked in quick succession', async ({ page }) => {
+      await open(page)
+      await pause(page)
+      const [march, kiss, cake] = await list(page)
+        .locator('option')
+        .evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))
+      // every moment the screen says it plays, from here on
+      await page.locator('.wall [aria-live]').evaluate((said) => {
+        const heard: string[] = []
+        Object.assign(window, { heard })
+        new MutationObserver(() => heard.push(said.textContent!.trim())).observe(said, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+      })
+      // a few frames apart, as quick clicks are
+      await line(page).evaluate(
+        async (input: HTMLInputElement, places) => {
+          for (const place of places) {
+            input.value = place!
+            input.dispatchEvent(new Event('input'))
+            input.dispatchEvent(new Event('change'))
+            await new Promise((done) => setTimeout(done, 50))
+          }
+        },
+        [march, kiss, march, kiss, cake],
+      )
+      await expect(playing(page)).toHaveText('Cake cutting')
+      expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
+        'Cake cutting',
+      ])
+    })
+
+    test('leaves Cmd and Alt with an arrow on the list to the browser', async ({ page }) => {
+      await open(page)
+      await wake(page)
+      await list(page).focus()
+      await page.evaluate(() => {
+        const taken: boolean[] = []
+        Object.assign(window, { taken })
+        window.addEventListener('keydown', (e) => taken.push(e.defaultPrevented))
+      })
+      await page.keyboard.press('Alt+ArrowLeft')
+      await page.keyboard.press('Meta+ArrowLeft')
+      // neither the keys held nor the arrows with them
+      expect(await page.evaluate(() => (window as unknown as { taken: boolean[] }).taken)).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ])
     })
 
     test('has one line that cannot be picked on a day without moments', async ({ page }) => {
@@ -1849,6 +1954,71 @@ test.describe('owner', () => {
 
     test.describe('under a finger', () => {
       test.use({ viewport: { width: 844, height: 390 }, hasTouch: true })
+
+      type Finger = readonly [x: number, y: number, id: number]
+      /** Fingers as the browser has them: Playwright's own can only tap. */
+      async function fingers(page: Page) {
+        const cdp = await page.context().newCDPSession(page)
+        return (
+          type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+          ...points: Finger[]
+        ) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: points.map(([x, y, id]) => ({ x, y, id })),
+          })
+      }
+      const share = async (page: Page) =>
+        (await value(page)) / Number(await line(page).getAttribute('max'))
+
+      test('is held by one finger, whatever another does', async ({ page }) => {
+        await open(page)
+        await pause(page)
+        const kiss = await markAt(page, 1)
+        const bouquet = await markAt(page, 3)
+        const first = [...(await along(page, kiss + 0.01)), 0] as const
+        const second = [...(await along(page, bouquet + 0.02)), 1] as const
+        const touch = await fingers(page)
+        await wake(page)
+        await touch('touchStart', first)
+        await touch('touchStart', first, second)
+        await touch('touchEnd', second)
+        // still held: nothing has moved, and the bar stays
+        await page.waitForTimeout(3600)
+        await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
+        await expect(playing(page)).toHaveText('')
+        expect(await share(page)).toBeCloseTo(kiss + 0.01, 2)
+        await touch('touchEnd')
+        await expect(playing(page)).toHaveText('The kiss')
+      })
+
+      test('moves nothing for a finger the system takes, or one on the thumb', async ({ page }) => {
+        await open(page)
+        await pause(page)
+        await wake(page)
+        await page.touchscreen.tap(...(await along(page, 0.5)))
+        await expect.poll(() => share(page)).toBeCloseTo(0.5, 2)
+        const before = await value(page)
+        const touch = await fingers(page)
+
+        // just off the middle of the thumb is still on it
+        await wake(page)
+        const [x, y] = await along(page, await share(page))
+        await touch('touchStart', [x + 6, y, 0])
+        await touch('touchEnd')
+        await page.waitForTimeout(400)
+        expect(await value(page)).toBe(before)
+
+        await wake(page)
+        await touch('touchStart', [...(await along(page, 0.8)), 0])
+        await touch('touchMove', [...(await along(page, 0.9)), 0])
+        await touch('touchCancel')
+        await expect.poll(() => value(page)).toBe(before)
+        await page.waitForTimeout(400)
+        expect(await value(page)).toBe(before)
+        // and it is let go of
+        await gone(page)
+      })
 
       test('jumps on a tap, but not on the one that only brings the bar back', async ({ page }) => {
         await open(page)

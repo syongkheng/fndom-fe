@@ -40,8 +40,8 @@ const scrub = ref<number | null>(null)
 /** Where the thumb was when it was taken hold of: it stays there under a still finger. */
 const grabbed = ref<number | null>(null)
 const shown = computed(() => scrub.value ?? grabbed.value ?? props.position)
-/** A pointer has the thumb. */
-let held = false
+/** The pointer that has the thumb: any other is let be. */
+let holder: number | null = null
 
 const clockOf = (time: number) =>
   new Date(time).toLocaleTimeString(locale.value, { hour: 'numeric', minute: '2-digit' })
@@ -63,7 +63,9 @@ function commit() {
 
 /*
  * A pointer is followed here rather than left to the input: iPhones are reported to move a range only
- * by its thumb, not from a tap on its line. Keys and screen readers still go by the input.
+ * by its thumb, not from a tap on its line. The input's own handling of a mouse or a finger is stopped,
+ * so that it neither moves the thumb under this one nor takes the focus. Keys and screen readers still
+ * go by the input.
  */
 
 /** Where along the day a pointer is: the thumb's middle goes from half its width in to half short. */
@@ -73,12 +75,16 @@ function under(x: number, line: DOMRect) {
 }
 
 function grab(event: PointerEvent) {
-  if (event.button) return
+  if (event.button || holder !== null) return
+  // a click must not leave the bar held open over the wall: the keyboard's focus goes, as it would
+  // have by the press's default, which is stopped
+  const focused = document.activeElement as HTMLElement | null
+  focused?.blur()
   const input = range.value!
   const line = input.getBoundingClientRect()
   const thumb =
     line.left + THUMB / 2 + (line.width - THUMB) * (shown.value / props.timeline.duration)
-  held = true
+  holder = event.pointerId
   input.setPointerCapture(event.pointerId)
   emit('hold', true)
   // a press on the thumb only takes hold of it; anywhere else puts it there
@@ -87,23 +93,31 @@ function grab(event: PointerEvent) {
 }
 
 function drag(event: PointerEvent) {
-  if (held) scrub.value = under(event.clientX, range.value!.getBoundingClientRect())
+  if (event.pointerId === holder) {
+    scrub.value = under(event.clientX, range.value!.getBoundingClientRect())
+  }
 }
 
-/** Released, or taken away by the system. */
-function letGo() {
-  held = false
+/** Taken by the system for a gesture of its own: nothing moves. */
+function cancel(event: PointerEvent) {
+  if (event.pointerId === holder) scrub.value = null
+}
+
+/** Released, or after it was taken. */
+function letGo(event: PointerEvent) {
+  if (event.pointerId !== holder) return
+  holder = null
   commit()
   grabbed.value = null
   emit('hold', false)
 }
 
 function onInput(event: Event) {
-  if (!held) scrub.value = Number((event.target as HTMLInputElement).value)
+  if (holder === null) scrub.value = Number((event.target as HTMLInputElement).value)
 }
 
 function onChange() {
-  if (!held) commit()
+  if (holder === null) commit()
 }
 
 /** Keys move the thumb while held down, and the scene follows when they are let go. */
@@ -132,6 +146,8 @@ let pointed = false
 
 /** Arrows open the list rather than change what nobody can see: every pick is made in it. */
 function onListKey(event: KeyboardEvent) {
+  // with Cmd, Ctrl or Alt an arrow is the browser's: back a page, and the like
+  if (event.metaKey || event.ctrlKey || event.altKey) return
   pointed = false
   if (!event.key.startsWith('Arrow') || !list.value?.showPicker) return
   event.preventDefault()
@@ -173,8 +189,10 @@ onMounted(() => (list.value!.selectedIndex = -1))
       :aria-valuetext="clock"
       @pointerdown="grab"
       @pointermove="drag"
+      @pointercancel="cancel"
       @lostpointercapture="letGo"
-      @mousedown.prevent="range!.focus()"
+      @mousedown.prevent
+      @touchstart.prevent
       @input="onInput"
       @change="onChange"
       @keydown="onKey"
@@ -335,6 +353,8 @@ option {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  /* presses go through to the list: the chevron, being turned, is painted over it */
+  pointer-events: none;
 }
 
 .replay-clock select:hover + .replay-time {

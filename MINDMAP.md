@@ -245,10 +245,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     ReplayTimeline: the day as a range input with a mark for each moment played (momentsOf: no lights or
 │   │     Stop), and the clock, over which lies an unseen <select> of those moments ("time name"; a pick plays on
 │   │     from its start, and one picked by pointer takes the bar down). The line follows the pointer itself. Only
-│   │     the time moves while it is held (slot `hold` keeps the bar up); the jump is made at the next frame
-│   │     (source.advance): onwards the player `seek`s the same model, back `renew` hands it a new one, run from
-│   │     the day's start. Nothing is fetched again and WallView is not remounted. Paused stays paused; a replay
-│   │     that ran out plays on when taken back.
+│   │     the time moves while it is held (slot `hold` keeps the bar up); source.advance makes the jump once
+│   │     150 ms pass with no other asked: onwards the player `seek`s the same model, back `renew` hands it a
+│   │     new one, run from the day's start. Nothing is fetched again and WallView is not remounted. Paused
+│   │     stays paused; a replay that ran out plays on when taken back.
 │   │     Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
 │   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages). Every start
 │   │     fetches anew; it ends once no message or welcome is waiting. WallModel is `lively` there: guests

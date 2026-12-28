@@ -45,8 +45,11 @@ const source = shallowRef<WallSource | null>(null)
 const over = ref(false)
 /** It was playing as it came to the end, not paused there: going back from it then plays on. */
 let ranOut = false
-/** Where the screen is to be taken at its next frame; asked again before then, the last one wins. */
+/** Where the screen is to be taken, once no other jump has been asked for in a moment. */
 let wanted: number | null = null
+/** On a big day each jump takes a while to work out: of several in quick succession, only the last is. */
+const SETTLE_MS = 150
+let askedAt = 0
 /** Counts the jumps, so that the notes show the newest at once. */
 const jumps = ref(0)
 
@@ -123,6 +126,8 @@ function start() {
     start: player.start,
     advance(ms, renew) {
       if (wanted !== null) {
+        // another may be on its way: the picture stays as it is until then
+        if (performance.now() - askedAt < SETTLE_MS) return player.advance(0)
         // the model only goes onwards: to go back, a new one is run up to there
         if (wanted < Math.min(player.advance(0), now.duration)) renew()
         player.seek(wanted)
@@ -189,6 +194,7 @@ function jump(to: number) {
     ranOut = false
   }
   wanted = to
+  askedAt = performance.now()
   position.value = to
   jumps.value++
 }
