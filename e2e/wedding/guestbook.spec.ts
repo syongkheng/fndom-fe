@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from '../fixtures'
 
 const API = 'http://api.test.invalid'
@@ -1171,8 +1171,8 @@ test.describe('owner', () => {
       await page.mouse.move(200, 100 + Math.random() * 100)
       await page.getByRole('button', { name, exact: true }).click()
     }
-    const progress = page.getByRole('progressbar', { name: 'How far through the day' })
-    const passed = async () => Number(await progress.getAttribute('value'))
+    const progress = page.getByRole('slider', { name: 'How far through the day' })
+    const passed = async () => Number(await progress.inputValue())
     await expect.poll(passed).toBeGreaterThan(500)
     await press('Pause')
     const held = await passed()
@@ -1437,7 +1437,10 @@ test.describe('owner', () => {
       return (await bar.boundingBox())!.height
     }
     const chip = page.locator('.replay-switch')
+    const line = page.locator('.wall-row.replay-progress')
     const sizes = [
+      [1920, 1080],
+      [1024, 768],
       [320, 568],
       [390, 844],
       [667, 375],
@@ -1451,12 +1454,16 @@ test.describe('owner', () => {
       expect(await height(), `${width}x${size}`).toBe(withIt)
       await chip.evaluate((el: HTMLElement) => (el.style.display = ''))
       expect(await tooSmall(page, '.replay-switch'), `${width}x${size}`).toEqual([])
+      // the line and the list take a finger, in a row no taller than it was
+      expect(await tooSmall(page, '.replay-range'), `${width}x${size}`).toEqual([])
+      expect((await line.boundingBox())!.height, `${width}x${size}`).toBe(24)
     }
 
     await switchOn(page)
     for (const [width, size] of sizes) {
       await page.setViewportSize({ width, height: size })
       await height()
+      expect((await line.boundingBox())!.height, `${width}x${size} with notes`).toBe(24)
       const small = await page
         .locator('.wall-bar :is(button, a, select)')
         .evaluateAll((els) =>
@@ -1568,6 +1575,295 @@ test.describe('owner', () => {
       // it moved, but stood still nearly all the time: a drift would have moved at every look
       expect(moves.length).toBeGreaterThan(0)
       expect(moves.length).toBeLessThan(12)
+    })
+  })
+
+  test.describe('the replay’s line and list', () => {
+    const time = (minute: number, second = 0) => new Date(2027, 5, 12, 18, minute, second).getTime()
+
+    /** A day spread out enough to skip through: four moments, and thirty secret notes a minute apart. */
+    async function open(page: Page, { moments = true } = {}) {
+      await stubOwner(page, 1, [], { wishes: null })
+      const stub = { fetched: 0, asked: 0 }
+      const reply = (route: Route, data: unknown) =>
+        route.fulfill({
+          headers: {
+            'access-control-allow-origin': new URL(page.url()).origin,
+            'access-control-allow-credentials': 'true',
+          },
+          json: { data },
+        })
+      const cue = (name: string, createdAt: number) => ({ cue: name, catcherId: null, createdAt })
+      await page.route(`${API}/guestbook/admin/events/5/replay`, (route) => {
+        stub.fetched++
+        return reply(route, {
+          title: 'Mei & Jun',
+          tableCount: 6,
+          guests: [
+            { id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) },
+            { id: 2, nickname: 'Ben', avatar, createdAt: time(0, 2) },
+            { id: 3, nickname: 'Chloe', avatar, createdAt: time(20) },
+          ],
+          messages: [{ id: 1, guestId: 1, publicText: 'Be happy', createdAt: time(0, 9) }],
+          moments: moments
+            ? [
+                cue('march', time(2)),
+                cue('kiss', time(4)),
+                cue('lights_on', time(5)),
+                cue('cake', time(10)),
+                cue('stop', time(10, 2)),
+                cue('bouquet', time(30)),
+              ]
+            : [],
+        })
+      })
+      await page.route(`${API}/guestbook/admin/events/5/replay/notes`, (route) => {
+        stub.asked++
+        return reply(route, {
+          notes: Array.from({ length: 30 }, (_, i) => ({
+            id: i + 1,
+            guestId: 1,
+            nickname: 'Auntie May',
+            text: `Note ${i + 1}. May you always be happy together.`,
+            createdAt: time(i),
+          })),
+        })
+      })
+      await page.goto('/guestbook/5/replay')
+      await expect(page.locator('.wall-bar')).toBeVisible()
+      // the dev server's own button would lie over the middle of the line
+      await page.addStyleTag({ content: '#__vue-devtools-container__ { display: none }' })
+      return stub
+    }
+
+    const line = (page: Page) => page.getByRole('slider', { name: 'How far through the day' })
+    const list = (page: Page) => page.getByRole('combobox', { name: 'Jump to a wedding moment' })
+    const playing = (page: Page) => page.locator('.wall [aria-live]')
+    const value = async (page: Page) => Number(await line(page).inputValue())
+    const idle = (page: Page) => page.locator('.wall--idle')
+    /** A point `share` of the way along the line, as the middle of its thumb goes. */
+    const along = async (page: Page, share: number) => {
+      const box = (await line(page).boundingBox())!
+      return [box.x + 8 + (box.width - 16) * share, box.y + 16] as const
+    }
+    /** How far along the line a moment's mark is. */
+    const markAt = async (page: Page, i: number) => {
+      const box = (await line(page).boundingBox())!
+      const mark = (await page.locator('.replay-mark').nth(i).boundingBox())!
+      return (mark.x + mark.width / 2 - box.x - 8) / (box.width - 16)
+    }
+    const wake = async (page: Page) => {
+      await page.mouse.move(20, 20)
+      await page.mouse.move(30, 30)
+    }
+    const pause = (page: Page) => barButton(page, 'Pause')
+    const isPaused = (page: Page) =>
+      expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(1)
+    const isPlaying = (page: Page) =>
+      expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(1)
+
+    test('is clicked and dragged through, the scene moving once it is let go', async ({ page }) => {
+      const stub = await open(page)
+      await pause(page)
+      await expect(page.locator('.replay-mark')).toHaveCount(4)
+
+      // a mark takes no press from the line under it
+      const kiss = await markAt(page, 1)
+      await wake(page)
+      await page.mouse.click(...(await along(page, kiss + 0.01)))
+      await expect(playing(page)).toHaveText('The kiss')
+      await expect(line(page)).toHaveAttribute('aria-valuetext', /^6:04\sPM$/)
+      await expect(page.locator('.replay-time')).toContainText(/6:04\sPM/)
+      await isPaused(page)
+
+      const bouquet = await markAt(page, 3)
+      await page.mouse.down()
+      await page.mouse.move(...(await along(page, bouquet + 0.02)), { steps: 5 })
+      await expect(line(page)).toHaveAttribute('aria-valuetext', /^6:30\sPM$/)
+      await expect(playing(page)).toHaveText('The kiss')
+      // held still, the bar stays up
+      await page.waitForTimeout(3600)
+      await expect(idle(page)).toHaveCount(0)
+      await page.mouse.up()
+      await expect(playing(page)).toHaveText('Bouquet toss')
+      await isPaused(page)
+      // and it leaves by itself once let go
+      await expect(idle(page)).toHaveCount(1, { timeout: 10_000 })
+
+      // taking hold of the thumb and letting go goes nowhere
+      await barButton(page, 'Play')
+      const max = Number(await line(page).getAttribute('max'))
+      const [x, y] = await along(page, (await value(page)) / max)
+      await wake(page)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      const held = await value(page)
+      await page.waitForTimeout(500)
+      expect(await value(page)).toBe(held)
+      await page.mouse.up()
+      await expect.poll(() => value(page)).toBeGreaterThan(held + 300)
+      await isPlaying(page)
+      expect(stub.fetched).toBe(1)
+    })
+
+    test('is moved by the arrow keys, the scene following when they are let go', async ({
+      page,
+    }) => {
+      const stub = await open(page)
+      await pause(page)
+      const max = Number(await line(page).getAttribute('max'))
+      await line(page).focus()
+      await page.keyboard.press('End')
+      await expect.poll(() => value(page)).toBe(max)
+      await expect(line(page)).toHaveAttribute('aria-valuetext', /^6:30\sPM$/)
+      // a tenth of the day back, while the flowers are on
+      await page.keyboard.press('PageDown')
+      await expect(playing(page)).toHaveText('Bouquet toss')
+      await page.keyboard.press('Home')
+      await expect.poll(() => value(page)).toBe(0)
+      await expect(playing(page)).toHaveText('')
+
+      // held down, only the time moves
+      for (let i = 0; i < 6; i++) await page.keyboard.down('ArrowRight')
+      await expect.poll(() => value(page)).toBe(30_000)
+      await expect(playing(page)).toHaveText('')
+      await page.keyboard.up('ArrowRight')
+      await expect(playing(page)).toHaveText('The kiss')
+      await page.keyboard.press('ArrowLeft')
+      await expect.poll(() => value(page)).toBe(25_000)
+      await expect(playing(page)).toHaveText('Grand march-in')
+      await isPaused(page)
+      // the keyboard keeps the bar up
+      await page.waitForTimeout(3600)
+      await expect(page.locator('.wall-bar')).toHaveCSS('opacity', '1')
+      expect(stub.fetched).toBe(1)
+    })
+
+    test('goes on as it was after a jump, and plays on from the end', async ({ page }) => {
+      const stub = await open(page)
+      const to = async (share: number) => {
+        await wake(page)
+        await page.mouse.click(...(await along(page, share)))
+      }
+      await to(0.5)
+      await isPlaying(page)
+      await pause(page)
+      // paused at the end is still paused on the way back
+      await to(1)
+      await isPaused(page)
+      await to(0.5)
+      await isPaused(page)
+
+      await barButton(page, 'Play')
+      await barButton(page, '4×')
+      await to(0.97)
+      // it runs out by itself
+      await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(1, {
+        timeout: 20_000,
+      })
+      await to(0.4)
+      await isPlaying(page)
+      expect(stub.fetched).toBe(1)
+    })
+
+    test('lists the moments by name, and plays the one picked from its start', async ({ page }) => {
+      const stub = await open(page)
+      await expect(list(page).locator('option')).toHaveText([
+        /^6:02\sPM Grand march-in$/,
+        /^6:04\sPM The kiss$/,
+        /^6:10\sPM Cake cutting$/,
+        /^6:30\sPM Bouquet toss$/,
+      ])
+      const box = (await list(page).boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      await pause(page)
+
+      const pick = async (label: string) => {
+        await wake(page)
+        await list(page).click()
+        await list(page).selectOption({ label })
+      }
+      const cake = await list(page).locator('option', { hasText: 'Cake cutting' }).textContent()
+      await pick(cake!)
+      await expect(playing(page)).toHaveText('Cake cutting')
+      await isPlaying(page)
+      // gone at once, not after its few seconds
+      await expect(idle(page)).toHaveCount(1, { timeout: 1000 })
+      await expect(page.locator('.replay-time')).toContainText(/6:10\sPM/)
+
+      // the same one again, from its start again
+      const start = await value(page)
+      await expect.poll(() => value(page)).toBeGreaterThan(start + 1000)
+      await pick(cake!)
+      await expect.poll(() => value(page)).toBeLessThan(start + 1000)
+      expect(stub.fetched).toBe(1)
+
+      // picked by key, the bar stays with it
+      await wake(page)
+      await list(page).focus()
+      const before = await value(page)
+      await page.keyboard.press('ArrowDown')
+      expect(await list(page).evaluate((el: HTMLSelectElement) => el.selectedIndex)).toBe(-1)
+      expect(await value(page)).toBeGreaterThanOrEqual(before)
+      await page.keyboard.press('Escape')
+      await list(page).selectOption({ index: 0 })
+      await expect(playing(page)).toHaveText('Grand march-in')
+      await expect(list(page)).toBeFocused()
+      await expect(idle(page)).toHaveCount(0)
+    })
+
+    test('has one line that cannot be picked on a day without moments', async ({ page }) => {
+      await open(page, { moments: false })
+      await expect(list(page).locator('option')).toHaveText(['No wedding moments on this day'])
+      await expect(list(page).locator('option')).toBeDisabled()
+      await expect(page.locator('.replay-mark')).toHaveCount(0)
+    })
+
+    test('shows the notes out by then at once, the newest in view', async ({ page }) => {
+      await page.setViewportSize({ width: 1000, height: 500 })
+      const stub = await open(page)
+      await switchOn(page)
+      await pause(page)
+      const notes = notesList(page).locator('li')
+      /** Takes the line to where a moment began, as a screen reader would. */
+      const to = async (name: string) => {
+        const option = list(page).locator('option', { hasText: name })
+        await line(page).fill((await option.getAttribute('value'))!)
+      }
+      // the cake was at 6:10, and a note came in at each minute up to it
+      await to('Cake cutting')
+      await expect(notes).toHaveCount(11)
+      await expect(notes.last()).toBeInViewport()
+      await to('Bouquet toss')
+      await expect(notes).toHaveCount(30)
+      await expect(notes.last()).toBeInViewport()
+      await notesList(page).hover()
+      await page.mouse.wheel(0, -5000)
+      await expect(notes.first()).toBeInViewport()
+      await to('Grand march-in')
+      await expect(notes).toHaveCount(3)
+      await expect(notes.last()).toBeInViewport()
+      expect(stub.asked).toBe(1)
+      expect(stub.fetched).toBe(1)
+    })
+
+    test.describe('under a finger', () => {
+      test.use({ viewport: { width: 844, height: 390 }, hasTouch: true })
+
+      test('jumps on a tap, but not on the one that only brings the bar back', async ({ page }) => {
+        await open(page)
+        await page.touchscreen.tap(10, 10)
+        await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+        await expect(idle(page)).toHaveCount(1, { timeout: 10_000 })
+        const before = await value(page)
+        const where = await along(page, 0.8)
+        await page.touchscreen.tap(...where)
+        await expect(idle(page)).toHaveCount(0)
+        await page.waitForTimeout(300)
+        expect(await value(page)).toBe(before)
+        await page.touchscreen.tap(...where)
+        await expect.poll(() => value(page)).toBeGreaterThan(before + 10_000)
+      })
     })
   })
 

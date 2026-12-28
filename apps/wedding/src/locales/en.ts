@@ -254,6 +254,8 @@ export default {
       speed: '{n}×',
       day: 'Day',
       progress: 'How far through the day',
+      jump: 'Jump to a wedding moment',
+      noMoments: 'No wedding moments on this day',
       back: 'Back to the guestbook',
       notes: {
         show: 'Secret notes',

@@ -253,6 +253,8 @@ export default {
       speed: '{n}倍',
       day: '日期',
       progress: '当天进度',
+      jump: '跳到某个婚礼环节',
+      noMoments: '这一天没有播放过婚礼环节',
       back: '返回留言册',
       notes: {
         show: '悄悄话',

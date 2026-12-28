@@ -12,12 +12,12 @@ import {
   notesOfDay,
   notesOut,
   replayDays,
-  timeAt,
   type Timeline,
   type WallSource,
 } from '@/utilities/guestbook/replay'
 import ConfirmDialog from './ConfirmDialog.vue'
 import ReplayNotes from './ReplayNotes.vue'
+import ReplayTimeline from './ReplayTimeline.vue'
 import WallView from './WallView.vue'
 
 /** A day of the guestbook played back to its owner, on the screen as the guests saw it. */
@@ -43,6 +43,12 @@ const source = shallowRef<WallSource | null>(null)
 
 /** It has played to its end. */
 const over = ref(false)
+/** It was playing as it came to the end, not paused there: going back from it then plays on. */
+let ranOut = false
+/** Where the screen is to be taken at its next frame; asked again before then, the last one wins. */
+let wanted: number | null = null
+/** Counts the jumps, so that the notes show the newest at once. */
+const jumps = ref(0)
 
 /** Whether the secret notes are beside the picture: off each time the replay is opened. */
 const noting = ref(false)
@@ -110,14 +116,25 @@ function start() {
   position.value = 0
   playing.value = true
   over.value = false
+  ranOut = false
+  wanted = null
   run.value++
   source.value = {
     start: player.start,
-    advance(ms) {
+    advance(ms, renew) {
+      if (wanted !== null) {
+        // the model only goes onwards: to go back, a new one is run up to there
+        if (wanted < Math.min(player.advance(0), now.duration)) renew()
+        player.seek(wanted)
+        wanted = null
+      }
       const at = player.advance(playing.value ? ms * speed.value : 0)
       // over: the last of it stays up
       over.value = player.over
-      if (over.value) playing.value = false
+      if (over.value && playing.value) {
+        ranOut = true
+        playing.value = false
+      }
       position.value = Math.min(at, now.duration)
       return at
     },
@@ -161,6 +178,27 @@ watch(
   { immediate: true },
 )
 
+/**
+ * To `to` of the day on the screen, with nothing fetched. Playing and paused stay as they are, and a
+ * replay that ran out plays on from where it is taken back to.
+ */
+function jump(to: number) {
+  if (over.value && to < timeline.value!.duration) {
+    over.value = false
+    if (ranOut) playing.value = true
+    ranOut = false
+  }
+  wanted = to
+  position.value = to
+  jumps.value++
+}
+
+/** A moment picked by name is played from its start. */
+function pickMoment(at: number) {
+  jump(at)
+  playing.value = true
+}
+
 function toggle() {
   // once it is over, play means from the start
   if (over.value) return void load()
@@ -174,20 +212,11 @@ function pickDay(event: Event) {
 
 const dayName = (day: string) =>
   new Date(`${day}T12:00`).toLocaleDateString(locale.value, { dateStyle: 'medium' })
-
-const clock = computed(() =>
-  timeline.value
-    ? new Date(timeAt(timeline.value, position.value)).toLocaleTimeString(locale.value, {
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-    : '',
-)
 </script>
 
 <template>
   <WallView v-if="state === 'ready' && source" :key="run" :source="source">
-    <template #bar="{ meant, fullscreen }">
+    <template #bar="{ meant, fullscreen, hold, hide }">
       <div class="wall-row">
         <button type="button" class="wall-cue replay-play" @click="meant($event) && toggle()">
           {{ t(playing ? 'guestbook.replay.pause' : 'guestbook.replay.play') }}
@@ -239,12 +268,15 @@ const clock = computed(() =>
         >
           <span>{{ t('guestbook.replay.notes.show') }}</span>
         </button>
-        <progress
-          :value="position"
-          :max="timeline!.duration"
-          :aria-label="t('guestbook.replay.progress')"
+        <ReplayTimeline
+          :timeline="timeline!"
+          :position="position"
+          :meant="meant"
+          @jump="jump"
+          @pick="pickMoment"
+          @hold="hold"
+          @hide="hide"
         />
-        <time>{{ clock }}</time>
       </div>
     </template>
     <template v-if="noting" #side>
@@ -254,6 +286,7 @@ const clock = computed(() =>
         :status="notesStatus"
         :avatars="avatars"
         :held="!playing && !over"
+        :jumps="jumps"
         @retry="loadNotes"
       />
     </template>
@@ -311,12 +344,6 @@ option {
   align-items: center;
 }
 
-.replay-progress progress {
-  flex: 1;
-  min-width: 0;
-  accent-color: #fbefe3;
-}
-
 /* as tall as this line to look at, and 44px to touch: the rest of it hangs into the space around */
 .replay-switch {
   flex: none;
@@ -361,12 +388,6 @@ option {
 .replay-switch[aria-pressed='true'] span {
   background: #fbefe3;
   color: #161426;
-}
-
-.replay-progress time {
-  color: #fbefe3;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .replay-state {

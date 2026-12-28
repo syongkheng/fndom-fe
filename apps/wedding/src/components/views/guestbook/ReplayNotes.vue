@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useId } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { GuestbookAvatar, GuestbookReplayNote } from '@/interfaces/Guestbook.model'
 import { prefersStill } from '@/utilities/guestbook/ambient'
@@ -25,6 +25,8 @@ const props = defineProps<{
   avatars: Map<number, GuestbookAvatar>
   /** Still, while the replay is. */
   held: boolean
+  /** Counts the jumps in the replay. */
+  jumps: number
 }>()
 const emit = defineEmits<{ retry: [] }>()
 const { t } = useI18n()
@@ -75,6 +77,21 @@ function drift(now: number) {
   owed = 0
   el.scrollTop = at
 }
+
+/** After a jump the newest shows at once: those skipped over are not drifted through. */
+function showNewest() {
+  const el = scroller.value
+  const newest = el?.querySelector<HTMLElement>('li:last-child')
+  if (!el || !newest) return
+  // the end of the list, or the top of a note too long to be seen whole
+  el.scrollTop = Math.min(newest.offsetTop, el.scrollHeight - el.clientHeight)
+  handUntil = 0
+}
+// once the list is on the screen: it is not shown while it is empty
+watch(
+  () => props.jumps,
+  () => void nextTick(showNewest),
+)
 
 function onKey(event: KeyboardEvent) {
   if (SCROLL_KEYS.includes(event.key)) byHand()

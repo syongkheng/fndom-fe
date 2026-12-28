@@ -209,6 +209,12 @@ function onResize() {
   resizeTimer = setTimeout(relayout, 150)
 }
 
+/** A new model, told from the start of the day again: a replay taken back. The screen stays. */
+function renew() {
+  model = new WallModel(Math.random, true)
+  props.source!.start(model, receive)
+}
+
 function loop(now: number) {
   frame = requestAnimationFrame(loop)
   const elapsed = now - last
@@ -220,7 +226,7 @@ function loop(now: number) {
   const passed = Math.min(elapsed, 250)
   // a replay keeps its own time, and moves the model on itself
   let time = now
-  if (props.source) time = props.source.advance(passed)
+  if (props.source) time = props.source.advance(passed, renew)
   else model.tick(passed)
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.drawImage(backdrop, 0, 0)
@@ -369,10 +375,17 @@ async function keepAwake() {
   }
 }
 
+/** Something in the bar is held: it stays up, however still. */
+let held = false
+function hold(on: boolean) {
+  held = on
+  showControls()
+}
+
 function showControls() {
   controls.value = true
   clearTimeout(controlsTimer)
-  controlsTimer = setTimeout(hideControls, CONTROLS_MS)
+  if (!held) controlsTimer = setTimeout(hideControls, CONTROLS_MS)
 }
 
 function hideControls() {
@@ -446,7 +459,14 @@ onUnmounted(() => {
       role="toolbar"
       :aria-label="t(source ? 'guestbook.replay.controls' : 'guestbook.moments.heading')"
     >
-      <slot v-if="source" name="bar" :meant="meant" :fullscreen="toggleFullscreen" />
+      <slot
+        v-if="source"
+        name="bar"
+        :meant="meant"
+        :fullscreen="toggleFullscreen"
+        :hold="hold"
+        :hide="hideControls"
+      />
       <div v-for="(row, index) in source ? [] : ROWS" :key="index" class="wall-row">
         <button
           v-for="{ command, key: shortcut } in row"

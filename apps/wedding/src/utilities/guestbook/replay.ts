@@ -136,6 +136,14 @@ export function buildTimeline(replay: GuestbookReplay, day: string): Timeline {
   }
 }
 
+/** The moments the day played, earliest first: what a replay can be taken to by name. */
+export const momentsOf = ({ events }: Timeline) =>
+  events.flatMap((event) =>
+    event.kind === 'moment' && isMoment(event.cue)
+      ? [{ cue: event.cue, at: event.at, time: event.time }]
+      : [],
+  )
+
 /** When in the day `position` of the replay is. */
 export function timeAt({ events }: Timeline, position: number): number {
   let i = 0
@@ -169,8 +177,11 @@ export function notesOut(
 export interface WallSource {
   /** Begins on a new model: hands over the picture from before the day. */
   start(model: WallModel, receive: (message: GuestbookWallServerMessage) => void): void
-  /** `ms` of the screen's time pass. Answers the time to draw the picture for. */
-  advance(ms: number): number
+  /**
+   * `ms` of the screen's time pass. Answers the time to draw the picture for. `renew` hands `start` a
+   * new model, for a replay taken back.
+   */
+  advance(ms: number, renew: () => void): number
 }
 
 /** Plays a timeline into a model, as the server and its senders once did into the screen. */
@@ -198,6 +209,16 @@ export function createPlayer(timeline: Timeline) {
   /** At the end, and with nothing still waiting to be said. */
   const over = () => position >= timeline.duration && !model?.busy
 
+  /** On to `to`: what is due by then happens, and the model lives through the time between. */
+  function move(to: number) {
+    const passed = to - position
+    position = to
+    while (next < timeline.events.length && timeline.events[next]!.at <= position) {
+      play(timeline.events[next++]!)
+    }
+    model!.tick(passed)
+  }
+
   return {
     start(on: WallModel, send: (message: GuestbookWallServerMessage) => void) {
       model = on
@@ -210,6 +231,13 @@ export function createPlayer(timeline: Timeline) {
       return over()
     },
     /**
+     * Runs on to `to` with no look in between, as playing up to there would have. Only onwards: to go
+     * back, `start` again on a new model.
+     */
+    seek(to: number) {
+      while (model && position < to) move(Math.min(to, position + STEP_MS))
+    },
+    /**
      * `ms` of the replay pass. Answers how far in it now is: past the end while notes or welcomes
      * from a crowded finish are still having their turn.
      */
@@ -218,12 +246,8 @@ export function createPlayer(timeline: Timeline) {
       while (model && left > 0 && !over()) {
         const toEnd = timeline.duration - position
         const step = Math.min(left, STEP_MS, toEnd > 0 ? toEnd : STEP_MS)
-        position += step
         left -= step
-        while (next < timeline.events.length && timeline.events[next]!.at <= position) {
-          play(timeline.events[next++]!)
-        }
-        model.tick(step)
+        move(position + step)
       }
       return position
     },

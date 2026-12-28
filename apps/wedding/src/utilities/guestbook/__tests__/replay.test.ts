@@ -9,13 +9,15 @@ import {
   busiestDay,
   createPlayer,
   dayOf,
+  momentsOf,
   notesOfDay,
   notesOut,
   QUIET_MS,
   replayDays,
   timeAt,
 } from '../replay'
-import { WallModel } from '../wallModel'
+import { isExtra, WallModel } from '../wallModel'
+import { aisle, floorSpots, frontRow, layoutWorld, walls } from '../world'
 
 /** A time on the wedding day, or `days` after it, in the screen's own time zone. */
 const at = (hour: number, minute = 0, second = 0, days = 0) =>
@@ -266,5 +268,130 @@ describe('the secret notes beside a replay', () => {
     const before = structuredClone(timeline)
     notesOut(own, timeline, player.advance(20_000), false)
     expect(timeline).toEqual(before)
+  })
+})
+
+describe('the moments a replay can be taken to', () => {
+  it('are those the day played, by when, without the lights or a stop', () => {
+    const timeline = buildTimeline(
+      {
+        ...day,
+        moments: [...day.moments, moment('stop', at(20, 1)), moment('confetti', at(20, 2))],
+      },
+      wedding,
+    )
+    const listed = momentsOf(timeline)
+    expect(listed.map(({ cue, time }) => [cue, time])).toEqual([
+      ['march', at(18, 0)],
+      ['cake', at(18, 0, 5)],
+      ['bouquet', at(20, 0)],
+    ])
+    // each where it happens in the replay
+    for (const one of listed) {
+      expect(timeline.events.find((e) => e.time === one.time)!.at).toBe(one.at)
+    }
+  })
+
+  it('are none on a day without any', () => {
+    expect(momentsOf(buildTimeline({ ...day, moments: [] }, wedding))).toEqual([])
+  })
+})
+
+describe('taking a replay to another time', () => {
+  const timeline = buildTimeline(day, wedding)
+  const [, , , , march, cake, bouquet, lights] = timeline.events
+  const layout = layoutWorld(day.tableCount, 1280, 720)
+  const screen = () => {
+    const model = new WallModel()
+    model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
+    return model
+  }
+  const replayed = () => {
+    const player = createPlayer(timeline)
+    const onto = (model: WallModel) => {
+      player.start(model, (m) => model.apply(m))
+      return model
+    }
+    return { player, onto }
+  }
+  /** Played up to there as the screen does it, a frame at a time. */
+  const playedTo = (to: number) => {
+    const { player, onto } = replayed()
+    const model = onto(screen())
+    while (player.advance(0) < to) player.advance(Math.min(33, to - player.advance(0)))
+    return model
+  }
+  const picture = ({ actors, director, messages, bubbles, welcomed }: WallModel) => ({
+    there: [...actors.values()].map((a) => [a.guest.id, a.slot]),
+    messages: [...messages.keys()],
+    up: bubbles.visible.map((b) => b.messageId),
+    welcomed: welcomed?.guest.id,
+    moment: director.moment,
+    catcher: director.catcher,
+    evening: director.evening,
+  })
+  /** The same, but for what the length of a frame may move by. */
+  const expectAlike = (model: WallModel, other: WallModel) => {
+    expect(picture(model)).toEqual(picture(other))
+    expect(Math.abs(model.director.elapsed - other.director.elapsed)).toBeLessThanOrEqual(100)
+    expect(model.director.dusk).toBeCloseTo(other.director.dusk, 0)
+    for (const { guest, position } of model.actors.values()) {
+      // an extra strolls as the dice fall
+      if (isExtra(guest)) continue
+      const there = other.actors.get(guest.id)!.position
+      expect(Math.abs(position.x - there.x)).toBeLessThan(0.03)
+      expect(Math.abs(position.y - there.y)).toBeLessThan(0.03)
+    }
+  }
+  const stops = [march!.at + 3000, cake!.at + 4000, bouquet!.at + 5000, lights!.at + 1000]
+
+  it('gives, jumped onwards, what playing to there gives', () => {
+    const { player, onto } = replayed()
+    const model = onto(screen())
+    for (const to of stops) {
+      player.seek(to)
+      expect(player.advance(0)).toBe(to)
+      expectAlike(model, playedTo(to))
+    }
+    // and it plays on from there
+    player.advance(1000)
+    expectAlike(model, playedTo(stops.at(-1)! + 1000))
+  })
+
+  it('gives, taken back, what playing to there gives, with nothing left of what came after', () => {
+    const { player, onto } = replayed()
+    const first = onto(screen())
+    player.seek(timeline.duration)
+    expect(first.director.evening).toBe(true)
+    for (const to of [...stops].reverse()) {
+      const again = onto(screen())
+      player.seek(to)
+      expectAlike(again, playedTo(to))
+    }
+    const back = onto(screen())
+    player.seek(march!.at + 3000)
+    expect([...back.actors.keys()]).toEqual([1, 9, 2, 3])
+    expect(back.director.evening).toBe(false)
+    player.advance(cake!.at - march!.at - 3000)
+    expect(back.director.moment).toBe('cake')
+  })
+
+  it('lands on a moment with it just begun', () => {
+    for (const { cue, at: start } of momentsOf(timeline)) {
+      const { player, onto } = replayed()
+      const model = onto(screen())
+      player.seek(start)
+      expect(model.director.moment).toBe(cue)
+      expect(model.director.elapsed).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('goes only onwards on the same model', () => {
+    const { player, onto } = replayed()
+    const model = onto(screen())
+    player.seek(cake!.at)
+    player.seek(march!.at)
+    expect(player.advance(0)).toBe(cake!.at)
+    expect(model.director.moment).toBe('cake')
   })
 })
