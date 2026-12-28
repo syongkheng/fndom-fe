@@ -120,11 +120,6 @@ function loadFonts(text: string) {
 function receive(message: GuestbookWallServerMessage) {
   if (message.type === 'report') return reportWhenAsked(message.on, message.lead)
   model.apply(message)
-  // a reset from the couple's phone is written down by the server, which is not told of it again
-  if (message.type === 'cue' && message.cue === 'reset') {
-    seen.resets = model.director.resets
-    actedAt = Date.now()
-  }
   if (message.type === 'snapshot') {
     ready.value = true
     listening = true
@@ -318,18 +313,20 @@ function tell() {
  */
 function run(command: Command): boolean {
   const { director } = model
-  const { moment, serial, waiting } = director
+  const { moment, waiting } = director
   let taken = true
   if (command === 'all') model.playAll()
   else taken = model.press(command)
-  // whatever this takes off the screen, or out of the wait, may have come from the couple's phone
-  const cut = !!moment && (director.moment !== moment || director.serial !== serial)
-  if (cut || (waiting && director.waiting !== waiting) || command === 'reset') hush()
+  const dropped = !!waiting && director.waiting !== waiting && director.moment !== waiting
+  if (dropped || (moment === 'farewell' && director.moment !== 'farewell')) hush()
   sync()
   return taken
 }
 
-/** Guests' phones hear of a moment from the server, which cannot know that the screen has dropped it. */
+/**
+ * Guests' phones hear from the server of what the couple pick, which cannot know that the screen has
+ * dropped one still to come, or cut a goodbye short.
+ */
 function hush() {
   if (!demo.value && !props.source && listening) socket.send({ type: 'hush' })
 }

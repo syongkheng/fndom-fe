@@ -56,8 +56,9 @@ const line = computed<(typeof LINES)[number]>(() => {
   if (waving.value) return 'hiSent'
   if (store.outcome === 'failed') return 'unsent'
   if (store.outcome === 'kept') return 'kept'
-  if (leaving.value) return 'goodbye'
+  // a message asked for on the way out still goes up, so it is still worth looking up for
   if (store.greetWait) return 'shown'
+  if (leaving.value) return 'goodbye'
   return isOpen.value ? 'hello' : 'closed'
 })
 /** Everything that may be said, by either picture. */

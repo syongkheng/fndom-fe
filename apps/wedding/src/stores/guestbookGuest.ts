@@ -101,6 +101,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         me.value.event = { title, tableCount, isOpen, isPaused, wishes }
       } else if (message.type === 'cue') {
         showMoment(message.cue)
+      } else if (message.type === 'hush') {
+        hush()
       } else if (message.type.startsWith('room')) {
         for (const listener of roomListeners) listener(message as RoomMessage)
       }
@@ -155,6 +157,12 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
     moment.value = playing
     if (playing === 'march') arrivesAt = Date.now() + MOMENT_MS.march
     momentTimer = setTimeout(clearMoment, MOMENT_MS[playing])
+  }
+
+  /** The screen has dropped what was still to come: it is not said, nor a goodbye it cut short. */
+  function hush() {
+    clearTimeout(nextTimer)
+    if (moment.value === 'farewell') clearMoment()
   }
 
   function settle(value: typeof outcome.value) {

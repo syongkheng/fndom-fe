@@ -271,26 +271,79 @@ describe("the couple's stage on a wall", () => {
     expect(model.welcomed?.guest.id).toBe(7)
   })
 
-  const bye = { id: 1, guestId: 3, publicText: 'Bye!', createdAt: 1 }
+  /** A note from guest `guestId`, written `ago` ms before now. */
+  const note = (guestId: number, ago = 0) => ({
+    id: guestId,
+    guestId,
+    publicText: 'Bye!',
+    createdAt: Date.now() - ago,
+  })
+  const speaking = (model: WallModel) => model.bubbles.visible.map((b) => b.guestId)
 
-  it('has whoever wrote while the screen was cut off there to say it', () => {
+  it('has whoever wrote since the goodbye there to say it, and nobody who wrote before it', () => {
+    vi.useFakeTimers()
     const { model } = wall()
     farewellOf(model)
-    model.apply({ ...snapshot(6), messages: [bye] })
+    vi.advanceTimersByTime(60_000)
+    // by the server's clock, which need not agree with the screen's
+    const now = 5_000_000
+    const written = (guestId: number, ago: number) => ({ ...note(guestId), createdAt: now - ago })
+    model.apply({ ...snapshot(6), now, messages: [written(3, 30_000), written(5, 90_000)] })
     expect(here(model)).toEqual([3])
     model.tick(100)
-    expect(model.bubbles.visible.map((b) => b.guestId)).toEqual([3])
+    expect(speaking(model)).toEqual([3])
   })
 
-  it('has them there too when the goodbye itself came while it was cut off', () => {
-    const { model } = wall()
+  it('sorts them the same way when the goodbye itself came while it was cut off', () => {
+    for (const ago of [40_000, 5000]) {
+      const { model } = wall()
+      model.press('march')
+      run(model, MOMENT_MS.march)
+      model.apply({ ...snapshot(6), messages: [note(3, 1000), note(5, 100_000)] })
+      model.restore([{ cue: 'farewell', ago }], Date.now(), 120_000)
+      run(model, Math.max(0, MOMENT_MS.farewell - ago) + 100)
+      expect([model.director.stage, here(model)]).toEqual(['gone', [3]])
+      expect(speaking(model)).toEqual([3])
+    }
+  })
+
+  it('keeps everyone on their way when a drop outlasts a goodbye pressed here', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 2, 20, 0))
+    // rehearsed in the morning, and the whole room joined after it
+    const rehearsal: [GuestbookPlayedCue, number][] = [
+      ['march', 7_200_000],
+      ['farewell', 7_100_000],
+      ['reset', 7_000_000],
+    ]
+    const everyone = [1, 2, 3, 4, 5, 6]
+    const { model } = wall(6, rehearsal, everyone)
     model.press('march')
     run(model, MOMENT_MS.march)
-    model.apply({ ...snapshot(6), messages: [bye] })
+    model.press('farewell')
+    run(model, 3000)
+    const recent = rehearsal.map(([cue, ago]) => ({ cue, ago }))
+    model.apply({ ...snapshot(6), recent, newcomers: everyone })
+    model.restore(recent, Date.now(), 3000, everyone)
+    expect(here(model)).toEqual(everyone)
+    run(model, MOMENT_MS.farewell)
+    expect([model.director.stage, here(model)]).toEqual(['gone', []])
+    // nor after it is over
+    model.restore(recent, Date.now(), 40_000, everyone)
+    expect(here(model)).toEqual([])
+  })
+
+  it('sends home again whoever had come back from an earlier goodbye', () => {
+    const { model } = wall()
+    farewellOf(model)
+    model.apply({ type: 'message_added', message: note(2) })
+    model.press('reset')
+    model.press('march')
+    run(model, MOMENT_MS.march)
+    expect(speaking(model)).toEqual([2])
+    // the next one was said elsewhere while this screen was cut off, and is over by now
     model.restore([{ cue: 'farewell', ago: 40_000 }], Date.now(), 60_000)
-    expect([model.director.stage, here(model)]).toEqual(['gone', [3]])
-    model.tick(100)
-    expect(model.bubbles.visible.map((b) => b.guestId)).toEqual([3])
+    expect([model.director.stage, here(model), speaking(model)]).toEqual(['gone', [], []])
   })
 
   it('lets a guest still in the room wave as they go, and do nothing else', () => {

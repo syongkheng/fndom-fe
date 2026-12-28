@@ -208,7 +208,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
 │   │     While a farewell plays, PhoneController greys the arrows and Jump with a goodbye line, and Say hi too unless
 │   │     the room view shows their character still in the room (it tells `farewell`: none / in / out); a wave then
-│   │     is drawn on their way out. With the plain picture only the cue from the couple's phone says one is on.
+│   │     is drawn on their way out. With the plain picture only a `cue` says one is on: the couple's, or the one
+│   │     the server sends when the lead screen starts it itself.
 │   │     On PhoneController a real guest sees the big screen itself (RoomPicture → RoomView, a chunk of its own):
 │   │     a close-up following their character, tap for the whole screen, the couple during a moment, what is said
 │   │     in a strip below. It sends `watch` only while shown and visible; with no screen, its switch off, 12s of
@@ -224,9 +225,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     gives the lead to another screen; one that phones are not following says so beside the switch.
 │   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; kept while offline, never
 │   │     from a demo), for the replay and for a screen opened later, and where the couple are (`stage`), so that
-│   │     the server turns down what must wait. A reset from the couple's phone the server writes down itself, so
-│   │     the screen does not report it; and it says `hush` when something done at the screen takes off a moment
-│   │     that phones may be saying is on. Contract: qindom/docs/guestbook-protocol.md.
+│   │     the server turns down what must wait. A reset from the couple's phone it reports too: the server writes
+│   │     one down as it is asked for, and moves it to when the screen did it. It says `hush` when something done
+│   │     at the screen drops a moment still waiting, or cuts a farewell short; phones then leave that unsaid.
+│   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
 │   │     and clears on sign-out. /guestbook redirects here.
@@ -339,10 +341,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │     to arrive. Farewell (G): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
 │     count), then the couple wave and walk down the carpet, last (22.5–32.5 s). Whoever presses or joins afterwards
 │     walks back in (wallModel.back). A screen opened mid-day takes the stage from the snapshot's `recent`
-│     (wallModel.restore), with the snapshot's `newcomers` (joined since the last farewell) in the room; one back
-│     from a lost line catches up, going no further back than what was last done at it, and whoever wrote meanwhile
-│     walks in to say it. A new day starts 'away'. The phone's welcome card and the landing page's "Try it" keep
-│     the couple.
+│     (wallModel.restore), with the snapshot's `newcomers` (joined since the last farewell, counted only when it
+│     takes that farewell from `recent`) in the room; one back from a lost line catches up, going no further back
+│     than what was last done at it, and whoever wrote meanwhile walks in to say it, unless they wrote before a
+│     goodbye (the snapshot's `now` gives each message's age). A new day starts 'away'. The phone's welcome card
+│     and the landing page's "Try it" keep the couple.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):

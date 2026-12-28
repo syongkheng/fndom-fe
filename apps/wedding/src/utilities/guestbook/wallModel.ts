@@ -87,10 +87,12 @@ export class WallModel {
   private late = new Set<number>()
   /** To walk back in once the farewell is over: the late, and whoever has written meanwhile. */
   private returning = new Set<number>()
-  /** Who wrote while this screen was cut off, by the last snapshot. */
-  private unheard: number[] = []
+  /** Who wrote while this screen was cut off, by the last snapshot, and how long ago then. */
+  private unheard: { guestId: number; ago: number }[] = []
   /** The farewell being followed, by the director's serial; null with none. */
   private farewell: number | null = null
+  /** When the last goodbye this screen knows of began, by its own clock. */
+  private goodbyeAt = -Infinity
   private day = dayOf(Date.now())
   /** Who the arch is greeting, and who it has yet to. */
   welcomed: WallActor | null = null
@@ -157,7 +159,7 @@ export class WallModel {
         const first = !this.loaded
         const { serial, stops, resets } = this.director
         this.setState(message)
-        this.applySnapshot(message.guests, message.messages)
+        this.applySnapshot(message)
         // only as the screen opens: later it knows better than what has reached the server
         if (first && !serial && !stops && !resets && message.recent) {
           this.restore(message.recent, Date.now(), Infinity, message.newcomers)
@@ -241,7 +243,7 @@ export class WallModel {
   /**
    * Finds out from what screens have played today where the day has got to. A screen that was cut off
    * looks only `since` so many ms back, for what it may have missed, and goes on from where it stands.
-   * `newcomers` joined after the last goodbye: they were not there to leave.
+   * `newcomers` joined after the last goodbye in `recent`: they were not there to leave it.
    */
   restore(
     recent: NonNullable<GuestbookWallSnapshot['recent']>,
@@ -255,13 +257,15 @@ export class WallModel {
     let stage: GuestbookStage = whole ? 'away' : director.stage
     /** How long ago a farewell began that nothing has since undone. */
     let farewell = !whole && director.moment === 'farewell' ? director.elapsed : null
+    /** How long ago the last farewell taken from `recent` began. */
+    let goodbye: number | null = null
     for (const { cue, ago } of recent) {
       if (ago > since || dayOf(now - ago) !== today) continue
       if (cue === 'stop') {
         // cut short it leaves them on the stage; a stop after its end changes nothing
         if (farewell !== null && farewell - ago < MOMENT_MS.farewell) farewell = null
       } else if (cue === 'reset') [stage, farewell] = ['away', null]
-      else if (cue === 'farewell') [stage, farewell] = ['here', ago]
+      else if (cue === 'farewell') [stage, farewell, goodbye] = ['here', ago, ago]
       else if ((MOMENTS as readonly string[]).includes(cue)) [stage, farewell] = ['here', null]
     }
     if (farewell !== null && farewell < MOMENT_MS.farewell) director.resume('farewell', farewell)
@@ -273,23 +277,29 @@ export class WallModel {
     }
     director.dusk = director.dark ? 1 : 0
     this.follow()
-    for (const id of newcomers) {
-      const actor = this.actors.get(id)
-      if (!actor || isExtra(actor.guest)) continue
-      // caught up with a goodbye still playing: they come in after it, like any who arrive during one
-      if (director.moment === 'farewell') this.late.add(id)
-      this.comeBack(id)
+    if (goodbye !== null) {
+      this.goodbyeAt = now - goodbye
+      // only with that goodbye taken: counted from one already known, or long undone, they are not new
+      for (const id of newcomers) {
+        const actor = this.actors.get(id)
+        if (!actor || isExtra(actor.guest)) continue
+        // caught up with a goodbye still playing: they come in after it, like any who arrive during one
+        if (director.moment === 'farewell') this.late.add(id)
+        this.comeBack(id)
+      }
     }
-    for (const id of this.unheard) this.comeBack(id)
+    this.welcomeWriters()
   }
 
   /** Keeps up with the director: who stays out of a farewell, and who walks back in after it. */
   private follow(): void {
     const { moment, serial, stage } = this.director
+    // who has walked back in matters only while everyone is gone; the next goodbye takes them too
+    if (stage !== 'gone') this.back.clear()
     if (moment === 'farewell') {
       if (this.farewell === serial) return
       this.farewell = serial
-      this.back.clear()
+      this.goodbyeAt = Date.now() - this.director.elapsed
       this.arrivals = []
       this.welcomed = null
       return
@@ -308,9 +318,12 @@ export class WallModel {
     }
     this.late.clear()
     this.returning.clear()
-    if (stage === 'gone') {
-      this.bubbles.retain([...this.messages.values()].filter((m) => this.present(m.guestId)))
-    }
+    if (stage === 'gone') this.dropNotesOfTheGone()
+  }
+
+  /** What those who have gone home wrote is not said, nor does it hold a place from what is. */
+  private dropNotesOfTheGone(): void {
+    this.bubbles.retain([...this.messages.values()].filter((m) => this.present(m.guestId)))
   }
 
   /** Walks in from the arch, with an arrow for a guest to find themselves by. */
@@ -340,7 +353,7 @@ export class WallModel {
     this.state = { title, tableCount, isOpen, isPaused }
   }
 
-  private applySnapshot(guests: GuestbookGuest[], messages: GuestbookWallMessage[]): void {
+  private applySnapshot({ guests, messages, now = Date.now() }: GuestbookWallSnapshot): void {
     const ids = new Set(guests.map((g) => g.id))
     for (const id of this.actors.keys()) if (!ids.has(id)) this.actors.delete(id)
     for (const guest of guests) this.upsertGuest(guest)
@@ -348,12 +361,24 @@ export class WallModel {
     const fresh = messages.filter((m) => !this.messages.has(m.id))
     this.messages = new Map(messages.map((m) => [m.id, m]))
     this.bubbles.retain(messages)
-    // after a reconnect, show what was missed, its writer there to say it; on first load the old
-    // messages take turns instead. `restore` calls them back again, should it find they have left
-    this.unheard = this.loaded ? fresh.map((m) => m.guestId) : []
+    // after a reconnect, show what was missed; on first load the old messages take turns instead.
+    // `restore` looks at the writers again, should it find there has been a goodbye
+    this.unheard = this.loaded
+      ? fresh.map(({ guestId, createdAt }) => ({ guestId, ago: now - createdAt }))
+      : []
     if (this.loaded) for (const m of fresh) this.bubbles.push(m)
-    for (const id of this.unheard) this.comeBack(id)
+    this.welcomeWriters()
     this.loaded = true
+  }
+
+  /**
+   * Whoever wrote while the screen was cut off is there to say it. Not if they wrote before a goodbye:
+   * they went home with everyone else.
+   */
+  private welcomeWriters(): void {
+    const goodbye = Date.now() - this.goodbyeAt
+    for (const { guestId, ago } of this.unheard) if (ago <= goodbye) this.comeBack(guestId)
+    if (this.director.stage === 'gone') this.dropNotesOfTheGone()
   }
 
   private upsertGuest(guest: GuestbookGuest): void {

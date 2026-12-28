@@ -158,7 +158,7 @@ describe('WallView', () => {
     wrapper.unmount()
   })
 
-  it("does not tell the server of a reset it sent itself, only of the screen's own", async () => {
+  it('says when it carries out a reset the couple picked, which the server has written down', async () => {
     const wrapper = await wall('#key')
     server.send(arrived)
     const told = () => server.heard.filter((frame) => ['played', 'stage'].includes(`${frame.type}`))
@@ -167,11 +167,12 @@ describe('WallView', () => {
     expect(told()).toEqual([
       { type: 'stage', stage: 'here' },
       { type: 'stage', stage: 'away' },
+      { type: 'played', cue: 'reset', ago: 0 },
     ])
     wrapper.unmount()
   })
 
-  it('has phones stop announcing what is taken off at the screen itself', async () => {
+  it('has phones drop what the screen itself drops, and only that', async () => {
     const wrapper = await wall('#key')
     server.send(snapshot)
     const hushes = () => server.heard.filter((frame) => frame.type === 'hush').length
@@ -179,26 +180,32 @@ describe('WallView', () => {
 
     // what the couple's phone does the other phones hear of from the server
     asked('march', 'toast', 'stop', 'march', 'reset')
-    // and the lights, or a stop with nothing playing, take nothing off
+    // and a moment on the screen may be stopped or replaced: nothing was still to come
     await press('l')
     await press('s')
-    expect(hushes()).toBe(0)
-
     asked('march')
-    await press('s')
-    expect(hushes()).toBe(1)
-    // a moment waiting for the couple to arrive, pushed aside by another
-    asked('march', 'toast')
-    await press('2')
-    expect(hushes()).toBe(2)
-    // asked for again, nothing changes
-    await press('2')
-    expect(hushes()).toBe(2)
-    // one playing, cut short by another
+    await press('1')
     await press('s')
     asked('toast')
+    await press('4')
     await press('3')
-    expect(hushes()).toBe(4)
+    expect(hushes()).toBe(0)
+
+    // a moment waiting for the couple to arrive, asked for again: nothing changes
+    asked('march', 'toast')
+    await press('4')
+    expect(hushes()).toBe(0)
+    // pushed aside by another, then taken off with the march-in
+    await press('2')
+    expect(hushes()).toBe(1)
+    await press('s')
+    expect(hushes()).toBe(2)
+    // and a goodbye cut short, which the phones say for as long as it lasts
+    await press('g')
+    await press('g')
+    expect(hushes()).toBe(2)
+    await press('s')
+    expect(hushes()).toBe(3)
     wrapper.unmount()
   })
 

@@ -84,6 +84,21 @@ describe('PhoneController', () => {
     wrapper.unmount()
   })
 
+  it('still says to look up for a message asked for on the way out', async () => {
+    const store = seated()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const wrapper = mount(PhoneController, { global: { plugins: [i18n] } })
+    const said = () => wrapper.get('[role="status"]').text()
+    store.moment = 'farewell'
+    store.greetWait = 15
+    await nextTick()
+    expect(said()).toContain('Look up!')
+    store.greetWait = 0
+    await nextTick()
+    expect(said()).toContain('Goodbye!')
+    wrapper.unmount()
+  })
+
   it('says goodbye where it would greet, when there is no picture to say it in', async () => {
     const store = seated()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)

@@ -315,4 +315,28 @@ describe('guestbook guest store', () => {
     }
     vi.useRealTimers()
   })
+
+  it('takes only what has yet to be said, and a goodbye, off a hush from the screen', async () => {
+    vi.useFakeTimers()
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+
+    wire.receive({ type: 'cue', cue: 'march' })
+    wire.receive({ type: 'cue', cue: 'toast' })
+    wire.receive({ type: 'hush' })
+    // the couple still walk
+    expect(store.moment).toBe('march')
+    vi.advanceTimersByTime(MOMENT_MS.march + GAP_MS)
+    expect(store.moment).toBeNull()
+
+    wire.receive({ type: 'cue', cue: 'kiss' })
+    wire.receive({ type: 'hush' })
+    expect(store.moment).toBe('kiss')
+    wire.receive({ type: 'cue', cue: 'farewell' })
+    wire.receive({ type: 'hush' })
+    expect(store.moment).toBeNull()
+    vi.useRealTimers()
+  })
 })

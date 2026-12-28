@@ -95,6 +95,8 @@ export interface GuestbookWallSnapshot extends GuestbookState {
   recent?: { cue: GuestbookPlayedCue; ago: number }[]
   /** Those who have joined since the last farewell in `recent` began. Absent from an older server. */
   newcomers?: number[]
+  /** The server's clock as it made this, to tell how long ago a message was. Absent from an older one. */
+  now?: number
 }
 
 /** What a guestbook keeps of its days, for playing one back to its owner. */
@@ -189,6 +191,7 @@ export type GuestbookPhoneServerMessage =
   | { type: 'ready'; isPaused: boolean }
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'cue'; cue: GuestbookCue }
+  | { type: 'hush' }
   | RoomMessage
 
 /** One of the owner's guestbooks, as listed. */
