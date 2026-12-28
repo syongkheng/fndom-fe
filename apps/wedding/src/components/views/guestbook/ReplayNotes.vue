@@ -147,6 +147,13 @@ onUnmounted(() => cancelAnimationFrame(frame))
   container-type: inline-size;
 }
 
+/* below the picture the notes have the screen's whole width: sized as the bubbles are */
+@media (orientation: portrait) {
+  .replay-notes {
+    font-size: clamp(1rem, min(2.1vh, 1.9vw), 3rem);
+  }
+}
+
 h2 {
   margin: 0;
   color: #ffd65a;
@@ -220,22 +227,25 @@ ul {
   flex: none;
 }
 
-/* a slim column keeps its width for the words; a wide one, on a larger screen, has room for more of them */
+/* a slim column keeps its width for the words */
 @container (max-width: 18rem) {
   .note-who {
     --u: 1;
   }
 }
 
-@container (min-width: 36rem) {
-  .note-who {
-    --u: 3;
+/* larger characters only on a large screen, where the words are larger too */
+@media (min-width: 1600px) and (min-height: 900px) {
+  @container (min-width: 36rem) {
+    .note-who {
+      --u: 3;
+    }
   }
-}
 
-@container (min-width: 52rem) {
-  .note-who {
-    --u: 4;
+  @container (min-width: 52rem) {
+    .note-who {
+      --u: 4;
+    }
   }
 }
 
