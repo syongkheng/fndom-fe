@@ -1263,6 +1263,24 @@ test.describe('owner', () => {
     await read.click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Email me a code' }).click()
+    const cells = page.getByRole('dialog').locator('.otp-cell')
+    await expect(cells).toHaveCount(6)
+    // once the dialog has finished growing in
+    await expect
+      .poll(async () =>
+        Math.min(
+          ...(await cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))),
+        ),
+      )
+      .toBeGreaterThanOrEqual(44)
+    const spills = await cells.evaluateAll((els) => {
+      const body = els[0]!.closest('.el-dialog')!
+      return [
+        body.scrollWidth - body.clientWidth,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ]
+    })
+    expect(spills).toEqual([0, 0])
     await shot(page, 'unlock-320x568')
     await page.keyboard.press('Escape')
     await page.locator('section.replay').evaluate((el) => el.scrollIntoView())
@@ -1284,6 +1302,17 @@ test.describe('owner', () => {
     await shot(page, 'manage-helper', true)
     await page.goto('/guestbook/5/replay')
     await expect(page.getByRole('button', { name: 'Secret notes' })).toHaveCount(0)
+  })
+
+  test('warns a couple who did not create it that a new email shuts them out', async ({ page }) => {
+    await stubOwner(page, 1, [], { isCreator: false })
+    await page.goto('/guestbook/5')
+    await page.getByRole('button', { name: 'Change the couple’s email' }).click()
+    // a note has arrived, so they prove themselves first
+    await enterCode(page)
+    await page.getByRole('textbox', { name: 'New email for the couple' }).fill('new@example.com')
+    await page.locator('section.couple').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog')).toContainText('You will lose access to this guestbook.')
   })
 
   test('lets only the creator delete the guestbook', async ({ page }) => {

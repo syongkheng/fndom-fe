@@ -200,6 +200,7 @@ export default {
       empty: '哎呀，还没写字呢。',
       long: '有点太长了，可以写短一点吗？',
       failed: '没有送出，请再试一次。',
+      noteUnavailable: '悄悄话暂时无法使用，请稍后再试。',
       closed: '留言册已停止接收祝福。',
       none: '您的祝福都送出啦，谢谢！',
       noteTitle: '给新人留句悄悄话？',
@@ -415,6 +416,7 @@ export default {
       },
     },
     couple: {
+      confirmLeave: '更改后，您将无法再进入这本留言册。',
       heading: '悄悄话',
       reader: '只有邮箱为 {email} 的账户可以阅读。',
       you: '也就是您。',

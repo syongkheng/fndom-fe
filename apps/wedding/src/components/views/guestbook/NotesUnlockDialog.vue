@@ -104,6 +104,15 @@ watch(
   },
   { immediate: true },
 )
+// a code is used up by unlocking, here or in another of these: once locked again, ask anew
+watch(
+  () => store.unlockedFor(props.eventId),
+  (unlocked) => {
+    if (!unlocked) return
+    sent.value = false
+    resendAt.value = 0
+  },
+)
 watch(
   () => props.eventId,
   () => {
@@ -116,6 +125,7 @@ onUnmounted(() => clearInterval(clock))
 
 <template>
   <el-dialog
+    class="unlock-dialog"
     :model-value="open"
     :title="t('guestbook.unlock.title')"
     width="min(420px, 92vw)"
@@ -194,12 +204,22 @@ p {
   color: var(--color-danger);
 }
 
-/* six cells must fit a 320px phone */
+/* six 44px cells must fit a 320px phone */
 .unlock :deep(.otp-row) {
-  gap: 8px;
+  gap: 4px;
 }
 
 .unlock :deep(.otp-cell) {
-  min-width: 0;
+  flex: none;
+}
+</style>
+
+<!-- the dialog is outside this component's own elements -->
+<style>
+@media (max-width: 360px) {
+  .el-dialog.unlock-dialog {
+    --el-dialog-width: calc(100vw - 16px) !important;
+    --el-dialog-padding-primary: 8px;
+  }
 }
 </style>

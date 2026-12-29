@@ -29,6 +29,17 @@ const confirming = ref(false)
 const unlocking = ref(false)
 const saving = ref(false)
 
+/** A couple who did not make the guestbook reach it by their email alone. */
+const question = computed(() => {
+  const typed = email.value.trim()
+  const asked = t('guestbook.couple.confirm', { email: typed })
+  const leaving =
+    event.value.isCouple &&
+    event.value.isCreator === false &&
+    typed.toLowerCase() !== event.value.coupleEmail.toLowerCase()
+  return leaving ? `${asked} ${t('guestbook.couple.confirmLeave')}` : asked
+})
+
 function edit() {
   // after the first note the couple prove themselves before changing it
   if (hasHadNote.value && !store.unlockedFor(event.value.id)) unlocking.value = true
@@ -106,7 +117,7 @@ watch(() => event.value.id, cancel)
 
     <ConfirmDialog
       :open="confirming"
-      :message="t('guestbook.couple.confirm', { email: email.trim() })"
+      :message="question"
       @confirm="save"
       @cancel="confirming = false"
     />

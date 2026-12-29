@@ -201,6 +201,7 @@ export default {
       empty: 'Oops, nothing is written yet.',
       long: 'That is a little too long. Could you make it shorter?',
       failed: 'That was not sent. Please try again.',
+      noteUnavailable: 'Secret notes are unavailable just now. Please try again later.',
       closed: 'The guestbook is closed to new messages.',
       none: 'You have sent all your messages. Thank you!',
       noteTitle: 'A secret note for the couple?',
@@ -417,6 +418,7 @@ export default {
       },
     },
     couple: {
+      confirmLeave: 'You will lose access to this guestbook.',
       heading: 'Secret notes',
       reader: 'Only the account with the email {email} can read them.',
       you: 'That is you.',

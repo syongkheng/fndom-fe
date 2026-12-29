@@ -68,7 +68,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** A message is on its way, whether or not they have left its form meanwhile. */
   const sending = ref(false)
   /** What became of it: up on the wall, kept as a secret, or not sent after all. */
-  const outcome = ref<'shown' | 'kept' | 'failed' | null>(null)
+  const outcome = ref<'shown' | 'kept' | 'failed' | 'noteUnavailable' | null>(null)
   let outcomeTimer: ReturnType<typeof setTimeout> | undefined
 
   /** The phone's view of the big screen is on, and who draws it. */
@@ -328,7 +328,8 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
       return true
     } catch (error) {
       // unless they had been removed, and are starting over
-      if (!(await handleRemoved(error))) settle('failed')
+      if (!(await handleRemoved(error)))
+        settle(failureOf(error).code === 'notes_unavailable' ? 'noteUnavailable' : 'failed')
       return false
     } finally {
       sending.value = false

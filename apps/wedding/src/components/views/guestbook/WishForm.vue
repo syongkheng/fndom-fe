@@ -102,13 +102,13 @@ onMounted(() => {
 })
 onUnmounted(() => clearTimeout(announcing))
 
-const problem = ref<'empty' | 'long' | 'failed' | ''>('')
+const problem = ref<'empty' | 'long' | 'failed' | 'noteUnavailable' | ''>('')
 watch([choice, draft], () => (problem.value = ''))
 // the answer may be to a message sent from here before they left and came back
 watch(
   () => store.outcome,
   (outcome) => {
-    if (outcome === 'failed') problem.value = 'failed'
+    if (outcome === 'failed' || outcome === 'noteUnavailable') problem.value = outcome
     // on the next screen the character says what became of it
     else if (outcome) emit('done')
   },

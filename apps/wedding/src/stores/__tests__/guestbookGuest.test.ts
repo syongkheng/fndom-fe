@@ -166,6 +166,20 @@ describe('guestbook guest store', () => {
     store.disconnect()
   })
 
+  it('says so when secret notes are unavailable', async () => {
+    store_({ 5: session('tok') })
+    get.mockReturnValue(ok(me()))
+    const store = useGuestbookGuestStore()
+    await store.load('join')
+    post.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 503, data: { data: { code: 'notes_unavailable' } } },
+    })
+    expect(await store.sendMessage('Between us', true)).toBe(false)
+    expect(store.outcome).toBe('noteUnavailable')
+    store.disconnect()
+  })
+
   it('counts secret notes apart, where the server does', async () => {
     store_({ 5: session('tok') })
     get.mockReturnValue(ok(me()))
