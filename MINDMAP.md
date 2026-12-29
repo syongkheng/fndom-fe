@@ -224,6 +224,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
 │   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
 │   │     gives the lead to another screen; one that phones are not following says so beside the switch.
+│   │     H, or its button, keeps the toolbar off the screen until H again (StorageKey.GUESTBOOK_BAR_OFF).
 │   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; numbered and kept until
 │   │     the server's `ack`, never from a demo), for the replay and for a screen opened or reconnected later (what
 │   │     any open screen plays counts for the day), and where the couple are (`stage`), so that
