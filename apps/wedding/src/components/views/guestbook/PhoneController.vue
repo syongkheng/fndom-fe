@@ -54,7 +54,7 @@ const line = computed<(typeof LINES)[number]>(() => {
   if (store.me?.event.isPaused) return 'paused'
   if (store.connection !== 'open') return 'reconnecting'
   if (waving.value) return 'hiSent'
-  if (store.outcome === 'failed') return 'unsent'
+  if (store.outcome === 'failed' || store.outcome === 'noteUnavailable') return 'unsent'
   if (store.outcome === 'kept') return 'kept'
   // a message asked for on the way out still goes up, so it is still worth looking up for
   if (store.greetWait) return 'shown'

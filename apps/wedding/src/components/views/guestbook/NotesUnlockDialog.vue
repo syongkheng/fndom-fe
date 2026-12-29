@@ -108,7 +108,8 @@ watch(
 watch(
   () => store.unlockedFor(props.eventId),
   (unlocked) => {
-    if (!unlocked) return
+    // at the lock, not the unlock: the dialog is still up while the notes load
+    if (unlocked) return
     sent.value = false
     resendAt.value = 0
   },
