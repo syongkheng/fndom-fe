@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { isAxiosError } from 'axios'
 import type { GuestbookReplay, GuestbookReplayNote } from '@/interfaces/Guestbook.model'
+import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import {
   buildTimeline,
@@ -16,6 +17,7 @@ import {
   type WallSource,
 } from '@/utilities/guestbook/replay'
 import ConfirmDialog from './ConfirmDialog.vue'
+import NotesUnlockDialog from './NotesUnlockDialog.vue'
 import ReplayNotes from './ReplayNotes.vue'
 import ReplayTimeline from './ReplayTimeline.vue'
 import WallView from './WallView.vue'
@@ -26,6 +28,7 @@ const SPEEDS = [1, 2, 4]
 const route = useRoute()
 const { t, locale } = useI18n()
 const store = useGuestbookAdminStore()
+const auth = useAuthenticationStore()
 const id = computed(() => Number(route.params.id))
 
 const state = ref<'loading' | 'failed' | 'empty' | 'ready'>('loading')
@@ -57,6 +60,8 @@ const jumps = ref(0)
 const noting = ref(false)
 /** The question before they first show: anyone who can see this screen can read them. */
 const asking = ref(false)
+/** Waiting for the couple's code. */
+const unlocking = ref(false)
 /** Once answered yes it is not asked again, until another guestbook is opened. */
 let agreed = false
 const notes = shallowRef<GuestbookReplayNote[]>([])
@@ -93,19 +98,43 @@ async function loadNotes() {
 function showNotes(on: boolean) {
   noting.value = on
   asking.value = false
+  unlocking.value = false
   if (on) void loadNotes()
   else clearNotes()
 }
 
 function toggleNotes() {
   if (noting.value) showNotes(false)
-  else if (agreed) showNotes(true)
+  else if (!store.unlockedFor(id.value)) unlocking.value = true
+  else ask()
+}
+
+function ask() {
+  unlocking.value = false
+  if (agreed) showNotes(true)
   else asking.value = true
 }
 
 function agree() {
   agreed = true
   showNotes(true)
+}
+
+// locked: the notes come off the screen. Where that is for want of a sign-in, their place says so
+watch(
+  () => store.unlockedFor(id.value),
+  (unlocked) => {
+    if (unlocked || !noting.value) return
+    if (!store.expired && auth.isAuthenticated) return showNotes(false)
+    clearNotes()
+    notesStatus.value = 'signedOut'
+  },
+)
+
+function retryNotes() {
+  if (!auth.isAuthenticated || store.unlockedFor(id.value)) return void loadNotes()
+  showNotes(false)
+  unlocking.value = true
 }
 
 const dayNotes = computed(() => (timeline.value ? notesOfDay(notes.value, timeline.value.day) : []))
@@ -255,6 +284,7 @@ const dayName = (day: string) =>
       <div class="wall-row replay-progress">
         <!-- in this line it makes the bar no taller, which lies over the couple's way in -->
         <button
+          v-if="replay?.isCouple"
           type="button"
           class="replay-switch"
           :aria-pressed="noting"
@@ -322,7 +352,7 @@ const dayName = (day: string) =>
         :avatars="avatars"
         :held="!playing && !over"
         :jumps="jumps"
-        @retry="loadNotes"
+        @retry="retryNotes"
       />
     </template>
   </WallView>
@@ -350,6 +380,7 @@ const dayName = (day: string) =>
     @confirm="agree"
     @cancel="asking = false"
   />
+  <NotesUnlockDialog :open="unlocking" :event-id="id" @unlocked="ask" @close="unlocking = false" />
 </template>
 
 <style scoped>

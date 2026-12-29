@@ -110,14 +110,18 @@ export interface GuestbookReplay {
   /** What the screen may show: never a secret note. */
   messages: GuestbookWallMessage[]
   moments: { cue: GuestbookPlayedCue; catcherId: number | null; createdAt: number }[]
+  /** This account may unlock the secret notes to show beside it. */
+  isCouple?: boolean
 }
 
-/** A secret note the owner may show beside a replay. It never goes to the screen itself. */
+/** A secret note the couple may show beside a replay. It never goes to the screen itself. */
 export interface GuestbookReplayNote {
   id: number
   guestId: number
   nickname: string
   text: string
+  /** It cannot be opened: `text` is ''. */
+  unreadable?: boolean
   createdAt: number
 }
 
@@ -206,11 +210,20 @@ export interface GuestbookSummary extends GuestbookState {
   extraCount?: number
   messageCount: number
   createdAt: number
+  /** False where this account is the couple and someone else made it. */
+  isCreator?: boolean
 }
 
 export interface GuestbookAdminEvent extends GuestbookSummary {
   joinToken: string
   wallKey: string
+  /** This account's email is the couple's: it may unlock the secret notes. */
+  isCouple: boolean
+  /** Whole for the couple, masked for anyone else. */
+  coupleEmail: string
+  canChangeCoupleEmail: boolean
+  /** A secret note has arrived at some time: changing the email then takes an unlock. */
+  hasHadSecretNote: boolean
 }
 
 export interface GuestbookAdminGuest extends GuestbookGuest {
@@ -223,7 +236,11 @@ export interface GuestbookAdminMessage {
   guestId: number
   nickname: string
   publicText: string | null
+  /** Only while the couple have the notes unlocked. */
   privateText: string | null
+  hasPrivateText: boolean
+  /** Unlocked, but this one cannot be opened. */
+  noteUnreadable?: boolean
   isHidden: boolean
   createdAt: number
 }

@@ -12,6 +12,7 @@ import GuestbookListView from '../GuestbookListView.vue'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { useLayoutStateStore } from '@shared/stores/layoutState'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 
 const t = (key: string) => i18n.global.t(key)
 
@@ -139,5 +140,51 @@ describe('GuestbookListView', () => {
   it('has no back button: this is the site’s home page', async () => {
     useAuthenticationStore().isAuthenticated = true
     expect((await open()).find('.page-back').exists()).toBe(false)
+  })
+
+  it('creates only with the couple’s email and a ticked consent', async () => {
+    useAuthenticationStore().isAuthenticated = true
+    http.post.mockReset().mockResolvedValue({ data: { data: { id: 9 } } })
+    const page = await open()
+    const submit = async () => {
+      await page.get('form').trigger('submit')
+      await flushPromises()
+    }
+    await page.get('form input').setValue('Ours')
+    const consent = page.get<HTMLInputElement>('.consent-box')
+    expect(consent.element.checked).toBe(false)
+
+    await submit()
+    expect(page.text()).toContain(t('guestbook.admin.coupleEmailNeeded'))
+    expect(page.text()).toContain(t('consent.required'))
+    expect(http.post).not.toHaveBeenCalled()
+
+    await page.get('input[type="email"]').setValue('  couple@example.com ')
+    await submit()
+    expect(http.post).not.toHaveBeenCalled()
+
+    await consent.setValue(true)
+    await submit()
+    expect(http.post).toHaveBeenCalledWith('/guestbook/admin/events', {
+      title: 'Ours',
+      tableCount: 10,
+      consentVersion: PRIVACY_POLICY_VERSION,
+      isCouple: false,
+      coupleEmail: 'couple@example.com',
+    })
+  })
+
+  it('asks no email of the couple themselves', async () => {
+    useAuthenticationStore().isAuthenticated = true
+    http.post.mockReset().mockResolvedValue({ data: { data: { id: 9 } } })
+    const page = await open()
+    await page.get('form input').setValue('Ours')
+    await page.get('.new-check input').setValue(true)
+    expect(page.find('input[type="email"]').exists()).toBe(false)
+    await page.get('.consent-box').setValue(true)
+    await page.get('form').trigger('submit')
+    await flushPromises()
+    expect(http.post.mock.calls[0]![1]).toMatchObject({ isCouple: true })
+    expect(http.post.mock.calls[0]![1]).not.toHaveProperty('coupleEmail')
   })
 })

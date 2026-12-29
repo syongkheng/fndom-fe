@@ -234,26 +234,32 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
-│   │     and clears on sign-out. /guestbook redirects here.
-│   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
+│   │     and clears on sign-out. /guestbook redirects here. Creating takes "I'm one of the couple" or the
+│   │     couple's email, and a ConsentCheckbox; books with `isCreator: false` don't count towards the cap.
+│   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — creator or couple (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
 │   │     POST /guestbook/admin/events/:id/cue; `refused` while the couple are away, said in a toast; "Reset the
 │   │     stage" set apart, kept by the server even with no screen open), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
 │   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), "Replay the day"
-│   │     (→ /guestbook/:id/replay), ModerationList (CSV; secret notes stay covered until asked for, one by one, as
-│   │     the page may be projected; re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears
-│   │     the page), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the phones: ready-made
+│   │     (→ /guestbook/:id/replay), ModerationList (CSV; only the couple's account (`event.isCouple`) is offered
+│   │     secret notes: NotesUnlockDialog emails a code, the store keeps the 30-minute unlock in memory and sends
+│   │     it as X-Guestbook-Unlock (also kept by the replay; "Lock now", expiry, sign-out and 401 take the notes
+│   │     down); they stay covered until asked for, one by one, as the page may be projected; others read
+│   │     "Only the couple can read it"; the CSV has notes only while unlocked; re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears
+│   │     the page), CoupleAccess (whose email reads the notes, masked for others; change it:
+│   │     POST …/couple-email, greyed once a note has arrived unless this is the couple), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the phones: ready-made
 │   │     ones or their own with an icon; POST event `wishes`, null = the standard six, confirmed first if it drops
 │   │     their own words; it and the replay are hidden when the server sends no `wishes`),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
-│   │     outside, `qrcode`), delete.
+│   │     outside, `qrcode`), delete (creator only, else greyed).
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (shared composables/useBareRoute). Join token is redacted from analytics (shared utilities/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
 │     policy without chrome, for guests.
-│   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — owner only (authGuard),
+│   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — creator or couple (authGuard),
 │   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
-│   │     its `bar` slot holds one line with the "Secret notes" switch and ReplayTimeline, and under it
+│   │     its `bar` slot holds one line with the "Secret notes" switch (couple only, behind the same
+│   │     emailed code) and ReplayTimeline, and under it
 │   │     play/pause, restart, 1/2/4×, day. The two share a line so that the bar, which lies over the couple's
 │   │     way in, is no taller for them; it is on top so that their 44px to touch reach up past the bar, not
 │   │     off the screen's foot.
@@ -378,9 +384,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── guestbookGuest.ts   — (wedding) guest phone: phases (join/live/closed/invalid), one stored session
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
-│   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
+│   ├── guestbookAdmin.ts   — (wedding) creator/couple: guestbook list, create/delete, the notes unlock, the one on screen (guests, messages,
 │   │         extras, message choices, rotate links, CSV export built by the server), and the replay's data and
-│   │         secret notes (a 401 clears what is on screen).
+│   │         secret notes (a 401 clears what is on screen; site.ts `onAuthChange` locks on sign-out).
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)
@@ -597,7 +603,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── PRIVACY CONSENT (packages/shared/src/components/privacy/; version in constants/Privacy.ts)
 │   ├── ConsentCheckbox.vue — unticked; link to the policy (`path`: /guestbook/privacy for guests, else /privacy)
 │   │     in a new tab; the form's button stays enabled and sets `error` when pressed without a tick.
-│   ├── Used in three places only: LoginView's register step, the guest's NameForm, ContactForm beside Send.
+│   ├── Used in four places only: LoginView's register step, the guest's NameForm, ContactForm beside Send,
+│   │     the wedding's create-guestbook form.
 │   │     Each sends `consentVersion`. The budget SetupGuide states it in one line (no box).
 │   ├── ConsentDialog.vue (App.vue, not on bare pages) — asks an account once when a session answer says
 │   │     `consented: false` (POST ApiRoute.AUTHENTICATE.CONSENT), or sign out. Absent field (older server) =

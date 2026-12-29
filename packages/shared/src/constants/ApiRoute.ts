@@ -101,6 +101,9 @@ export const ApiRoute = {
       EXPORT: (id: number) => `/guestbook/admin/events/${id}/export`,
       REPLAY: (id: number) => `/guestbook/admin/events/${id}/replay`,
       REPLAY_NOTES: (id: number) => `/guestbook/admin/events/${id}/replay/notes`,
+      COUPLE_EMAIL: (id: number) => `/guestbook/admin/events/${id}/couple-email`,
+      NOTES_CODE: (id: number) => `/guestbook/admin/events/${id}/notes/code`,
+      NOTES_UNLOCK: (id: number) => `/guestbook/admin/events/${id}/notes/unlock`,
     },
   },
   APPLEPAY: {

@@ -5,6 +5,7 @@ import EmptyState from '@shared/components/common/EmptyState.vue'
 import { useToast } from '@shared/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import ConfirmDialog from './ConfirmDialog.vue'
+import NotesUnlockDialog from './NotesUnlockDialog.vue'
 
 const REFRESH_MS = 10_000
 
@@ -13,7 +14,13 @@ const toast = useToast()
 const store = useGuestbookAdminStore()
 
 const tab = ref('messages')
-const pending = ref<{ kind: 'message' | 'guest'; id: number; name: string } | null>(null)
+const pending = ref<{
+  kind: 'message' | 'guest'
+  id: number
+  name: string
+  /** A secret note goes with it, which the question says. */
+  note: boolean
+} | null>(null)
 
 const tabs = computed(() => [
   {
@@ -24,11 +31,35 @@ const tabs = computed(() => [
 ])
 const newestFirst = computed(() => [...store.messages].reverse())
 
-/** The notes the owner has asked to read. The rest stay covered: this page may be up on a screen. */
+/** Only the couple's account is offered the notes; the server holds to that. */
+const isCouple = computed(() => !!store.event?.isCouple)
+const unlocked = computed(() => !!store.event && store.unlockedFor(store.event.id))
+
+/** The notes the couple have asked to read. The rest stay covered: this page may be up on a screen. */
 const reading = ref(new Set<number>())
+/** The note whose reading is waiting for a code. */
+const unlocking = ref<number | null>(null)
 function toggleNote(id: number) {
-  if (!reading.value.delete(id)) reading.value.add(id)
+  if (!unlocked.value) unlocking.value = id
+  else if (!reading.value.delete(id)) reading.value.add(id)
 }
+function open() {
+  if (unlocking.value !== null) reading.value.add(unlocking.value)
+  unlocking.value = null
+}
+// locked again: the next unlock starts with every note covered
+watch(unlocked, (on) => {
+  if (!on) reading.value.clear()
+})
+
+const question = computed(() => {
+  const target = pending.value
+  const key = target?.kind === 'guest' ? 'confirmGuest' : 'confirmMessage'
+  const asked = t(`guestbook.admin.${key}`, { name: target?.name ?? '' })
+  return target?.note ? `${asked} ${t('guestbook.admin.confirmNoteToo')}` : asked
+})
+const hasNote = (guestId: number) =>
+  store.messages.some((m) => m.guestId === guestId && m.hasPrivateText)
 
 async function run(task: () => Promise<unknown>, failure = 'guestbook.admin.actionFailed') {
   try {
@@ -118,6 +149,13 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
       </div>
     </div>
 
+    <div class="moderation-notes">
+      <p>{{ t(`guestbook.admin.${unlocked ? 'exportWithNotes' : 'exportWithoutNotes'}`) }}</p>
+      <button v-if="unlocked" type="button" class="bp-btn moderation-btn" @click="store.lock">
+        {{ t('guestbook.admin.lockNow') }}
+      </button>
+    </div>
+
     <p v-if="stale" class="moderation-stale" role="status">
       {{ t('guestbook.admin.refreshFailed') }}
     </p>
@@ -137,19 +175,29 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
               <span v-if="m.isHidden" class="bp-label">{{ t('guestbook.admin.hidden') }}</span>
             </div>
             <p v-if="m.publicText" class="row-text">{{ m.publicText }}</p>
-            <div v-if="m.privateText" class="row-private">
+            <div v-if="m.hasPrivateText" class="row-private">
               <small>{{ t('guestbook.admin.privateNote') }}</small>
-              <button
-                type="button"
-                class="bp-btn moderation-btn"
-                :aria-expanded="reading.has(m.id)"
-                @click="toggleNote(m.id)"
-              >
-                {{
-                  t(reading.has(m.id) ? 'guestbook.admin.closeNote' : 'guestbook.admin.readNote')
-                }}
-              </button>
-              <p v-if="reading.has(m.id)" class="row-text">{{ m.privateText }}</p>
+              <span v-if="!isCouple" class="row-closed">
+                {{ t('guestbook.admin.coupleOnly') }}
+              </span>
+              <span v-else-if="unlocked && m.noteUnreadable" class="row-closed">
+                {{ t('guestbook.admin.noteUnreadable') }}
+              </span>
+              <template v-else>
+                <button
+                  type="button"
+                  class="bp-btn moderation-btn"
+                  :aria-expanded="reading.has(m.id)"
+                  @click="toggleNote(m.id)"
+                >
+                  {{
+                    t(reading.has(m.id) ? 'guestbook.admin.closeNote' : 'guestbook.admin.readNote')
+                  }}
+                </button>
+                <p v-if="reading.has(m.id) && m.privateText" class="row-text">
+                  {{ m.privateText }}
+                </p>
+              </template>
             </div>
           </div>
           <div class="row-actions">
@@ -163,7 +211,14 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
             <button
               type="button"
               class="bp-btn moderation-btn destructive"
-              @click="pending = { kind: 'message', id: m.id, name: m.nickname }"
+              @click="
+                pending = {
+                  kind: 'message',
+                  id: m.id,
+                  name: m.nickname,
+                  note: m.hasPrivateText,
+                }
+              "
             >
               {{ t('common.delete') }}
             </button>
@@ -190,7 +245,7 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
             <button
               type="button"
               class="bp-btn moderation-btn destructive"
-              @click="pending = { kind: 'guest', id: g.id, name: g.nickname }"
+              @click="pending = { kind: 'guest', id: g.id, name: g.nickname, note: hasNote(g.id) }"
             >
               {{ t('guestbook.admin.removeGuest') }}
             </button>
@@ -201,16 +256,17 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 
     <ConfirmDialog
       :open="!!pending"
-      :message="
-        t(
-          pending?.kind === 'guest'
-            ? 'guestbook.admin.confirmGuest'
-            : 'guestbook.admin.confirmMessage',
-          { name: pending?.name ?? '' },
-        )
-      "
+      :message="question"
       @confirm="remove"
       @cancel="pending = null"
+    />
+    <NotesUnlockDialog
+      v-if="store.event"
+      :open="unlocking !== null"
+      :event-id="store.event.id"
+      :email="store.event.coupleEmail"
+      @unlocked="open"
+      @close="unlocking = null"
     />
   </section>
 </template>
@@ -239,6 +295,25 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale.value)
 
 .moderation-btn {
   min-height: 44px;
+}
+
+.moderation-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.moderation-notes p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.row-closed {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
 }
 
 .moderation-stale {

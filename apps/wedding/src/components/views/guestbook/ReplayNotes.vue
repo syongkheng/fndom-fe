@@ -142,7 +142,9 @@ onUnmounted(() => cancelAnimationFrame(frame))
           />
           <div class="note-words">
             <p class="note-name">{{ note.nickname }}</p>
-            <p class="note-text">{{ tidyLines(note.text) }}</p>
+            <p class="note-text">
+              {{ note.unreadable ? t('guestbook.replay.notes.unreadable') : tidyLines(note.text) }}
+            </p>
           </div>
         </li>
       </ul>

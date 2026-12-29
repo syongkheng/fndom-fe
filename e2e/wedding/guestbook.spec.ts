@@ -1054,6 +1054,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
       nickname: 'Auntie May',
       publicText: 'Congratulations!',
       privateText: 'Love you lots',
+      hasPrivateText: true,
       isHidden: false,
       createdAt: Date.now(),
     },
@@ -1064,6 +1065,11 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
     guestCount: 1,
     messageCount: 1,
     createdAt: 0,
+    isCreator: true,
+    isCouple: true,
+    coupleEmail: 'couple@example.com',
+    canChangeCoupleEmail: true,
+    hasHadSecretNote: true,
     ...more,
   }
   await page.route(`${API}/**`, (route) => {
@@ -1072,8 +1078,9 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
     const headers = {
       'access-control-allow-origin': new URL(page.url()).origin,
       'access-control-allow-credentials': 'true',
-      'access-control-allow-headers': 'content-type, x-csrf-token',
+      'access-control-allow-headers': 'content-type, x-csrf-token, x-guestbook-unlock',
     }
+    const unlocked = request.headers()['x-guestbook-unlock'] === 'proof'
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (request.method() === 'POST' && pathname.startsWith('/guestbook/'))
       posted.push({ path: pathname, body: request.postDataJSON() })
@@ -1095,7 +1102,12 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
             },
       [`${events}/5`]: full,
       [`${events}/5/guests`]: { guests: [] },
-      [`${events}/5/messages`]: { messages },
+      [`${events}/5/messages`]: {
+        messages: messages.map((m) => ({ ...m, privateText: unlocked ? m.privateText : null })),
+        notesUnlocked: unlocked,
+      },
+      [`${events}/5/notes/code`]: { sent: true, resendInSeconds: 60 },
+      [`${events}/5/notes/unlock`]: { token: 'proof', expiresInSeconds: 1800 },
       [`${events}/5/delete`]: { deleted: true },
       [`${events}/5/cue`]: { screens: 1 },
       [`${events}/5/replay`]: {
@@ -1104,6 +1116,7 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
         guests: [],
         messages: [],
         moments: [],
+        isCouple: book.isCouple,
       },
     }
     if (pathname === `${events}/5/extras`) {
@@ -1115,6 +1128,15 @@ async function stubOwner(page: Page, count: number, roles: string[] = [], more: 
     return route.fulfill({ headers, json: { data: data[pathname] ?? [] } })
   })
   return { posted, messages }
+}
+
+/** The couple's way past the code dialog: asked for, then typed in, which sends it. */
+async function enterCode(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Open the secret notes' })
+  await dialog.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(dialog.locator('input').first()).toBeFocused()
+  await page.keyboard.type('123456')
+  await expect(dialog).toHaveCount(0)
 }
 
 const controls =
@@ -1130,9 +1152,34 @@ test.describe('owner', () => {
     await page.goto('/guestbook')
     await expect(page.getByText('No guestbooks yet')).toBeVisible()
     await page.getByLabel('Title shown on the screen').fill('Mei & Jun')
-    await page.getByRole('button', { name: 'Create guestbook' }).click()
+    const create = page.getByRole('button', { name: 'Create guestbook' })
+    // nothing is sent without the couple's email and a ticked consent
+    await create.click()
+    await expect(page.getByText('Please enter a valid email for the couple.')).toBeVisible()
+    await expect(page.getByText('please tick the box')).toBeVisible()
+    expect(posted).toEqual([])
+    await page.getByRole('textbox', { name: 'Couple’s email' }).fill('couple@example.com')
+    const consent = page.getByRole('checkbox', { name: /I agree that Awense stores/ })
+    await expect(consent).not.toBeChecked()
+    await consent.check()
+    await shot(page, 'create', true)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await shot(page, 'create-320', true)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await create.click()
     await expect(page).toHaveURL(/\/guestbook\/5$/)
-    expect(posted[0].body).toEqual({ title: 'Mei & Jun', tableCount: 10 })
+    expect(posted[0].body).toEqual({
+      title: 'Mei & Jun',
+      tableCount: 10,
+      consentVersion: expect.any(String),
+      isCouple: false,
+      coupleEmail: 'couple@example.com',
+    })
     await page.locator('summary', { hasText: 'Guest QR code' }).click()
     await expect(page.getByRole('img', { name: 'QR code for guests to join' })).toBeVisible()
     await expect(page.getByText(new RegExp(`/g/${TOKEN}$`))).toBeVisible()
@@ -1194,6 +1241,9 @@ test.describe('owner', () => {
     const read = page.getByRole('button', { name: 'Read note' })
     await expect(read).toHaveAttribute('aria-expanded', 'false')
     await read.click()
+    // a code first
+    await expect(secret).toHaveCount(0)
+    await enterCode(page)
     await expect(secret).toBeVisible()
     await page.getByRole('button', { name: 'Close note' }).click()
     await expect(secret).toHaveCount(0)
@@ -1204,9 +1254,43 @@ test.describe('owner', () => {
     await expect(page.getByText('Congratulations!')).toBeVisible()
     await expect(secret).toHaveCount(0)
 
+    await read.click()
+    await expect(secret).toBeVisible()
+    await page.getByRole('button', { name: 'Lock secret notes now' }).click()
+    await expect(secret).toHaveCount(0)
+
     await page.setViewportSize({ width: 320, height: 568 })
+    await read.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Email me a code' }).click()
+    await shot(page, 'unlock-320x568')
+    await page.keyboard.press('Escape')
     await page.locator('section.replay').evaluate((el) => el.scrollIntoView())
     await shot(page, 'manage-notes-320x568')
+  })
+
+  test('offers no way into the secret notes to anyone but the couple', async ({ page }) => {
+    await stubOwner(page, 1, [], {
+      wishes: null,
+      isCouple: false,
+      isCreator: true,
+      coupleEmail: 'c****@example.com',
+      canChangeCoupleEmail: false,
+    })
+    await page.goto('/guestbook/5')
+    await expect(page.getByText('Only the couple can read it.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Read note' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Change the couple’s email' })).toBeDisabled()
+    await shot(page, 'manage-helper', true)
+    await page.goto('/guestbook/5/replay')
+    await expect(page.getByRole('button', { name: 'Secret notes' })).toHaveCount(0)
+  })
+
+  test('lets only the creator delete the guestbook', async ({ page }) => {
+    await stubOwner(page, 1, [], { isCreator: false })
+    await page.goto('/guestbook/5')
+    await expect(page.getByRole('button', { name: 'Delete guestbook' })).toBeDisabled()
+    await expect(page.getByText('Only the person who created')).toBeVisible()
   })
 
   test('says nothing of extras or choices where the server has none', async ({ page }) => {
@@ -1339,6 +1423,7 @@ test.describe('owner', () => {
         json: {
           data: {
             title: 'Mei & Jun',
+            isCouple: true,
             tableCount: 6,
             guests,
             // the day of the notes is the busier of the two, and the one chosen
@@ -1367,8 +1452,9 @@ test.describe('owner', () => {
   }
   const toggle = (page: Page) => page.getByRole('button', { name: 'Secret notes' })
   const notesList = (page: Page) => page.getByRole('region', { name: 'Secret notes' })
-  const switchOn = async (page: Page) => {
+  const switchOn = async (page: Page, { unlocked = false } = {}) => {
     await barButton(page, 'Secret notes')
+    if (!unlocked) await enterCode(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
   }
 
@@ -1382,6 +1468,7 @@ test.describe('owner', () => {
 
     // not without a yes, and nothing is fetched for a no
     await barButton(page, 'Secret notes')
+    await enterCode(page)
     const ask = page.getByRole('dialog')
     await expect(ask).toContainText('Anyone who can see this screen can read them.')
     await ask.getByRole('button', { name: 'Cancel' }).click()
@@ -1389,7 +1476,7 @@ test.describe('owner', () => {
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
     expect(stub.asked).toBe(0)
 
-    await switchOn(page)
+    await switchOn(page, { unlocked: true })
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true')
     await expect(notesList(page)).toContainText('Written before anyone came in')
     await expect(notesList(page)).toContainText('Auntie May')
@@ -1751,6 +1838,7 @@ test.describe('owner', () => {
       await stubNotes(page, long)
       await page.goto('/guestbook/5/replay')
       await barButton(page, 'Secret notes')
+      await enterCode(page)
       // the question takes no yes at first
       await page.clock.runFor(600)
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
@@ -1829,6 +1917,7 @@ test.describe('owner', () => {
         stub.fetched++
         return reply(route, {
           title: 'Mei & Jun',
+          isCouple: true,
           tableCount: 6,
           guests: [
             { id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) },
@@ -2447,7 +2536,15 @@ test.describe('owner', () => {
     const order = await page
       .locator('.guestbook-page > section')
       .evaluateAll((els) => els.map((el) => el.classList[1]))
-    expect(order).toEqual(['controls', 'moments', 'moderation', 'settings', 'links', 'danger'])
+    expect(order).toEqual([
+      'controls',
+      'moments',
+      'moderation',
+      'couple',
+      'settings',
+      'links',
+      'danger',
+    ])
     await page.getByRole('button', { name: 'Cake cutting' }).click()
     await expect(page.getByText('Sent to 1 screen')).toBeVisible()
     expect(posted.at(-1)).toEqual({
@@ -2515,6 +2612,7 @@ test.describe('owner', () => {
     await page.clock.install()
     await page.goto('/guestbook/5')
     await page.getByRole('button', { name: 'Read note' }).click()
+    await enterCode(page)
     await expect(page.getByText('Love you lots')).toBeVisible()
 
     let asked = 0
