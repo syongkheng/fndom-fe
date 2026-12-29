@@ -392,4 +392,26 @@ describe('WallView', () => {
     wrapper.unmount()
     await press('2')
   })
+
+  it('keeps its buttons off the wall from H until H again, remembered', async () => {
+    const idle = (wrapper: Awaited<ReturnType<typeof wall>>) =>
+      wrapper.classes().includes('wall--idle')
+    let wrapper = await wall('#key')
+    await press('h')
+    expect(idle(wrapper)).toBe(true)
+    // neither the pointer nor a stray key brings them back; shortcuts still play
+    await wrapper.trigger('pointermove')
+    await wrapper.trigger('pointerdown')
+    await press('q')
+    await press('1')
+    expect(idle(wrapper)).toBe(true)
+    expect(wrapper.get('[aria-live]').text()).toBe('Grand march-in')
+    wrapper.unmount()
+
+    wrapper = await wall('#key')
+    expect(idle(wrapper)).toBe(true)
+    await press('h')
+    expect(idle(wrapper)).toBe(false)
+    wrapper.unmount()
+  })
 })

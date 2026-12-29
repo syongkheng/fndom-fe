@@ -314,6 +314,7 @@ export default {
       welcome: 'Welcome',
       hi: 'Hi!',
       fullscreen: 'Full screen',
+      hideBar: 'Keep buttons hidden',
       phones: 'Show the room on phones',
       phonesElsewhere:
         'Phones are following another screen. Switch it off there to use this one.',

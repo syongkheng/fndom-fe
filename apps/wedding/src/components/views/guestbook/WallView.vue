@@ -60,7 +60,10 @@ const status = ref<SocketStatus>('connecting')
 const refused = ref(false)
 const ready = ref(false)
 const paused = ref(false)
-const controls = ref(true)
+/** The buttons kept off the wall, pointer or no pointer, until H: remembered on this screen. */
+const barOff = ref(StorageUtils.get<boolean>(StorageKey.GUESTBOOK_BAR_OFF) === true)
+// a replay is worked from its bar, so it is never kept off there
+const controls = ref(!barOff.value || !!props.source)
 const playing = ref<GuestbookMoment | null>(null)
 const evening = ref(false)
 /** The couple are not on the stage: what needs them there waits for the march-in. */
@@ -396,6 +399,10 @@ function onKey(event: KeyboardEvent) {
   // nothing to be played by hand over a replay
   if (props.source) return showControls()
   const pressed = event.key.toLowerCase()
+  if (pressed === 'h' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (!event.repeat) toggleBar()
+    return
+  }
   const command =
     event.metaKey || event.ctrlKey || event.altKey
       ? undefined
@@ -473,7 +480,24 @@ function hold(on: boolean) {
   showControls()
 }
 
+function toggleBar() {
+  barOff.value = !barOff.value
+  StorageUtils.set(StorageKey.GUESTBOOK_BAR_OFF, barOff.value)
+  if (!barOff.value)
+    return showControls()
+    // a button left with keyboard focus would hold the bar up
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  hideControls()
+}
+
+function onToggleBar(event: MouseEvent) {
+  release(event)
+  if (event.detail && revealing) return
+  toggleBar()
+}
+
 function showControls() {
+  if (barOff.value && !props.source) return
   controls.value = true
   clearTimeout(controlsTimer)
   if (!held) controlsTimer = setTimeout(hideControls, CONTROLS_MS)
@@ -587,6 +611,17 @@ onUnmounted(() => {
         </span>
         <button v-if="index" type="button" class="wall-cue" @click="onFullscreen">
           {{ t('guestbook.wall.fullscreen') }}
+        </button>
+        <button
+          v-if="index"
+          type="button"
+          class="wall-cue"
+          aria-keyshortcuts="H"
+          :aria-pressed="barOff"
+          @click="onToggleBar"
+        >
+          <kbd aria-hidden="true">H</kbd>
+          {{ t('guestbook.wall.hideBar') }}
         </button>
         <!-- apart from the rest, and with no key: not to be had by a slip of the hand -->
         <button

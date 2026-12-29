@@ -313,6 +313,7 @@ export default {
       welcome: '欢迎光临',
       hi: '嗨！',
       fullscreen: '全屏',
+      hideBar: '一直隐藏按钮',
       phones: '在手机上显示现场',
       phonesElsewhere: '手机正在跟随另一块屏幕。请在那一块上关闭，才能改用本屏。',
       banner: {
