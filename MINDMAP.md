@@ -194,8 +194,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── /g/:token              (wedding) guestbook-guest → guestbook/GuestView — PUBLIC, meta.bare. Wedding guest's phone,
 │   │     made for children and grandparents: one question a screen, large type (guest.css), and every step fits
 │   │     common phones without scrolling. The step is in the hash, so the phone's Back button goes back one:
-│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #wish WishForm (a ready-made wish is
-│   │     already chosen; own words 100 / secret note 500, 3 sends) → '' PhoneController (hold-to-walk, say hi,
+│   │     '' CharacterPicker (six ready-made people) → #name NameForm → joined → #secret WishForm `note-only` (a
+│   │     note to the couple, or Skip; the same, headed by why, once only secret notes are left) → #wish WishForm
+│   │     (a message is already chosen: the owner's choices (`event.wishes`, utilities/guestbook/wishes) or the
+│   │     standard six; own words 100 / secret note 500; 3 messages and 3 secret notes, counted apart) → ''
+│   │     PhoneController (hold-to-walk, say hi,
 │   │     jump: one HOP_MS hop on the wall and on the phone's GuestScene, no restart while airborne,
 │   │     "Show my wish" with the wall's cooldown mirrored in the store). #look LookEditor (parts, colours, on-device
 │   │     selfie colours) before or after joining. GuestScene, on every step, is the garden with the guest's own
@@ -203,32 +206,85 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Taps are ignored for 400ms after a step changes (double taps). With no saved language the page follows
 │   │     a Chinese phone (apps/wedding/src/i18n.ts). While a moment plays on the wall, a line over the title says so
 │   │     (store.moment, from the socket's `cue`, which arrives only if a wall got it), so the controls never move.
+│   │     While a farewell plays, PhoneController greys the arrows and Jump with a goodbye line, and Say hi too unless
+│   │     the room view shows their character still in the room (it tells `farewell`: none / in / out); a wave then
+│   │     is drawn on their way out. With the plain picture only a `cue` says one is on: the couple's, or the one
+│   │     the server sends when the lead screen starts a march-in or farewell itself.
 │   │     On PhoneController a real guest sees the big screen itself (RoomPicture → RoomView, a chunk of its own):
-│   │     a close-up following their character, tap for the whole screen, the couple during a moment, what is said
+│   │     a close-up following their character, tap for the whole screen (held on it, with no tap offered, through a
+│   │     farewell and while their guest is out of the room), the couple during a moment, what is said
 │   │     in a strip below. It sends `watch` only while shown and visible; with no screen, its switch off, 12s of
 │   │     silence, another scene version, a short or sideways window, no canvas, a missing chunk or a slow phone it
 │   │     is GuestScene again, at the same height. The landing page's demo has no `room`, so keeps GuestScene.
 │   ├── /guestbook/wall#<key>  (wedding) guestbook-wall → guestbook/WallView — PUBLIC, meta.bare. LED screen canvas
 │   │     world; `?demo[&tables=n&guests=n]` rehearses with fake guests (`&show` plays the whole day, `&show=cake`
-│   │     one moment). Toolbar + keys 1–9 (moments), 0/L evening, P all, S/Esc stop: local to that screen.
+│   │     one moment). Toolbar + keys 1–9 (moments), G farewell (goodbye; not F), 0/L evening, P all, S/Esc stop: local to that
+│   │     screen. The couple start away: what needs them is greyed until the grand march-in; "Reset the stage" (no
+│   │     key, set apart) takes them off again (GUESTBOOK LOGIC → THE STAGE).
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
 │   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
 │   │     gives the lead to another screen; one that phones are not following says so beside the switch.
+│   │     H, or its button, keeps the toolbar off the screen until H again (StorageKey.GUESTBOOK_BAR_OFF).
+│   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; numbered and kept until
+│   │     the server's `ack`, never from a demo), for the replay and for a screen opened or reconnected later (what
+│   │     any open screen plays counts for the day), and where the couple are (`stage`), so that
+│   │     the server turns down what must wait. A reset from the couple's phone it reports too: the server writes
+│   │     one down as it is asked for, and moves it to when the screen did it. It says `hush` when something done
+│   │     at the screen drops a moment still waiting, or cuts a farewell short; phones then leave that unsaid.
 │   │     Contract: qindom/docs/guestbook-protocol.md.
 │   ├── /                      (wedding) guestbook-list → guestbook/GuestbookListView — own guestbooks and
 │   │     create (cap 5). Public: signed out it shows GuestbookLanding (no popup), loads once signed in
-│   │     and clears on sign-out. /guestbook redirects here.
-│   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — owner only (others get
+│   │     and clears on sign-out. /guestbook redirects here. Creating takes "I'm one of the couple" or the
+│   │     couple's email, and a ConsentCheckbox; books with `isCreator: false` don't count towards the cap.
+│   ├── /guestbook/:id         (wedding) guestbook-manage → guestbook/GuestbookManageView — creator or couple (others get
 │   │     "not found"): SessionControls (open/pause), MomentsPanel (send a wedding moment to every open wall,
-│   │     POST /guestbook/admin/events/:id/cue), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
-│   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), ModerationList (incl. secret notes, CSV;
-│   │     re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears the page), SessionSettings (title, tables),
+│   │     POST /guestbook/admin/events/:id/cue; `refused` while the couple are away, said in a toast; "Reset the
+│   │     stage" set apart, kept by the server even with no screen open), ExtrasPanel (0–40 extra characters for atmosphere, set by number: POST
+│   │     /guestbook/admin/events/:id/extras {avatars}; hidden when the server sends no `extraCount`), "Replay the day"
+│   │     (→ /guestbook/:id/replay), ModerationList (CSV; only the couple's account (`event.isCouple`) is offered
+│   │     secret notes: NotesUnlockDialog emails a code, the store keeps the 30-minute unlock in memory and sends
+│   │     it as X-Guestbook-Unlock (also kept by the replay; "Lock now", expiry, sign-out and 401 take the notes
+│   │     down); they stay covered until asked for, one by one, as the page may be projected; others read
+│   │     "Only the couple can read it"; the CSV has notes only while unlocked; re-reads every 10s unless the tab is hidden or a confirm is open; a 401 clears
+│   │     the page), CoupleAccess (whose email reads the notes, masked for others; change it:
+│   │     POST …/couple-email, greyed once a note has arrived unless this is the couple), SessionSettings (title, tables), ChoicesPanel (up to 6 message choices for the phones: ready-made
+│   │     ones or their own with an icon; POST event `wishes`, null = the standard six, confirmed first if it drops
+│   │     their own words; it and the replay are hidden when the server sends no `wishes`),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
-│   │     outside, `qrcode`), delete.
+│   │     outside, `qrcode`), delete (creator only, else greyed).
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (shared composables/useBareRoute). Join token is redacted from analytics (shared utilities/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
 │     policy without chrome, for guests.
+│   ├── /guestbook/:id/replay  (wedding) guestbook-replay → guestbook/ReplayView — creator or couple (authGuard),
+│   │     meta.bare. One day played back on WallView itself (its `source` prop takes the place of the socket;
+│   │     its `bar` slot holds one line with the "Secret notes" switch (couple only, behind the same
+│   │     emailed code) and ReplayTimeline, and under it
+│   │     play/pause, restart, 1/2/4×, day. The two share a line so that the bar, which lies over the couple's
+│   │     way in, is no taller for them; it is on top so that their 44px to touch reach up past the bar, not
+│   │     off the screen's foot.
+│   │     ReplayTimeline: the day as a range input with a mark for each moment played (momentsOf: no lights, Stop
+│   │     or Reset), and the clock, over which lies an unseen <select> of those moments ("time name"; a pick plays on
+│   │     from its start, and one picked by pointer takes the bar down). The line follows the pointer itself. Only
+│   │     the time moves while it is held (slot `hold` keeps the bar up); source.advance makes the jump once
+│   │     150 ms pass with no other asked: onwards the player `seek`s the same model, back `renew` hands it a
+│   │     new one, run from the day's start. Nothing is fetched again and WallView is not remounted. Paused
+│   │     stays paused; a replay that ran out plays on when taken back.
+│   │     Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
+│   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages; of what was played
+│   │     before the first arrival or message, only what a reset cleared is left out). Every start
+│   │     fetches anew and only the newest answer is taken. Where the day cannot be had (no answer, 5xx, 429) the
+│   │     copy fetched before plays, saying so; on any refusal it is dropped. It ends once no message or welcome is
+│   │     waiting. WallModel is `lively` there: guests
+│   │     stroll, wave and jump by themselves.
+│   │     Secret notes (off each time it is opened; one confirm a visit): GET …/replay/notes, anew at every
+│   │     start, shown by ReplayNotes in WallView's `side` slot, a column right of the picture, or below it when
+│   │     upright or narrow (there a bar with no row of its own lies over the foot of the notes, never the picture;
+│   │     a tap on the notes brings it up, scrolling them does not).
+│   │     The canvas is only scaled down (CSS), never laid out again, so the couple stay
+│   │     clear. A note comes out when the replay's clock reaches when it was written (notesOut), all once it is
+│   │     over; the list drifts at a reading pace, held by Pause or a hand (steps with reduced motion). The
+│   │     notes never reach the wall model, the canvas or a socket.
 │   ├── /privacy               privacy → PrivacyPolicyView — PUBLIC static privacy policy (IP/analytics,
 │   │     email verification, cookies, third parties). Copy in `privacy.*` locale keys; section list
 │   │     (numbered keys per section) is the SECTIONS const in the view. Linked from FooterNavigation.
@@ -265,17 +321,22 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │
 ├── GUESTBOOK LOGIC (apps/wedding/src/utilities/guestbook/) — pure, unit-tested: wallModel (server messages → actors,
 │     movement, bubbles, moments, who the arch welcomes by name, who the gold arrow points at), moments (Director:
-│     which of MOMENTS plays and for how long, play-all, evening, bouquet catcher; where it puts the couple), bubbles
+│     which of MOMENTS plays and for how long, play-all, evening, bouquet catcher, whether the couple are on stage;
+│     where it puts them), farewell (where each guest is on the way out, from their number and the time), day (the
+│     wedding day a time belongs to, 4am–4am), bubbles
 │     (max 3, queue, idle rotation, placement clear of tables/guests, countdown ring), world (scenery tables either
 │     side of the carpet, entrance, pond walls, standing places on the lawns, walking), sprite (original code-drawn
 │     avatar in letter grids, outlined; each look painted once and cached), cast (the ready-made characters),
 │     render (canvas: backdrop, then each frame), postcard (the same garden on the phone), icons (small pictures for
 │     the phone's buttons, and the arrow), selfie (region average → palette), socket (reconnect; no retry on
 │     4000/4401), sessions, demo, tryParty (the landing page's demo: pretend room + phone stand-in), text,
-│     links. Constants: constants/Guestbook.ts
+│     links, wishes (the message choices a phone shows), replay (a day → timeline → player that feeds the wall,
+│     or seeks it onwards without drawing; its moments, and which secret notes are out by then).
+│     Constants: constants/Guestbook.ts (WISH_TEMPLATES, MAX_WISHES and the lengths, as qindom has them)
 │   The room on a phone: the wall alone decides, the phone only mirrors. scene (what the wall reports; positions
-│     in ten-thousandths of the floor), mirror (MirrorModel: a WallModel fed by `room` frames, gliding), camera
-│     (follow, turn to the couple; NEVER cuts the couple in half), phoneView (draws drawWorld zoomed, then names,
+│     in ten-thousandths of the floor, and `stage`: where the couple are and who has walked back in), mirror
+│     (MirrorModel: a WallModel fed by `room` frames, gliding), camera (follow, turn to the couple; NEVER cuts the
+│     couple in half), phoneView (draws drawWorld zoomed, then names,
 │     notes and the arrow in phone pixels, none over the couple). Both sides lay the room out from (tables, wall
 │     size) alone: a change to that geometry must bump SCENE_VERSION (room.test.ts pins it). render.drawWorld is
 │     shared by wall, demo and phone; drawCalls.test.ts pins what the wall draws, call by call.
@@ -283,6 +344,20 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   blank). It walks in unannounced (no arch welcome or arrow), has no name tab on wall or phone, never catches the
 │   bouquet, and strolls by itself in WallModel.tick (rest 3–10 s, 2–6 steps of 250 ms; never into a pond or onto or
 │   across the carpet; not while paused or marching; `random` through the constructor for tests). Phones only mirror.
+│   The constructor's `lively` (replay only) gives every guest the same stroll, and a wave or a jump now and then.
+│   THE STAGE (a real day): the couple are 'away' until the grand march-in, 'here' until a Farewell has run, then
+│     'gone' (garden empty, thank-you ribbon). Reset → 'away', every guest back. What needs them
+│     (constants.needsCouple: all but march, lights, stop, reset) waits: greyed on the screen, refused by the server
+│     (200, `refused`) when every open screen says they are not here. One picked during the march-in waits for them
+│     to arrive. Farewell (G): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
+│     count), then the couple wave and walk down the carpet, last (22.5–32.5 s). Whoever presses or joins afterwards
+│     walks back in (wallModel.back). A screen opened mid-day takes the stage from the snapshot's `recent`
+│     (wallModel.restore), with the snapshot's `newcomers` (joined since the last farewell, counted only when it
+│     takes that farewell from `recent`) in the room; one back from a lost line catches up, going no further back
+│     than what was last done at it. Whoever wrote since a goodbye walks in to say it, on a screen back, opened or
+│     refreshed (the snapshot's `now` gives each message's age); a note from before it, unhidden later, brings
+│     nobody back. A new day starts 'away', also on a screen left out of sight through it. The phone's welcome card
+│     and the landing page's "Try it" keep the couple.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is
 │     wheeled up beside the groom). While they walk in the carpet is closed (wallModel.makeWay, world.aisle):
@@ -309,8 +384,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── guestbookGuest.ts   — (wedding) guest phone: phases (join/live/closed/invalid), one stored session
 │   │         per guestbook (utilities/guestbook/sessions, StorageKey.GUESTBOOK_SESSIONS), REST + /guestbook/ws/phone. Also
 │   │         what they have begun to write (drafts) and how the last message is doing (sending, outcome).
-│   ├── guestbookAdmin.ts   — (wedding) owner: own guestbook list, create/delete, the one on screen (guests, messages,
-│   │         extras, rotate links, CSV export built by the server).
+│   ├── guestbookAdmin.ts   — (wedding) creator/couple: guestbook list, create/delete, the notes unlock, the one on screen (guests, messages,
+│   │         extras, message choices, rotate links, CSV export built by the server), and the replay's data and
+│   │         secret notes (a 401 clears what is on screen; site.ts `onAuthChange` locks on sign-out).
 │   ├── authentication.ts   — (shared) login, register, OTP verify, logout (the session is a cookie); exposes rules + registerRules (computed, locale-reactive)
 │   ├── layoutState.ts      — (shared) 10 dialog/nav toggles (loginDialog, loadingDialog, etc.)
 │   ├── theme.ts            — (shared) dark/light mode (persisted to localStorage)
@@ -527,7 +603,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 ├── PRIVACY CONSENT (packages/shared/src/components/privacy/; version in constants/Privacy.ts)
 │   ├── ConsentCheckbox.vue — unticked; link to the policy (`path`: /guestbook/privacy for guests, else /privacy)
 │   │     in a new tab; the form's button stays enabled and sets `error` when pressed without a tick.
-│   ├── Used in three places only: LoginView's register step, the guest's NameForm, ContactForm beside Send.
+│   ├── Used in four places only: LoginView's register step, the guest's NameForm, ContactForm beside Send,
+│   │     the wedding's create-guestbook form.
 │   │     Each sends `consentVersion`. The budget SetupGuide states it in one line (no box).
 │   ├── ConsentDialog.vue (App.vue, not on bare pages) — asks an account once when a session answer says
 │   │     `consented: false` (POST ApiRoute.AUTHENTICATE.CONSENT), or sign out. Absent field (older server) =

@@ -1,8 +1,15 @@
+import { EMAIL_REGEX } from '@shared/constants/Regex'
+
 /** Lengths are counted in code points, as the server does: a Chinese character or most emoji count 1. */
 export const textLength = (text: string): number => [...text].length
 
 /** Blank or made only of invisible characters. */
 export const isBlank = (text: string): boolean => !text.replace(/[\p{C}\p{Z}\s]/gu, '')
+
+export const isEmail = (email: string): boolean => EMAIL_REGEX.test(email.trim())
+
+/** However many blank lines someone left in a row, one is shown. */
+export const tidyLines = (text: string): string => text.replace(/\n(?:[^\S\n]*\n)+/g, '\n\n')
 
 /** Cuts to `maxWidth` and ends with "…", so a long name is never squashed. */
 export function truncate(text: string, maxWidth: number, measure: (s: string) => number): string {

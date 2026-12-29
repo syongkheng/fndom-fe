@@ -28,6 +28,7 @@ describe('routes', () => {
         '/g/:token',
         '/guestbook/wall',
         '/guestbook/:id(\\d+)',
+        '/guestbook/:id(\\d+)/replay',
         '/guestbook/privacy',
         '/profile',
         '/privacy',
@@ -44,7 +45,7 @@ describe('routes', () => {
     expect(http.post).not.toHaveBeenCalled()
   })
 
-  it.each(['/profile', '/guestbook/5'])(
+  it.each(['/profile', '/guestbook/5', '/guestbook/5/replay'])(
     'sends a signed-out visitor of %s to the home page to sign in',
     async (path) => {
       const route = await go(path)

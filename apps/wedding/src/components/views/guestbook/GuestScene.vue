@@ -136,6 +136,17 @@ watch(
   visibility: hidden;
 }
 
+/* a small or short phone: less around the words, so that a long line still leaves the step on one screen */
+@media (max-width: 359px), (max-height: 640px) {
+  .scene-says {
+    margin-top: 4px;
+    margin-right: 4px;
+    margin-bottom: calc(1.5rem + 4px);
+    padding: 4px 8px;
+    line-height: 1.2;
+  }
+}
+
 .scene-says::before {
   content: '';
   position: absolute;

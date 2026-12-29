@@ -19,8 +19,11 @@ export interface Pose {
   step: 0 | 1 | 2
   /** Heads together with eyes shut, for the kiss. */
   lean: boolean
-  /** 'reach' takes the other's hand, 'cut' holds the outer one out as well, 'raise' lifts that one. */
-  arm: 'rest' | 'reach' | 'cut' | 'raise'
+  /**
+   * 'reach' takes the other's hand, 'cut' holds the outer one out as well, 'raise' lifts that one, and
+   * 'wave' lifts it while keeping hold.
+   */
+  arm: 'rest' | 'reach' | 'cut' | 'raise' | 'wave'
   /** Whether the bride is holding her flowers. */
   bouquet: boolean
   /** Eyes shut for an instant. */
@@ -259,11 +262,14 @@ const INNER_OUT = [
   '..............................sss.',
 ]
 
-function brideArms(add: Add, { arm, bouquet }: Pose): void {
-  const bent = bouquet && arm !== 'raise'
-  if (arm === 'raise') add(15, OUTER_UP, BRIDE)
+const lifted = ({ arm }: Pose) => arm === 'raise' || arm === 'wave'
+
+function brideArms(add: Add, pose: Pose): void {
+  const { arm, bouquet } = pose
+  const bent = bouquet && !lifted(pose)
+  if (lifted(pose)) add(15, OUTER_UP, BRIDE)
   else add(26, bent ? OUTER_BENT : OUTER_DOWN, BRIDE)
-  if (arm === 'reach') add(26, INNER_OUT, BRIDE)
+  if (arm === 'reach' || arm === 'wave') add(26, INNER_OUT, BRIDE)
   else add(26, mirror(bent ? OUTER_BENT : OUTER_DOWN), { ...BRIDE, s: BRIDE.d })
 }
 
@@ -277,7 +283,7 @@ function bridePixels(pose: Pose): Pixels[] {
   skirt(out, pose.step)
   body(25, BODICE, { ...GOWN, ...BRIDE, a: '#f0c878', A: '#fff0c0' })
   brideArms(body, pose)
-  if (pose.bouquet && pose.arm !== 'raise') body(29, BOUQUET, BLOOMS)
+  if (pose.bouquet && !lifted(pose)) body(29, BOUQUET, BLOOMS)
 
   const head = adder(out, pose.lean ? 2 : 0)
   face(head, pose, BRIDE, '#fba3a4')
@@ -408,9 +414,9 @@ function groomPixels(pose: Pose): Pixels[] {
   body(25, JACKET, SUIT)
   const shaded = { ...SUIT, l: SUIT.d, t: SUIT.d, w: SUIT.W, s: GROOM.d }
   // the inner arm is on the left of the picture, on her side
-  const joined = pose.arm === 'reach' || pose.arm === 'cut'
+  const joined = pose.arm === 'reach' || pose.arm === 'cut' || pose.arm === 'wave'
   body(26, joined ? SLEEVE_OUT : SLEEVE_DOWN, SUIT)
-  if (pose.arm === 'raise') body(15, SLEEVE_UP, { ...SUIT, d: SUIT.t })
+  if (lifted(pose)) body(15, SLEEVE_UP, { ...SUIT, d: SUIT.t })
   else if (pose.arm === 'cut') body(26, mirror(SLEEVE_OUT), SUIT)
   else body(26, mirror(SLEEVE_DOWN), shaded)
   body(28, BUTTONHOLE, BLOOMS)

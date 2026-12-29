@@ -27,11 +27,17 @@ export class MirrorModel extends WallModel {
   receive(frame: RoomFrame, still = false): void {
     if (frame.full) this.clear(frame.guests ?? [])
     if (frame.size) this.size = frame.size
-    for (const position of frame.p ?? []) this.place(position, still || !!frame.full)
+    // someone coming back into the room is put where they are, not slid there from where they had stood
+    for (const position of frame.p ?? []) {
+      this.place(position, still || !!frame.full || !this.present(position[0]))
+    }
     if (frame.moment) this.show(frame.moment)
+    // a wall that says nothing of it has the couple there
+    if (frame.full) [this.director.stage, this.back] = ['here', new Set()]
+    if (frame.stage) [this.director.stage, this.back] = [frame.stage[0], new Set(frame.stage[1])]
     if (frame.evening !== undefined) this.director.evening = frame.evening
     // come in on the evening as it is, rather than watching it fall
-    if (frame.full) this.director.dusk = this.dark ? 1 : 0
+    if (frame.full) this.director.dusk = this.director.dark ? 1 : 0
     if (frame.notes) this.hold(frame.notes)
   }
 
@@ -47,10 +53,6 @@ export class MirrorModel extends WallModel {
   /** Whether the wall has said where they are. */
   placed(guestId: number): boolean {
     return !!this.actors.get(guestId)?.walkedTo
-  }
-
-  private get dark(): boolean {
-    return this.director.evening || this.director.moment === 'finale'
   }
 
   private clear(guests: GuestbookGuest[]): void {

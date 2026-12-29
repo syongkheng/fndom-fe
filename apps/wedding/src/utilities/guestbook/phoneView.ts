@@ -18,7 +18,6 @@ import {
   drawCards,
   drawHellos,
   drawWorld,
-  feet,
   FONT,
   placeCards,
   type Anchor,
@@ -103,7 +102,8 @@ export function writingFor(
     const anchor = anchors.get(id)
     if (!anchor) continue
     const x = across(anchor.x)
-    const y = down(feet(actor, layout).y)
+    // their feet as drawn: one on the way out is not where they still count as standing
+    const y = down(anchor.head + PERSON.tall * scale)
     const head = down(anchor.head)
     if (x < 0 || x > size.width || y < 0 || head > size.height) continue
     // under their name, where a note with no room above goes
@@ -354,6 +354,7 @@ export function drawPhone(
   const { show, scale, anchors } = drawWorld(ctx, model, layout, world, timeMs, labels, {
     present: (actor) => present(actor.guest.id),
     only: shown,
+    keep: scene.ownId,
   })
   ctx.restore()
 

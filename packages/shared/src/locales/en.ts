@@ -262,7 +262,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 27 December 2026',
+    lastUpdated: 'Last updated: 29 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
@@ -332,9 +332,13 @@ export default {
         i2: 'the messages you write for the screen; and',
         i3: 'any note you write secretly for the couple.',
         p2: 'The selfie is optional. It is read on your phone to suggest colours and is never uploaded or stored by us.',
-        p3: 'Your nickname, avatar and screen messages are shown on a large screen that people at the event can see, and on the phones of other guests who joined the same guestbook. The person who created the guestbook (the organiser) can read, download and remove everything you send, including secret notes, which are never shown on the screen. As the site operator, we can also access everything that is stored.',
-        p4: 'We keep this until the organiser deletes it; there is no automatic deletion. A deleted entry is removed from the screen, the organiser page and downloads, but stays in our database until it is erased by hand. To have something removed, ask the organiser. Your phone keeps a key in its browser storage, one for each guestbook you join, so that you return to the same avatar.',
-        p5: 'If you create a guestbook, we also store its title, number of tables and settings, linked to your account.',
+        p3:
+          'Your nickname, avatar and screen messages are shown on a large screen that people at the event can see, and on the phones of other guests who joined the same guestbook. The person who created the guestbook (the organiser) and the couple can read and download your screen messages, and hide or remove anything you send. Secret notes are stored encrypted. They are never shown on the live screen or on other guests’ phones. To open them, the couple sign in with the email named for them on the guestbook and enter a code we send there; an organiser who is not the couple can hide or delete a secret note without reading it. As the site operator we hold the encryption key and have access to what is stored.',
+        p4: 'We keep this until the organiser or the couple delete it; there is no automatic deletion. A deleted entry is removed from the screen, the organiser page and downloads, but stays in our database until it is erased by hand. To have something removed, ask the organiser. Your phone keeps a key in its browser storage, one for each guestbook you join, so that you return to the same avatar.',
+        p5:
+          'If you create a guestbook, we also store its title, number of tables and settings, linked to your account, when you agreed to this policy, and the couple’s email address. We use that address to decide which account may manage the guestbook and read its secret notes, and to email it the codes that open them (through Google Gmail). The organiser sees it partly hidden. It is kept with the guestbook, also after the guestbook is deleted, until erased by hand. If you are the couple and want it changed or removed, contact us.',
+        p6:
+          'The organiser and the couple can also play the day back on a screen: your avatar arriving, your nickname and your screen messages, in the order they happened. The couple can choose to show your secret notes alongside it, with your nickname and avatar, where anyone who can see that screen can read them. Anything hidden or removed is never part of it. For this we also store when each wedding moment was played on the screen, and who caught the bouquet.',
       },
       thirdParty: {
         title: 'Third-party services',
@@ -353,7 +357,7 @@ export default {
         title: 'Your choices',
         p1: 'You can ask us for a copy of your personal data, ask us to correct it, or ask us to delete your account and the data tied to it.',
         p2: 'If you block analytics requests (for example, with a browser extension), the site keeps working normally.',
-        p3: 'We ask you to agree to this policy before you create an account or join a wedding guestbook, and once if your account was made before we asked. We record the date and time you agreed and which version of this policy it was. A message sent through the contact form also needs your agreement; the version is included with the message. You can withdraw your agreement at any time by telling us through the contact form.',
+        p3: 'We ask you to agree to this policy before you create an account, or create or join a wedding guestbook, and once if your account was made before we asked. We record the date and time you agreed and which version of this policy it was. A message sent through the contact form also needs your agreement; the version is included with the message. You can withdraw your agreement at any time by telling us through the contact form.',
       },
       changes: {
         title: 'Changes to this policy',

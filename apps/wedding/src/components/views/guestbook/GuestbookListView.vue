@@ -4,12 +4,14 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@shared/components/common/EmptyState.vue'
+import ConsentCheckbox from '@shared/components/privacy/ConsentCheckbox.vue'
 import { useToast } from '@shared/composables/useToast'
+import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import { MAX_TABLE_COUNT, TITLE_MAX_LENGTH } from '@/constants/Guestbook'
 import { useAuthenticationStore } from '@shared/stores/authentication'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
-import { isBlank, textLength } from '@/utilities/guestbook/text'
+import { isBlank, isEmail, textLength } from '@/utilities/guestbook/text'
 import GuestbookLanding from './GuestbookLanding.vue'
 
 const { t } = useI18n()
@@ -25,9 +27,21 @@ const state = ref<'loading' | 'ready' | 'error'>('loading')
 const title = ref('')
 const tableCount = ref(DEFAULT_TABLE_COUNT)
 const creating = ref(false)
+/** Unticked until said: the account making it may well be a planner's or a relative's. */
+const isCouple = ref(false)
+const coupleEmail = ref('')
+const consented = ref(false)
+/** Pressed without them: said under each. */
+const emailMissing = ref(false)
+const consentMissing = ref(false)
+watch([isCouple, coupleEmail], () => (emailMissing.value = false))
+watch(consented, () => (consentMissing.value = false))
 
+// those someone else made for the couple do not count
 const atLimit = computed(
-  () => !!store.maxGuestbooks && store.guestbooks.length >= store.maxGuestbooks,
+  () =>
+    !!store.maxGuestbooks &&
+    store.guestbooks.filter((book) => book.isCreator !== false).length >= store.maxGuestbooks,
 )
 const canCreate = computed(
   () =>
@@ -46,25 +60,41 @@ async function load() {
 
 async function create() {
   if (!canCreate.value || creating.value) return
+  emailMissing.value = !isCouple.value && !isEmail(coupleEmail.value)
+  consentMissing.value = !consented.value
+  if (emailMissing.value || consentMissing.value) return
   creating.value = true
   try {
     const created = await store.create({
       title: title.value.trim(),
       tableCount: tableCount.value,
+      consentVersion: PRIVACY_POLICY_VERSION,
+      isCouple: isCouple.value,
+      ...(isCouple.value ? {} : { coupleEmail: coupleEmail.value.trim() }),
     })
+    resetForm()
     await router.push(`/guestbook/${created.id}`)
   } catch (error) {
     const { status, code } = failureOf(error)
-    const message =
-      code === 'invalid_request_guestbooks'
-        ? 'limitReached'
-        : status === 429
-          ? 'tooMany'
-          : 'createFailed'
-    toast.error(t(`guestbook.admin.${message}`))
+    const known: Record<string, string> = {
+      invalid_request_guestbooks: 'guestbook.admin.limitReached',
+      invalid_request_coupleEmail: 'guestbook.admin.coupleEmailNeeded',
+      no_verified_email: 'guestbook.admin.noVerifiedEmail',
+      consent_required: 'consent.stale',
+    }
+    const other = status === 429 ? 'tooMany' : 'createFailed'
+    toast.error(t(known[code ?? ''] ?? `guestbook.admin.${other}`))
   } finally {
     creating.value = false
   }
+}
+
+function resetForm() {
+  title.value = ''
+  tableCount.value = DEFAULT_TABLE_COUNT
+  isCouple.value = false
+  coupleEmail.value = ''
+  consented.value = false
 }
 
 // signing in here loads the list; signing out takes it, and any half-typed title, off the screen
@@ -73,8 +103,7 @@ watch(
   (authed) => {
     if (authed) return load()
     store.clearList()
-    title.value = ''
-    tableCount.value = DEFAULT_TABLE_COUNT
+    resetForm()
   },
   { immediate: true },
 )
@@ -158,6 +187,38 @@ watch(
               :disabled="atLimit"
             />
           </label>
+          <div class="new-wide">
+            <label class="new-check">
+              <input v-model="isCouple" type="checkbox" :disabled="atLimit" />
+              <span>{{ t('guestbook.admin.isCouple') }}</span>
+            </label>
+            <label v-if="!isCouple" class="new-field new-email">
+              <span>{{ t('guestbook.admin.coupleEmail') }}</span>
+              <el-input
+                v-model="coupleEmail"
+                type="email"
+                size="large"
+                autocomplete="off"
+                :disabled="atLimit"
+                :aria-invalid="emailMissing"
+              />
+            </label>
+            <p v-if="emailMissing" class="new-error" role="alert">
+              {{ t('guestbook.admin.coupleEmailNeeded') }}
+            </p>
+            <p class="new-hint">
+              {{ t(`guestbook.admin.${isCouple ? 'codeToYou' : 'codeToCouple'}`) }}
+            </p>
+            <p v-if="!isCouple && isEmail(coupleEmail)" class="new-hint new-echo">
+              {{ t('guestbook.admin.coupleEmailEcho', { email: coupleEmail.trim() }) }}
+            </p>
+            <ConsentCheckbox
+              v-model="consented"
+              class="new-consent"
+              keypath="guestbook.admin.consent"
+              :error="consentMissing"
+            />
+          </div>
           <button
             type="submit"
             class="bp-btn bp-btn--primary retry"
@@ -166,9 +227,6 @@ watch(
             {{ t('guestbook.admin.create') }}
           </button>
         </form>
-        <router-link class="hyperlink privacy" to="/privacy">
-          {{ t('footer.links.privacy') }}
-        </router-link>
       </section>
     </template>
   </div>
@@ -255,6 +313,44 @@ h2 {
   margin: 0;
 }
 
+.new-wide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.new-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.new-check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.new-field.new-email {
+  max-width: 360px;
+}
+
+.new-echo {
+  overflow-wrap: anywhere;
+}
+
+.new-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
 .new-form {
   display: flex;
   flex-wrap: wrap;
@@ -272,13 +368,5 @@ h2 {
 .new-field:first-child {
   flex: 1;
   min-width: 220px;
-}
-
-.privacy {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: 44px;
-  font-size: 0.85rem;
 }
 </style>

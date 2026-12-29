@@ -243,6 +243,22 @@ export function walls(layout: WorldLayout): Area[] {
   }))
 }
 
+/** A walk from the entrance or back out to it, in floor fractions per millisecond. */
+export const STROLL = { x: 0.00012, y: 0.00025 }
+
+/** The way out, in floor fractions: across the doorway, and how far down the ponds begin. */
+export interface Way {
+  from: number
+  to: number
+  bank: number
+}
+
+/** Between the two ponds, as guests' feet meet them. */
+export function wayOut(layout: WorldLayout): Way {
+  const [left, right] = walls(layout)
+  return { from: left.x + left.width, to: right.x, bank: left.y }
+}
+
 export const inside = ({ x, y }: Point, area: Area) =>
   x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height
 

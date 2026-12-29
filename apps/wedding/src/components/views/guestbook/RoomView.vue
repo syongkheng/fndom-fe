@@ -9,19 +9,26 @@ let tooSlow = false
  * of it. It says through `live` whether it has a picture to show; whoever holds it shows the plain one
  * otherwise. Loaded on its own, after the controls.
  */
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { RoomMessage } from '@/interfaces/Guestbook.model'
+import type { RoomFarewell, RoomMessage } from '@/interfaces/Guestbook.model'
 import { useGuestControls } from '@/stores/guestControls'
 import { prefersStill } from '@/utilities/guestbook/ambient'
 import { closeZoom, coupleBox, createCamera, wholeView } from '@/utilities/guestbook/camera'
+import { departure } from '@/utilities/guestbook/farewell'
 import { MirrorModel } from '@/utilities/guestbook/mirror'
-import { cakeAt, cakeStop, coupleAt } from '@/utilities/guestbook/moments'
+import { cakeAt, cakeStop, coupleNow } from '@/utilities/guestbook/moments'
 import { drawPhone } from '@/utilities/guestbook/phoneView'
 import { feet, FONT, marksOf, paintBackdrop } from '@/utilities/guestbook/render'
 import { SCENE_VERSION } from '@/utilities/guestbook/scene'
 import { PERSON } from '@/utilities/guestbook/sprite'
-import { crowdScale, layoutWorld, pixel, type WorldLayout } from '@/utilities/guestbook/world'
+import {
+  crowdScale,
+  layoutWorld,
+  pixel,
+  wayOut,
+  type WorldLayout,
+} from '@/utilities/guestbook/world'
 
 /** About 20 pictures a second. */
 const FRAME_MS = 1000 / 20
@@ -35,7 +42,12 @@ const SLOW_FRAMES = 40
 /** How much taller than them the camera takes a guest to be. */
 const HEADROOM = 1.4
 
-const emit = defineEmits<{ live: [on: boolean] }>()
+/** `farewell` is null while there is no picture to tell from. */
+const emit = defineEmits<{
+  live: [on: boolean]
+  farewell: [seen: RoomFarewell | null]
+  held: [on: boolean]
+}>()
 const whole = defineModel<boolean>('whole', { default: false })
 const { t } = useI18n()
 const store = useGuestControls()
@@ -64,9 +76,39 @@ let stop = () => {}
 const ownId = () => store.me?.guest.id ?? 0
 const showing = () => !tooSlow && document.visibilityState === 'visible'
 
+let farewell: RoomFarewell | null = null
+function tellFarewell(seen: RoomFarewell | null) {
+  if (seen === farewell) return
+  farewell = seen
+  emit('farewell', seen)
+}
+
+/** The whole screen is shown whatever is tapped. */
+const forced = ref(false)
+function tellHeld(on: boolean) {
+  if (on === forced.value) return
+  forced.value = on
+  emit('held', on)
+}
+
+/** As on the big screen, which is taken to walk them out rather than fade them. */
+function farewellNow(shown: WorldLayout): RoomFarewell {
+  const { director } = model
+  if (director.moment !== 'farewell') return 'none'
+  const actor = model.placed(ownId()) ? model.actors.get(ownId()) : undefined
+  if (!actor) return 'out'
+  const place = model.target(actor)
+  const gone = departure(ownId(), place, director.elapsed, wayOut(shown), false) === 'gone'
+  return gone ? 'out' : 'in'
+}
+
 function setLive(on: boolean) {
   if (on === live) return
   live = on
+  if (!on) {
+    tellFarewell(null)
+    tellHeld(false)
+  }
   emit('live', on)
   run()
 }
@@ -129,7 +171,7 @@ function receive(message: RoomMessage) {
 /** A wave, a hop, a moment, the lights or a note that has yet to run out. */
 function busy() {
   const { director, actors, bubbles, state } = model
-  if (director.moment || director.dusk !== Number(director.evening)) return true
+  if (director.moment || director.dusk !== Number(director.dark)) return true
   if (!state.isPaused && bubbles.visible.length) return true
   return [...actors.values()].some((actor) => actor.hiRemaining > 0 || actor.hopRemaining > 0)
 }
@@ -155,8 +197,13 @@ function relayout() {
   draw()
 }
 
+/** To watch the room say goodbye, their own guest included, and for as long as that guest is not in it. */
+const held = () => model.director.moment === 'farewell' || !model.present(ownId())
+/** The whole screen is shown: as asked, or because there is nothing closer to show. */
+const wide = () => whole.value || held()
+
 function view(world: { width: number; height: number }, shown: WorldLayout) {
-  if (whole.value) {
+  if (wide()) {
     camera.reset()
     return wholeView(size, world)
   }
@@ -164,10 +211,7 @@ function view(world: { width: number; height: number }, shown: WorldLayout) {
   const u = pixel(shown)
   const stage = marksOf(shown)
   const sprite = crowdScale(shown, model.actors.size)
-  const couple = coupleBox(
-    coupleAt(director.moment, director.elapsed, stage, still, director.catcher !== null),
-    u,
-  )
+  const couple = coupleBox(coupleNow(director, stage, still), u)
   // the cake or the champagne the couple are at
   const prop =
     director.moment === 'cake'
@@ -218,6 +262,8 @@ function step(now: number) {
   const ctx = canvas.value?.getContext('2d')
   if (!ctx || !store.me || !live || !layout || !backdrop || !size.width) return
   advance(now)
+  tellFarewell(farewellNow(layout))
+  tellHeld(held())
   const world = { width: layout.width, height: layout.height }
   const scene = {
     model,
@@ -226,7 +272,7 @@ function step(now: number) {
     view: view(world, layout),
     size,
     ownId: ownId(),
-    whole: whole.value,
+    whole: wide(),
   }
   drawPhone(ctx, scene, {
     backdrop,
@@ -283,6 +329,9 @@ onMounted(() => {
   if (showing()) ask(true)
 })
 
+// gone with the picture, while it can still be said
+onBeforeUnmount(() => tellFarewell(null))
+
 watch(whole, draw)
 watch(
   () => [store.me?.event.tableCount, store.me?.event.isPaused],
@@ -308,8 +357,9 @@ onUnmounted(() => {
     type="button"
     class="room-view"
     :aria-label="t(`guestbook.controller.room.${whole ? 'close' : 'whole'}`)"
-    :aria-pressed="whole"
-    @click="whole = !whole"
+    :aria-pressed="forced || whole"
+    :aria-disabled="forced || undefined"
+    @click="forced || (whole = !whole)"
   >
     <canvas ref="canvas" aria-hidden="true" />
   </button>
@@ -326,6 +376,10 @@ onUnmounted(() => {
   background: #161426;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.room-view[aria-disabled='true'] {
+  cursor: default;
 }
 
 .room-view:focus-visible {

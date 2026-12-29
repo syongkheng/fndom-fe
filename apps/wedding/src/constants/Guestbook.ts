@@ -1,4 +1,6 @@
 /** Keep in sync with qindom src/guestbook/Guestbook.constants.ts and docs/guestbook-protocol.md. */
+import type { IconName } from '@/utilities/guestbook/icons'
+
 export const AVATAR_PARTS = {
   hair: ['short', 'long', 'bob', 'bun', 'ponytail', 'curly', 'spiky', 'bald'],
   top: ['tshirt', 'shirt', 'suit', 'dress', 'hoodie'],
@@ -34,8 +36,44 @@ export const CLOTHES_PALETTE = [
   '#8b5e3c',
 ]
 
-/** Ready-made wishes, by the icon beside each; the words are in the locale files. */
+/**
+ * The ready-made message choices an owner picks from, each with its icon; their words are in the locale
+ * files (`guestbook.wish.ready`). Ids `own` and `secret` are the form's own.
+ */
+export const WISH_TEMPLATES = {
+  congrats: 'congrats',
+  ever: 'ever',
+  love: 'love',
+  lovely: 'lovely',
+  cheers: 'cheers',
+  best: 'best',
+  newlywed: 'congrats',
+  oneheart: 'love',
+  oldage: 'ever',
+  match: 'best',
+  sweet: 'lovely',
+  baby: 'congrats',
+  happy: 'wish',
+  thanks: 'hi',
+} as const satisfies Record<string, IconName>
+export type WishTemplate = keyof typeof WISH_TEMPLATES
+/** The standard six, offered until the owner chooses. */
 export const WISHES = ['congrats', 'ever', 'love', 'lovely', 'cheers', 'best'] as const
+/** Icons for an owner's own choice. */
+export const WISH_ICONS = [
+  'congrats',
+  'ever',
+  'love',
+  'lovely',
+  'cheers',
+  'best',
+  'wish',
+  'hi',
+] as const satisfies readonly IconName[]
+/** As many as fit a phone. Keep the three limits in sync with qindom's Guestbook.constants.ts. */
+export const MAX_WISHES = 6
+export const WISH_EN_MAX_LENGTH = 24
+export const WISH_ZH_MAX_LENGTH = 10
 
 export const NICKNAME_MAX_LENGTH = 20
 export const PUBLIC_TEXT_MAX_LENGTH = 100
@@ -57,7 +95,7 @@ export const HOP_MS = 600
 
 /**
  * The wedding moments the owner can play on the wall, in the order of the day. Keep in sync with
- * qindom's GUESTBOOK_CUES (these, then 'lights' and 'stop').
+ * qindom's GUESTBOOK_CUES (these, then 'lights', 'stop' and 'reset').
  */
 export const MOMENTS = [
   'march',
@@ -69,7 +107,18 @@ export const MOMENTS = [
   'bouquet',
   'photo',
   'finale',
+  'farewell',
 ] as const
+
+/**
+ * Whether the couple must be on the stage for `cue`: any moment but the march-in that brings them. The server
+ * turns a phone's moment down by the same rule (qindom `Guestbook.relay.ts`, `cue`): change both.
+ */
+export const needsCouple = (cue: string): boolean =>
+  cue !== 'march' && (MOMENTS as readonly string[]).includes(cue)
+
+/** A breath between a moment and one that waited for it. */
+export const GAP_MS = 2000
 
 /** How long each plays; the phone says what is on for as long. */
 export const MOMENT_MS: Record<(typeof MOMENTS)[number], number> = {
@@ -82,4 +131,5 @@ export const MOMENT_MS: Record<(typeof MOMENTS)[number], number> = {
   bouquet: 9000,
   photo: 11_000,
   finale: 22_000,
+  farewell: 34_000,
 }

@@ -7,9 +7,11 @@ import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import {
   BUBBLE_MS,
   CLOSE_REPLACED,
+  GAP_MS,
   GREET_COOLDOWN_MS,
   MOMENT_MS,
   MOMENTS,
+  needsCouple,
 } from '@/constants/Guestbook'
 import {
   findSession,
@@ -58,12 +60,15 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** What is playing on the wall, so a guest knows to look up. */
   const moment = ref<GuestbookMoment | null>(null)
   let momentTimer: ReturnType<typeof setTimeout> | undefined
+  /** When the couple will have walked in, and the line kept until then. */
+  let arrivesAt = 0
+  let nextTimer: ReturnType<typeof setTimeout> | undefined
   /** What they have begun to write to the couple, until it is sent. */
   const drafts = reactive({ own: '', secret: '' })
   /** A message is on its way, whether or not they have left its form meanwhile. */
   const sending = ref(false)
   /** What became of it: up on the wall, kept as a secret, or not sent after all. */
-  const outcome = ref<'shown' | 'kept' | 'failed' | null>(null)
+  const outcome = ref<'shown' | 'kept' | 'failed' | 'noteUnavailable' | null>(null)
   let outcomeTimer: ReturnType<typeof setTimeout> | undefined
 
   /** The phone's view of the big screen is on, and who draws it. */
@@ -92,10 +97,12 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         // anything that changed while we were away
         void refresh()
       } else if (message.type === 'event_updated') {
-        const { title, tableCount, isOpen, isPaused } = message
-        me.value.event = { title, tableCount, isOpen, isPaused }
+        const { title, tableCount, isOpen, isPaused, wishes } = message
+        me.value.event = { title, tableCount, isOpen, isPaused, wishes }
       } else if (message.type === 'cue') {
         showMoment(message.cue)
+      } else if (message.type === 'hush') {
+        hush()
       } else if (message.type.startsWith('room')) {
         for (const listener of roomListeners) listener(message as RoomMessage)
       }
@@ -134,12 +141,28 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
 
   /** Said on the phone for as long as the wall takes to play it. */
   function showMoment(cue: GuestbookCue) {
-    if (cue === 'lights') return
+    // as on the wall: lights are not a moment, and one goodbye asked for twice does not start over
+    if (cue === 'lights' || (cue === 'farewell' && moment.value === 'farewell')) return
+    clearTimeout(nextTimer)
+    // the wall lets the couple arrive first: what is asked for on their way is said after it
+    const arriving = moment.value === 'march' ? arrivesAt - Date.now() : 0
+    if (needsCouple(cue) && arriving > 0) {
+      nextTimer = setTimeout(() => showMoment(cue), arriving + GAP_MS)
+      return
+    }
     clearMoment()
-    // stopping, or a moment a newer server knows and this phone does not
-    if (cue === 'stop' || !(MOMENTS as readonly string[]).includes(cue)) return
-    moment.value = cue
-    momentTimer = setTimeout(clearMoment, MOMENT_MS[cue])
+    // stopping, resetting, or a moment a newer server knows and this phone does not
+    if (!(MOMENTS as readonly string[]).includes(cue)) return
+    const playing = cue as GuestbookMoment
+    moment.value = playing
+    if (playing === 'march') arrivesAt = Date.now() + MOMENT_MS.march
+    momentTimer = setTimeout(clearMoment, MOMENT_MS[playing])
+  }
+
+  /** The screen has dropped what was still to come: it is not said, nor a goodbye it cut short. */
+  function hush() {
+    clearTimeout(nextTimer)
+    if (moment.value === 'farewell') clearMoment()
   }
 
   function settle(value: typeof outcome.value) {
@@ -152,6 +175,7 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
   /** There is nothing left to wait for or to say. */
   function quiet() {
     clearGreetWait()
+    clearTimeout(nextTimer)
     clearMoment()
     settle(null)
   }
@@ -289,16 +313,23 @@ export const useGuestbookGuestStore = defineStore('guestbookGuest', () => {
         { publicText: isSecret ? '' : text, privateText: isSecret ? text : '' },
         headers(),
       )
-      const data = res.data.data as { message: GuestbookOwnMessage; messagesRemaining: number }
+      const data = res.data.data as { message: GuestbookOwnMessage } & Pick<
+        GuestbookMe,
+        'messagesRemaining' | 'secretNotesRemaining'
+      >
       me.value?.messages.push(data.message)
-      if (me.value) me.value.messagesRemaining = data.messagesRemaining
+      if (me.value) {
+        me.value.messagesRemaining = data.messagesRemaining
+        me.value.secretNotesRemaining = data.secretNotesRemaining
+      }
       // it goes straight up on the wall, which ignores a greeting while it shows
       if (!isSecret) holdGreeting(BUBBLE_MS)
       settle(isSecret ? 'kept' : 'shown')
       return true
     } catch (error) {
       // unless they had been removed, and are starting over
-      if (!(await handleRemoved(error))) settle('failed')
+      if (!(await handleRemoved(error)))
+        settle(failureOf(error).code === 'notes_unavailable' ? 'noteUnavailable' : 'failed')
       return false
     } finally {
       sending.value = false

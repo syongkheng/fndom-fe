@@ -14,7 +14,7 @@ import {
   type Component,
   type ShallowRef,
 } from 'vue'
-import type { GuestbookAvatar } from '@/interfaces/Guestbook.model'
+import type { GuestbookAvatar, RoomFarewell } from '@/interfaces/Guestbook.model'
 import GuestScene from './GuestScene.vue'
 
 /** Shorter than this, or wider than tall, there is no room for a second picture of any use. */
@@ -28,9 +28,12 @@ defineProps<{
   lines: readonly string[]
 }>()
 
+const emit = defineEmits<{ farewell: [seen: RoomFarewell | null] }>()
 const view: ShallowRef<Component | null> = shallowRef(null)
 const live = ref(false)
 const whole = ref(false)
+/** The picture is the whole screen whatever is tapped. */
+const held = ref(false)
 const root = ref<HTMLElement | null>(null)
 const fits = () => window.innerHeight >= MIN_HEIGHT && window.innerHeight > window.innerWidth
 const possible = ref(fits())
@@ -68,11 +71,18 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 <template>
   <div v-if="possible" ref="root" class="room">
     <div class="room-picture" :class="{ 'room-hidden': !live }">
-      <component :is="view" v-if="view" v-model:whole="whole" @live="live = $event" />
+      <component
+        :is="view"
+        v-if="view"
+        v-model:whole="whole"
+        @live="live = $event"
+        @farewell="emit('farewell', $event)"
+        @held="held = $event"
+      />
     </div>
     <!-- as tall as its longest line, shown or not: the plain picture is then the same height -->
     <div class="room-says" :class="{ 'room-hidden': !live }">
-      <slot v-if="live" :live="true" :whole="whole" />
+      <slot v-if="live" :live="true" :whole="whole" :held="held" />
       <p v-for="line in lines" :key="line" class="room-room" aria-hidden="true">{{ line }}</p>
     </div>
     <GuestScene
@@ -83,11 +93,11 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
       :mood="mood"
       :room="lines"
     >
-      <slot v-if="!live" :live="false" :whole="false" />
+      <slot v-if="!live" :live="false" :whole="false" :held="false" />
     </GuestScene>
   </div>
   <GuestScene v-else :avatar="avatar" :name="name" :mood="mood" :room="lines">
-    <slot :live="false" :whole="false" />
+    <slot :live="false" :whole="false" :held="false" />
   </GuestScene>
 </template>
 

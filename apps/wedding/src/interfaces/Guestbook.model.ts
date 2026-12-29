@@ -20,14 +20,26 @@ export interface GuestbookAvatar {
 export type GuestbookAction = 'up' | 'down' | 'left' | 'right' | 'say_hi' | 'say_greeting' | 'jump'
 
 export type GuestbookMoment = (typeof MOMENTS)[number]
-/** What the owner can ask of the wall: a moment, the evening lights, or stop. */
-export type GuestbookCue = GuestbookMoment | 'lights' | 'stop'
+/** What the owner can ask of the wall: a moment, the evening lights, stop, or the stage reset. */
+export type GuestbookCue = GuestbookMoment | 'lights' | 'stop' | 'reset'
+/** What a screen says it has played, for the replay: the lights as they were left. */
+export type GuestbookPlayedCue = GuestbookMoment | 'lights_on' | 'lights_off' | 'stop' | 'reset'
+/** Where the couple are: not walked in yet (or the stage was reset), on the stage, or gone home. */
+export type GuestbookStage = 'away' | 'here' | 'gone'
+
+/**
+ * A message choice the owner picked: a ready-made one by id (`WISH_TEMPLATES`), or their own words in
+ * English, Chinese or both, with an icon.
+ */
+export type GuestbookWish = { id: string } | { icon: string; en?: string; zh?: string }
 
 export interface GuestbookState {
   title: string
   tableCount: number
   isOpen: boolean
   isPaused: boolean
+  /** The owner's message choices, null for the standard ones; absent from a server without them. */
+  wishes?: GuestbookWish[] | null
 }
 
 export interface GuestbookPublicEvent extends GuestbookState {
@@ -54,7 +66,10 @@ export interface GuestbookMe {
   guest: GuestbookGuest
   event: GuestbookState
   messages: GuestbookOwnMessage[]
+  /** For the screen. */
   messagesRemaining: number
+  /** Notes for the couple alone; absent from a server that counts them as messages. */
+  secretNotesRemaining?: number
 }
 
 export interface GuestbookWallMessage {
@@ -64,9 +79,50 @@ export interface GuestbookWallMessage {
   createdAt: number
 }
 
+/**
+ * A farewell as a phone's room view has it: none, or one playing with the guest still `in` the room
+ * or already `out` of it.
+ */
+export type RoomFarewell = 'none' | 'in' | 'out'
+
 export interface GuestbookWallSnapshot extends GuestbookState {
   guests: GuestbookGuest[]
   messages: GuestbookWallMessage[]
+  /**
+   * What screens have played in the last day, oldest first, `ago` in ms: a screen opened again finds
+   * out from it where the day has got to. Absent from an older server.
+   */
+  recent?: { cue: GuestbookPlayedCue; ago: number }[]
+  /** Those who have joined since the last farewell in `recent` began. Absent from an older server. */
+  newcomers?: number[]
+  /** The server's clock as it made this, to tell how long ago a message was. Absent from an older one. */
+  now?: number
+  /** It answers each report of what a screen has played with an `ack`. Absent from an older server. */
+  acks?: boolean
+}
+
+/** What a guestbook keeps of its days, for playing one back to its owner. */
+export interface GuestbookReplay {
+  title: string
+  tableCount: number
+  /** Those still here, extras among them. */
+  guests: (GuestbookGuest & { createdAt: number })[]
+  /** What the screen may show: never a secret note. */
+  messages: GuestbookWallMessage[]
+  moments: { cue: GuestbookPlayedCue; catcherId: number | null; createdAt: number }[]
+  /** This account may unlock the secret notes to show beside it. */
+  isCouple?: boolean
+}
+
+/** A secret note the couple may show beside a replay. It never goes to the screen itself. */
+export interface GuestbookReplayNote {
+  id: number
+  guestId: number
+  nickname: string
+  text: string
+  /** It cannot be opened: `text` is ''. */
+  unreadable?: boolean
+  createdAt: number
 }
 
 export type GuestbookWallServerMessage =
@@ -78,6 +134,8 @@ export type GuestbookWallServerMessage =
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'action'; guestId: number; action: GuestbookAction }
   | { type: 'cue'; cue: GuestbookCue }
+  /** The server has dealt with the screen's report of this number: it need not be sent again. */
+  | { type: 'ack'; id: number }
   /**
    * Start or stop saying where everyone is, for the phones that are watching; `lead` is false when
    * they are following another screen.
@@ -91,6 +149,8 @@ export type ScenePosition = [guestId: number, x: number, y: number, hiMs?: numbe
 /** `name` is '' between moments; `catcherId` is 0 when nobody is to catch anything. */
 export type SceneMoment = [name: GuestbookMoment | '', elapsedMs: number, catcherId: number]
 export type SceneNote = [messageId: number, greeting: 0 | 1, remainingMs: number]
+/** `back` are those who have walked back in since everyone went home. */
+export type SceneStage = [stage: GuestbookStage, back: number[]]
 /** A note as a phone gets it, with the words. */
 export type RoomNote = [
   messageId: number,
@@ -112,6 +172,7 @@ export interface SceneFrame {
   moment?: SceneMoment
   evening?: boolean
   notes?: SceneNote[]
+  stage?: SceneStage
 }
 
 /** What a watching phone is told: everything when `full`, else only what changed. */
@@ -125,6 +186,7 @@ export interface RoomFrame {
   moment?: SceneMoment
   evening?: boolean
   notes?: RoomNote[]
+  stage?: SceneStage
 }
 
 export type RoomMessage =
@@ -137,6 +199,7 @@ export type GuestbookPhoneServerMessage =
   | { type: 'ready'; isPaused: boolean }
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'cue'; cue: GuestbookCue }
+  | { type: 'hush' }
   | RoomMessage
 
 /** One of the owner's guestbooks, as listed. */
@@ -147,11 +210,20 @@ export interface GuestbookSummary extends GuestbookState {
   extraCount?: number
   messageCount: number
   createdAt: number
+  /** False where this account is the couple and someone else made it. */
+  isCreator?: boolean
 }
 
 export interface GuestbookAdminEvent extends GuestbookSummary {
   joinToken: string
   wallKey: string
+  /** This account's email is the couple's: it may unlock the secret notes. */
+  isCouple: boolean
+  /** Whole for the couple, masked for anyone else. */
+  coupleEmail: string
+  canChangeCoupleEmail: boolean
+  /** A secret note has arrived at some time: changing the email then takes an unlock. */
+  hasHadSecretNote: boolean
 }
 
 export interface GuestbookAdminGuest extends GuestbookGuest {
@@ -164,7 +236,11 @@ export interface GuestbookAdminMessage {
   guestId: number
   nickname: string
   publicText: string | null
+  /** Only while the couple have the notes unlocked. */
   privateText: string | null
+  hasPrivateText: boolean
+  /** Unlocked, but this one cannot be opened. */
+  noteUnreadable?: boolean
   isHidden: boolean
   createdAt: number
 }

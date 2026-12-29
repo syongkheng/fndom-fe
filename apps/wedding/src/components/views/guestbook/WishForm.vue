@@ -1,38 +1,83 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH, WISHES } from '@/constants/Guestbook'
+import { PRIVATE_TEXT_MAX_LENGTH, PUBLIC_TEXT_MAX_LENGTH } from '@/constants/Guestbook'
 import { useGuestControls } from '@/stores/guestControls'
 import { isBlank, textLength } from '@/utilities/guestbook/text'
+import { isTemplate, wishCards, type ReadyWords } from '@/utilities/guestbook/wishes'
 import GuestScene from './GuestScene.vue'
 import PixelIcon from './PixelIcon.vue'
 
+/** More letters than this can take three lines on a narrow phone. */
+const LONG_CARD = 16
+/** And a word longer than this can be broken in two on one. */
+const LONG_WORD = 11
+/** A screen reader reads what arrives in a live region, not what one arrives with. */
+const ANNOUNCE_MS = 500
+
 /**
- * One card is chosen, and that is what is sent. It is a wish to begin with, so that one tap sends it;
- * writing something is for those who want to.
+ * One card is chosen, and that is what is sent. It is a message to begin with, so that one tap sends it;
+ * writing something is for those who want to. `noteOnly` asks for nothing but a secret note to the
+ * couple, as soon as a guest has joined.
  */
+const props = defineProps<{ noteOnly?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useGuestControls()
 
+const readyWords: ReadyWords = (id, language) =>
+  t(`guestbook.wish.ready.${id}`, {}, { locale: language })
 const ready = computed(() =>
-  WISHES.map((icon) => ({ icon, text: t(`guestbook.wish.ready.${icon}`) })),
+  wishCards(store.me?.event.wishes, locale.value === 'zh' ? 'zh' : 'en', readyWords),
 )
-const cards = computed(() => [
-  ...ready.value,
-  { icon: 'own' as const, text: t('guestbook.wish.own') },
-  { icon: 'secret' as const, text: t('guestbook.wish.secret') },
-])
-type Choice = (typeof WISHES)[number] | 'own' | 'secret'
+/** The owner's own words can be longer than the ready-made ones, so all the cards are set smaller. */
+const long = computed(() =>
+  ready.value.some(
+    ({ id, text }) =>
+      !isTemplate(id) &&
+      (textLength(text) > LONG_CARD ||
+        text.split(/\s+/).some((word) => textLength(word) > LONG_WORD)),
+  ),
+)
+/** What may still be sent. An older server counts both kinds together. */
+const allowed = computed(() => {
+  const screen = store.me?.messagesRemaining ?? 0
+  return { screen, secret: store.me?.secretNotesRemaining ?? screen }
+})
+/**
+ * Only the note to the couple: as a guest is asked on joining, or once the screen has had all their
+ * messages, and then without a screenful of cards that cannot be picked above the box.
+ */
+const noteAlone = computed(
+  () => props.noteOnly || (allowed.value.screen <= 0 && allowed.value.secret > 0),
+)
+const cards = computed(() => {
+  const noScreen = allowed.value.screen <= 0
+  const noSecret = allowed.value.secret <= 0
+  return [
+    ...ready.value.map((card) => ({ ...card, off: noScreen })),
+    { id: 'own', icon: 'own' as const, text: t('guestbook.wish.own'), off: noScreen },
+    {
+      id: 'secret',
+      icon: 'secret' as const,
+      text: t(`guestbook.wish.${noSecret ? 'secretGone' : 'secret'}`),
+      off: noSecret,
+    },
+  ]
+})
 
-/** Whatever they had begun to write, or else a wish they have not sent yet. */
-function firstChoice(): Choice {
-  if (!isBlank(store.drafts.own)) return 'own'
-  if (!isBlank(store.drafts.secret)) return 'secret'
+/** Whatever they had begun to write, or else a message not sent yet: of what may still go. */
+function firstChoice(): string {
+  const { screen, secret } = allowed.value
+  if (props.noteOnly) return 'secret'
+  if (screen > 0 && !isBlank(store.drafts.own)) return 'own'
+  if (secret > 0 && !isBlank(store.drafts.secret)) return 'secret'
+  if (screen <= 0) return 'secret'
   const sent = store.me?.messages.map((m) => m.publicText)
-  return ready.value.find(({ text }) => !sent?.includes(text))?.icon ?? 'own'
+  const unsent = ready.value.find(({ texts }) => !texts.some((text) => sent?.includes(text)))
+  return unsent?.id ?? 'own'
 }
-const choice = ref<Choice>(firstChoice())
+const choice = ref(firstChoice())
 const isSecret = computed(() => choice.value === 'secret')
 /** What they write themselves, if that is what they have chosen. */
 const written = computed(() =>
@@ -43,16 +88,27 @@ const draft = computed({
   set: (text) => written.value && (store.drafts[written.value] = text),
 })
 const words = computed(() =>
-  (ready.value.find(({ icon }) => icon === choice.value)?.text ?? draft.value).trim(),
+  (ready.value.find(({ id }) => id === choice.value)?.text ?? draft.value).trim(),
 )
+/** Their note has only just gone: the character says so, until they pick something. */
+const justNoted = !props.noteOnly && store.outcome === 'kept'
+const noted = ref(justNoted)
+watch(choice, () => (noted.value = false))
+const announced = ref('')
+let announcing: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  if (!justNoted) return
+  announcing = setTimeout(() => (announced.value = t('guestbook.wish.noteSaved')), ANNOUNCE_MS)
+})
+onUnmounted(() => clearTimeout(announcing))
 
-const problem = ref<'empty' | 'long' | 'failed' | ''>('')
+const problem = ref<'empty' | 'long' | 'failed' | 'noteUnavailable' | ''>('')
 watch([choice, draft], () => (problem.value = ''))
 // the answer may be to a message sent from here before they left and came back
 watch(
   () => store.outcome,
   (outcome) => {
-    if (outcome === 'failed') problem.value = 'failed'
+    if (outcome === 'failed' || outcome === 'noteUnavailable') problem.value = outcome
     // on the next screen the character says what became of it
     else if (outcome) emit('done')
   },
@@ -62,6 +118,13 @@ const field = ref<{ focus: () => void } | null>(null)
 /** A tap goes straight on to writing; the arrow keys may only be passing by. */
 const tapping = ref(false)
 watch(choice, () => tapping.value && field.value?.focus(), { flush: 'post' })
+// their card may be gone: the owner changes the choices, or the last of a kind has been sent
+watch(cards, (now) => {
+  if (now.some((card) => card.id === choice.value && !card.off)) return
+  // not a tap of theirs: the keyboard stays down
+  tapping.value = false
+  choice.value = firstChoice()
+})
 /** What opens is under the bar at the bottom: up to where it can be seen while writing. */
 const bringUp = ({ target }: FocusEvent) =>
   (target as HTMLElement).scrollIntoView({ block: 'center' })
@@ -76,8 +139,16 @@ const count = computed(() => {
 })
 const shut = computed(() => {
   if (!store.me?.event.isOpen) return t('guestbook.wish.closed')
-  return store.me.messagesRemaining > 0 ? '' : t('guestbook.wish.none')
+  const { screen, secret } = allowed.value
+  if (props.noteOnly) return secret > 0 ? '' : t('guestbook.wish.noteNone')
+  return screen > 0 || secret > 0 ? '' : t('guestbook.wish.none')
 })
+/** Everything the character may be saying, so that the picture does not change size. */
+const lines = computed(() => [
+  ...(noteAlone.value ? [] : ready.value.map(({ text }) => text)),
+  t('guestbook.wish.hush'),
+  ...(justNoted ? [t('guestbook.wish.noteSaved')] : []),
+])
 
 async function send() {
   if (store.sending) return
@@ -90,17 +161,25 @@ async function send() {
   const sent = await store.sendMessage(words.value, isSecret.value)
   if (sent && draftSent) store.drafts[draftSent] = ''
 }
+
+/**
+ * Not this time. A note begun and skipped is dropped, or the next screen would open on it again; one
+ * already on its way is kept until it has arrived.
+ */
+function putOff() {
+  if (props.noteOnly && !store.sending) store.drafts.secret = ''
+  emit('done')
+}
 </script>
 
 <template>
   <form v-if="store.me" class="step" novalidate @submit.prevent="send">
-    <GuestScene
-      :avatar="store.me.guest.avatar"
-      :name="store.me.guest.nickname"
-      :room="[...ready.map(({ text }) => text), t('guestbook.wish.hush')]"
-    >
-      <p class="wish-preview">{{ isSecret ? t('guestbook.wish.hush') : words || '…' }}</p>
+    <GuestScene :avatar="store.me.guest.avatar" :name="store.me.guest.nickname" :room="lines">
+      <p v-if="noted" class="wish-preview">{{ t('guestbook.wish.noteSaved') }}</p>
+      <p v-else-if="isSecret" class="wish-preview">{{ t('guestbook.wish.hush') }}</p>
+      <p v-else class="wish-preview wish-words">{{ words || '…' }}</p>
     </GuestScene>
+    <p class="sr-only" role="status">{{ announced }}</p>
 
     <template v-if="shut">
       <p class="step-note" role="status" tabindex="-1" data-focus>{{ shut }}</p>
@@ -110,19 +189,29 @@ async function send() {
     </template>
 
     <template v-else>
-      <fieldset class="wishes" @pointerdown="tapping = true" @keydown="tapping = false">
+      <div v-if="noteAlone" class="step-ask">
+        <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.noteTitle') }}</h2>
+        <p v-if="!noteOnly" class="step-note">{{ t('guestbook.wish.noMore') }}</p>
+      </div>
+      <fieldset
+        v-else
+        class="wishes"
+        :class="{ 'is-long': long }"
+        @pointerdown="tapping = true"
+        @keydown="tapping = false"
+      >
         <legend class="step-ask">
           <h2 tabindex="-1" data-focus>{{ t('guestbook.wish.title') }}</h2>
         </legend>
         <label
-          v-for="{ icon, text } in cards"
-          :key="icon"
+          v-for="card in cards"
+          :key="card.id"
           class="wish"
-          :class="{ 'is-chosen': choice === icon }"
+          :class="{ 'is-chosen': choice === card.id, 'is-off': card.off }"
         >
-          <input v-model="choice" type="radio" name="wish" :value="icon" />
-          <PixelIcon :name="icon" />
-          <span>{{ text }}</span>
+          <input v-model="choice" type="radio" name="wish" :value="card.id" :disabled="card.off" />
+          <PixelIcon :name="card.icon" />
+          <span>{{ card.text }}</span>
         </label>
       </fieldset>
 
@@ -146,8 +235,8 @@ async function send() {
           {{ problem && t(`guestbook.wish.${problem}`) }}
         </p>
         <div class="wish-end">
-          <button type="button" class="bp-btn" @click="emit('done')">
-            {{ t('guestbook.wish.later') }}
+          <button type="button" class="bp-btn" @click="putOff">
+            {{ t(`guestbook.wish.${noteOnly ? 'skip' : 'later'}`) }}
           </button>
           <button type="submit" class="bp-btn bp-btn--primary">
             {{
@@ -161,7 +250,17 @@ async function send() {
 </template>
 
 <style scoped>
-.wish-preview {
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* their own may run long; what we tell them is never cut */
+.wish-words {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -204,9 +303,28 @@ async function send() {
   touch-action: manipulation;
 }
 
+/* so that six of the longest still fit one screen */
+.is-long .wish {
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+.is-long .wish svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
 .wish.is-chosen {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
+}
+
+.wish.is-off {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .wish:has(:focus-visible) {
@@ -268,6 +386,21 @@ async function send() {
   .wish svg {
     width: 28px;
     height: 28px;
+  }
+
+  .is-long .wish {
+    padding: 1px 3px;
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
+}
+
+/* the narrowest phones: still room for "Congratulations" in one piece */
+@media (max-width: 359px) {
+  .is-long .wish {
+    gap: 2px;
+    padding-inline: 1px;
+    font-size: 0.8125rem;
   }
 }
 </style>

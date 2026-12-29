@@ -273,7 +273,11 @@ export function drawProps({ ctx, u, director, couple }: Show): void {
   const hands = raisedHands(couple)
   if (moment === 'toast' && couple.bride.pose.arm === 'raise') {
     for (const { x, y } of hands) coupe(p, x, y - 4)
-  } else if (moment === 'bouquet' && t > 900 && t < THROW_MS) {
+  } else if (
+    (moment === 'bouquet' && t > 900 && t < THROW_MS) ||
+    (moment === 'farewell' && couple.bride.pose.arm === 'wave')
+  ) {
+    // she waves with her flowers in her hand
     posy(p, hands[0].x, hands[0].y - 5)
   }
 }
@@ -400,7 +404,9 @@ export function drawEffects(show: Show, catcher: Point | null): void {
   switch (moment) {
     case null:
       // now and then, a little heart between them
-      if (!still) risingHearts(p, timeMs % 9000, over(48), 1, 0, 0)
+      if (!still && director.stage === 'here') {
+        risingHearts(p, timeMs % 9000, over(48), 1, 0, 0)
+      }
       break
     case 'march':
       if (!still) marchPetals(p, t, show)
@@ -586,8 +592,11 @@ function headline(
   say: Say,
   catcherName: string | null,
 ): { from: number; to: number; text: string } | undefined {
-  const { moment, elapsed: t } = director
-  if (!moment) return
+  const { moment, elapsed: t, stage } = director
+  if (!moment) {
+    // the day is over: the thanks stay up
+    return stage === 'gone' ? { from: -Infinity, to: Infinity, text: say('finale') } : undefined
+  }
   const end = MOMENT_MS[moment]
   const lines: [number, number, () => string][] = []
   if (moment === 'march') lines.push([300, 4800, () => say('march')])
@@ -614,12 +623,17 @@ function headline(
     lines.push([0, 1200, () => say('smile')], [FLASH_AT - 600, PRINT_AT, () => say('cheese')])
   }
   if (moment === 'finale') lines.push([2500, end - 800, () => say('finale')])
+  if (moment === 'farewell') lines.push([2500, end, () => say('finale')])
   const line = lines.find(([from, to]) => t >= from && t < to)
   return line && { from: line[0], to: line[1], text: line[2]() }
 }
 
-/** The group photo's print, kept from the flash until the moment ends. */
-let print: { serial: number; image: HTMLCanvasElement } | null = null
+/**
+ * The group photo's print, kept from the flash until the moment ends. It is one director's: a replay
+ * taken back has a new one, which counts from the start again.
+ */
+let print: { of: Director; serial: number; image: HTMLCanvasElement } | null = null
+const printed = (director: Director) => print?.of === director && print.serial === director.serial
 const FLASH_AT = 4200
 const PRINT_AT = FLASH_AT + 600
 
@@ -650,11 +664,11 @@ function takePrint({ ctx, size, director }: Show): void {
       image.width,
       image.height,
     )
-  print = { serial: director.serial, image }
+  print = { of: director, serial: director.serial, image }
 }
 
 function showPrint({ ctx, size, director, coupleFoot, still }: Show, title: string): void {
-  if (!print || print.serial !== director.serial) return
+  if (!print || !printed(director)) return
   const t = director.elapsed
   const shown = still ? Number(t >= PRINT_AT) : ramp(t, PRINT_AT, 450)
   const gone = ramp(t, MOMENT_MS.photo - 500, 500)
@@ -733,7 +747,7 @@ export function drawHeadline(show: Show, words: Words, at: { y: number; size: nu
 
   if (moment === 'photo') {
     // taken before anything of the headline is on the screen
-    if (t >= FLASH_AT && print?.serial !== director.serial) takePrint(show)
+    if (t >= FLASH_AT && !printed(director)) takePrint(show)
     if (!still && t >= FLASH_AT && t < FLASH_AT + 600) {
       ctx.fillStyle = `rgba(255, 253, 244, ${0.95 * (1 - (t - FLASH_AT) / 600)})`
       ctx.fillRect(0, 0, size.width, size.height)

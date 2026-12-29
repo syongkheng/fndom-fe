@@ -6,7 +6,9 @@ import PageBackButton from '@shared/components/common/PageBackButton.vue'
 import { useToast } from '@shared/composables/useToast'
 import { useGuestbookAdminStore } from '@/stores/guestbookAdmin'
 import { failureOf } from '@/stores/guestbookGuest'
+import ChoicesPanel from './ChoicesPanel.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import CoupleAccess from './CoupleAccess.vue'
 import ExtrasPanel from './ExtrasPanel.vue'
 import ModerationList from './ModerationList.vue'
 import MomentsPanel from './MomentsPanel.vue'
@@ -34,6 +36,13 @@ async function load() {
     if (asked === id.value) state.value = failureOf(error).status === 404 ? 'missing' : 'error'
   }
 }
+
+const deleteQuestion = computed(() => {
+  const asked = t('guestbook.admin.confirmDelete', { name: store.event?.title ?? '' })
+  const hasNotes =
+    store.event?.hasHadSecretNote || store.messages.some((message) => message.hasPrivateText)
+  return hasNotes ? `${asked} ${t('guestbook.admin.confirmNotesToo')}` : asked
+})
 
 async function remove() {
   confirming.value = false
@@ -82,19 +91,35 @@ watch(
       <SessionControls />
       <MomentsPanel />
       <ExtrasPanel />
+      <!-- above the messages, so that going to and from the replay shows none of them;
+           a server that knows no choices keeps nothing to play back either -->
+      <section v-if="store.event.wishes !== undefined" class="bp-panel replay">
+        <p>{{ t('guestbook.replay.hint') }}</p>
+        <RouterLink class="bp-btn retry replay-link" :to="`/guestbook/${store.event.id}/replay`">
+          {{ t('guestbook.replay.button') }}
+        </RouterLink>
+      </section>
       <ModerationList />
+      <CoupleAccess />
       <SessionSettings />
+      <ChoicesPanel />
       <SessionLinks />
       <section class="bp-panel danger">
         <h2>{{ t('guestbook.admin.dangerHeading') }}</h2>
         <p>{{ t('guestbook.admin.dangerHint') }}</p>
-        <button type="button" class="bp-btn retry danger-btn" @click="confirming = true">
+        <button
+          type="button"
+          class="bp-btn retry danger-btn"
+          :disabled="store.event.isCreator === false"
+          @click="confirming = true"
+        >
           {{ t('guestbook.admin.delete') }}
         </button>
+        <p v-if="store.event.isCreator === false">{{ t('guestbook.admin.deleteCreatorOnly') }}</p>
       </section>
       <ConfirmDialog
         :open="confirming"
-        :message="t('guestbook.admin.confirmDelete', { name: store.event.title })"
+        :message="deleteQuestion"
         @confirm="remove"
         @cancel="confirming = false"
       />

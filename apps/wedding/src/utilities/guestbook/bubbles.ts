@@ -26,6 +26,8 @@ export class BubbleQueue {
   /** New messages: shown before anything else, each one in full. */
   private fresh: GuestbookWallMessage[] = []
   private greetings: GuestbookWallMessage[] = []
+  /** Those up that are new, not brought back or asked for. */
+  private firstShowing = new WeakSet<Bubble>()
   private greetedAt = new Map<number, number>()
   private endedAt = new Map<number, number>()
   private clock = 0
@@ -37,6 +39,11 @@ export class BubbleQueue {
     if (this.fresh.some((m) => m.id === message.id)) return
     this.fresh.push(message)
     this.greetings = this.greetings.filter((m) => m.guestId !== message.guestId)
+  }
+
+  /** A new message is still waiting, or still up for the first time. */
+  get busy(): boolean {
+    return this.fresh.length > 0 || this.visible.some((b) => this.firstShowing.has(b))
   }
 
   /** "Say my greeting". Ignored while that guest has something up or waiting, or just asked. */
@@ -107,18 +114,21 @@ export class BubbleQueue {
       if (this.visible.filter((b) => b.greeting === greeting).length >= limit) return
       const next = queue.findIndex((m) => !this.isUp(m.guestId))
       if (next < 0) return
-      this.show(queue.splice(next, 1)[0], greeting)
+      const bubble = this.show(queue.splice(next, 1)[0], greeting)
+      if (!greeting) this.firstShowing.add(bubble)
     }
   }
 
-  private show(message: GuestbookWallMessage, greeting: boolean): void {
-    this.visible.push({
+  private show(message: GuestbookWallMessage, greeting: boolean): Bubble {
+    const bubble = {
       messageId: message.id,
       guestId: message.guestId,
       text: message.publicText,
       greeting,
       remaining: BUBBLE_MS,
-    })
+    }
+    this.visible.push(bubble)
+    return bubble
   }
 }
 

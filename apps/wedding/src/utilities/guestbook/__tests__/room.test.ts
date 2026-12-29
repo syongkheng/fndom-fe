@@ -9,6 +9,7 @@ import { cakeAt, coupleAt, Director, marks } from '../moments'
 import { tabOf, writingFor, type PhoneScene } from '../phoneView'
 import type { Anchor } from '../render'
 import { createSceneReporter, HEARTBEAT_MS, SCENE_UNIT, SCENE_VERSION } from '../scene'
+import { PERSON } from '../sprite'
 import { WallModel } from '../wallModel'
 import {
   aisle,
@@ -52,10 +53,113 @@ describe('the world a phone rebuilds', () => {
     const digest = createHash('sha1').update(JSON.stringify(layouts)).digest('hex').slice(0, 16)
     expect([SCENE_VERSION, digest]).toMatchInlineSnapshot(`
       [
-        1,
+        2,
         "e28827c6de7035c1",
       ]
     `)
+  })
+})
+
+describe('the empty stage, on a phone', () => {
+  /** The wall's frames as the server would pass them on. */
+  function follow() {
+    const { model } = wall(3)
+    const reporter = createSceneReporter()
+    const phone = new MirrorModel()
+    let at = 0
+    const tell = () => {
+      const frame = reporter.next(model, SIZE, (at += 1000))
+      if (!frame) return
+      reporter.commit()
+      const { type: _, p, stage, ...rest } = frame
+      const sent = { ...rest, type: 'room', ...(p && { p }), ...(stage && { stage }) }
+      const guests = [...model.actors.values()].map((actor) => actor.guest)
+      phone.receive((frame.full ? { ...sent, guests } : sent) as RoomFrame)
+    }
+    const run = (ms: number) => {
+      for (let t = 0; t < ms; t += 100) {
+        model.tick(100)
+        phone.tick(100)
+      }
+    }
+    return { model, phone, tell, run }
+  }
+
+  it('says where the couple are, and who has walked back in', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('reset')
+    tell()
+    expect(phone.director.stage).toBe('away')
+    model.press('march')
+    run(MOMENT_MS.march)
+    model.press('farewell')
+    tell()
+    expect([phone.director.moment, phone.director.stage]).toEqual(['farewell', 'here'])
+    run(MOMENT_MS.farewell)
+    tell()
+    expect([phone.director.stage, [1, 2, 3].filter((id) => phone.present(id))]).toEqual([
+      'gone',
+      [],
+    ])
+    model.apply({ type: 'action', guestId: 2, action: 'say_hi' })
+    tell()
+    expect([1, 2, 3].filter((id) => phone.present(id))).toEqual([2])
+  })
+
+  it('puts a guest who comes back after the goodbye at the arch, not sliding from their old place', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('march')
+    run(MOMENT_MS.march)
+    tell()
+    model.press('farewell')
+    tell()
+    run(MOMENT_MS.farewell)
+    tell()
+    model.apply({ type: 'action', guestId: 2, action: 'say_hi' })
+    tell()
+    const door = model.actors.get(2)!.position
+    const seen = phone.actors.get(2)!.position
+    expect(Math.abs(seen.x - door.x)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+    expect(Math.abs(seen.y - door.y)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+  })
+
+  it('says where the couple are with every change of moment, for a phone that ran ahead', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('march')
+    run(MOMENT_MS.march)
+    tell()
+    model.press('farewell')
+    tell()
+    // the phone's clock runs ahead: its goodbye is over before the wall stops the wall's
+    for (let t = 0; t < MOMENT_MS.farewell; t += 100) phone.tick(100)
+    expect(phone.director.stage).toBe('gone')
+    model.press('stop')
+    tell()
+    expect([phone.director.moment, phone.director.stage]).toEqual([null, 'here'])
+  })
+
+  it('has the couple there when a wall of the earlier kind says nothing of it', () => {
+    const phone = new MirrorModel()
+    phone.director.stage = 'gone'
+    phone.receive({ type: 'room', full: true, v: SCENE_VERSION, guests: [], size: SIZE })
+    expect(phone.director.stage).toBe('here')
+  })
+
+  it('works out the way out from where each stood, as the wall does', () => {
+    const { model, phone, tell, run } = follow()
+    model.apply({ type: 'guest_joined', guest: guest(4) })
+    tell()
+    model.press('farewell')
+    run(3000)
+    tell()
+    // the fourth was still on the way in when the goodbye began: they too leave from their place
+    expect(model.actors.get(4)!.strolling).toBe(true)
+    for (const id of [1, 2, 3, 4]) {
+      const place = model.target(model.actors.get(id)!)
+      const told = phone.target(phone.actors.get(id)!)
+      expect(Math.abs(told.x - place.x)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+      expect(Math.abs(told.y - place.y)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+    }
   })
 })
 
@@ -427,6 +531,15 @@ describe('what the phone writes over its picture', () => {
       }
     }
     expect(arrows).toBeGreaterThan(0)
+  })
+
+  it('writes a name under the guest as they are drawn, not where they still stand', () => {
+    const { scene, anchors, scale } = room(1, () => [60, 200], [])
+    // on the way out they are drawn further down than the place they count as standing in
+    const { head, chin, foot, x } = anchors.get(1)!
+    anchors.set(1, { x, head: head + 20, chin: chin + 20, foot: foot + 20 })
+    const [own] = writingFor(ctx, scene, anchors, scale, couple).names
+    expect(own!.y).toBeCloseTo(head + 20 + PERSON.tall * scale + 2)
   })
 
   it('writes their own note first, one only in a short picture, none while paused', () => {

@@ -80,6 +80,8 @@ export function createTryParty(
     } as GuestbookMe,
     connection: 'open',
     greetWait: 0,
+    // no wedding moments are played in this one
+    moment: null,
     outcome: null,
     drafts: { own: '', secret: '' },
     sending: false,

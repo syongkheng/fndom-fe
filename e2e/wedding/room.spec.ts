@@ -36,7 +36,7 @@ const positions = [
 const picture = (more = {}) => ({
   type: 'room',
   full: true,
-  v: 1,
+  v: 2,
   size: WALL,
   guests,
   p: positions,
@@ -187,7 +187,7 @@ for (const [width, height] of [
       await shot(page, `whole-${width}x${height}`)
       await roomCanvas(page).click()
 
-      room.tell({ type: 'room', v: 1, moment: ['kiss', 0, 0] })
+      room.tell({ type: 'room', v: 2, moment: ['kiss', 0, 0] })
       room.tell({ type: 'cue', cue: 'kiss' })
       await page.waitForTimeout(600)
       expect(await couple(page, 'kiss')).toBe('whole')
@@ -196,6 +196,52 @@ for (const [width, height] of [
     })
   })
 }
+
+test.describe('while the room says goodbye', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('greys what cannot be done, and lets a guest still in the room wave', async ({ page }) => {
+    const room = await open(page)
+    await goLive(page, room)
+    const arrow = page.locator('.pad button').first()
+    const jump = page.getByRole('button', { name: 'Jump' })
+    const hi = page.getByRole('button', { name: 'Say hi' })
+
+    room.tell({ type: 'room', v: 2, moment: ['farewell', 0, 0] })
+    await expect(arrow).toBeDisabled()
+    await expect(jump).toBeDisabled()
+    await expect(hi).toBeEnabled()
+    await expect(page.getByRole('status')).toHaveText('Goodbye! We are all heading home.')
+    await shot(page, 'farewell-390x844')
+
+    // far enough on that this guest has left
+    room.tell({ type: 'room', v: 2, moment: ['farewell', 25_000, 0] })
+    await expect(hi).toBeDisabled()
+
+    // it is over, and pressing anything brings them back
+    room.tell({ type: 'room', v: 2, moment: ['', 0, 0] })
+    await expect(arrow).toBeEnabled()
+    await expect(jump).toBeEnabled()
+    await expect(hi).toBeEnabled()
+  })
+
+  test('offers no tap while the whole screen is all there is to see', async ({ page }) => {
+    const room = await open(page)
+    await goLive(page, room)
+    const says = page.getByRole('status')
+    await expect(says).toHaveText('Walk me around! Tap the picture to see everyone.')
+    // the guest of this phone has gone home with everyone: the picture is of the whole screen
+    room.tell({ type: 'room', v: 2, stage: ['gone', []] })
+    const plainly = 'Walk me around! Find my gold arrow on the big screen.'
+    await expect(says).toHaveText(plainly)
+    // a finger lands on it all the same, though to Playwright a disabled control is not to be clicked
+    await roomCanvas(page).click({ force: true })
+    await expect(says).toHaveText(plainly)
+    // back again, the picture is theirs, and a tap is offered
+    room.tell({ type: 'room', v: 2, stage: ['gone', [1]] })
+    await expect(says).toHaveText('Walk me around! Tap the picture to see everyone.')
+  })
+})
 
 test.describe('when the room cannot be shown', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -293,28 +339,30 @@ test.describe('the big screen’s switch for phones', () => {
     })
     await page.goto(`/guestbook/wall#${TOKEN}`)
 
+    // where the couple are is said too, and is another matter
+    const switched = () => sent.filter((f) => f.type !== 'stage').at(-1)
     const toggle = page.getByRole('button', { name: 'Show the room on phones' })
     const note = page.getByText('Phones are following another screen.')
     await page.mouse.move(400, 400)
     await expect(note).toBeVisible()
     await shot(page, 'wall-not-followed')
     // every snapshot is answered with the switch: a flick made while it was on its way is lost
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: false })
 
     // said even though this screen was never asked for anything
     await toggle.click()
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: true })
     await expect(note).toBeHidden()
 
     // and it says so again when it connects
     await page.reload()
     await expect.poll(() => sent.filter((f) => f.type === 'auth').length).toBe(2)
     expect(sent.filter((f) => f.type === 'auth').at(-1)).toMatchObject({ off: true })
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: true })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: true })
 
     await page.mouse.move(500, 500)
     await toggle.click()
-    await expect.poll(() => sent.at(-1)).toEqual({ type: 'scene', v: 1, off: false })
+    await expect.poll(() => switched()).toEqual({ type: 'scene', v: 2, off: false })
     await expect(note).toBeVisible()
     tell({ type: 'report', on: false, lead: true })
     await expect(note).toBeHidden()

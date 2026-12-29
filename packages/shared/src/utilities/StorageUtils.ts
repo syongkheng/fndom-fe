@@ -5,6 +5,7 @@ export enum StorageKey {
   GUESTBOOK_SESSIONS = 'guestbookSessions',
   /** Whether this screen shows the room on guests' phones. */
   GUESTBOOK_ROOM = 'guestbookRoom',
+  GUESTBOOK_BAR_OFF = 'guestbookBarOff',
 }
 
 type StorageType = 'local' | 'session'

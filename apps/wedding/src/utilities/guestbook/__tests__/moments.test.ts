@@ -1,15 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
+import { GAP_MS, MOMENT_MS, MOMENTS } from '@/constants/Guestbook'
 import type { GuestbookMoment } from '@/interfaces/Guestbook.model'
 import { cakeArt } from '../banquet'
 import { COUPLE_HEIGHT, COUPLE_WIDTH, couplePixels, STAND, type Pose } from '../couple'
-import { drawCake, drawEffects, drawProps, type Show } from '../festivities'
+import { COUPLE_WALK_FROM, COUPLE_WALK_MS, FADE_MS, GUESTS_GONE_MS } from '../farewell'
+import { drawCake, drawEffects, drawHeadline, drawProps, type Show } from '../festivities'
 import { pixel } from '../garden'
 import {
   APART,
   cakeAt,
+  coupleAlpha,
   coupleArea,
   coupleAt,
+  coupleNow,
   Director,
   FLIGHT_MS,
   MARCH_FROM,
@@ -90,14 +93,14 @@ describe('the director', () => {
 })
 
 describe('notes while the couple move', () => {
-  it('are put away for the march-in, the first dance and the flash, and no other time', () => {
+  it('are put away for the march-in, first dance, flash and farewell, and no other time', () => {
     const held = MOMENTS.filter((moment) => {
       const director = new Director()
       director.play(moment, [])
       run(director, 5000)
       return director.holdsNotes
     })
-    expect(held).toEqual(['march', 'dance', 'photo'])
+    expect(held).toEqual(['march', 'dance', 'photo', 'farewell'])
   })
 
   it.each([...MOMENTS, null])(
@@ -115,6 +118,98 @@ describe('notes while the couple move', () => {
       }
     },
   )
+})
+
+describe('the stage and the director', () => {
+  it('has the couple on it from a moment until a farewell runs out, and not after a reset', () => {
+    const director = new Director()
+    director.stage = 'away'
+    expect([
+      director.refuses('toast'),
+      director.refuses('march'),
+      director.refuses('stop'),
+    ]).toEqual([true, false, false])
+    director.play('march', [])
+    expect([director.stage, director.refuses('toast')]).toEqual(['here', false])
+    director.play('farewell', [])
+    expect([director.stage, director.dark]).toEqual(['here', true])
+    run(director, MOMENT_MS.farewell)
+    expect([director.moment, director.stage, director.dark]).toEqual([null, 'gone', true])
+    run(director, 3000)
+    expect(director.dusk).toBe(1)
+    director.play('reset', [])
+    expect([director.stage, director.resets, director.dark]).toEqual(['away', 1, false])
+  })
+
+  it('leaves the couple where they are when a farewell is stopped part way', () => {
+    const director = new Director()
+    director.play('farewell', [])
+    run(director, 10_000)
+    director.play('stop', [])
+    expect([director.moment, director.stage, director.dark]).toEqual([null, 'here', false])
+  })
+
+  it('knows what is still to follow the march-in, until it begins', () => {
+    const director = new Director()
+    director.play('march', [])
+    director.after('toast')
+    expect(director.waiting).toBe('toast')
+    // the couple have arrived, and it has not begun
+    director.tick(MOMENT_MS.march, [])
+    expect([director.moment, director.waiting]).toEqual([null, 'toast'])
+    director.tick(GAP_MS, [])
+    expect([director.moment, director.waiting]).toEqual(['toast', null])
+  })
+
+  it('ends the whole day with the farewell', () => {
+    const director = new Director()
+    director.stage = 'away'
+    director.playAll([])
+    run(director, 200_000)
+    expect([director.moment, director.stage, director.playingAll]).toEqual([null, 'gone', false])
+    expect(MOMENTS.at(-1)).toBe('farewell')
+  })
+})
+
+describe('the farewell', () => {
+  const at = (t: number, still = false) => coupleAt('farewell', t, stage, still)
+
+  it('keeps the couple at their place, waving, until the last guest has gone', () => {
+    const arms = new Set<string>()
+    for (let t = 0; t <= GUESTS_GONE_MS; t += 100) {
+      const { bride, groom } = at(t)
+      expect([bride.y, groom.y]).toEqual([stage.home.y, stage.home.y])
+      arms.add(bride.pose.arm)
+    }
+    expect(arms).toEqual(new Set(['reach', 'wave']))
+  })
+
+  it('then takes them down the carpet hand in hand, out of sight', () => {
+    const half = at(COUPLE_WALK_FROM + COUPLE_WALK_MS / 2)
+    expect(Math.abs(half.bride.y - (stage.home.y + stage.door.y) / 2)).toBeLessThanOrEqual(1)
+    expect([half.bride.pose.arm, half.groom.pose.arm]).toEqual(['reach', 'reach'])
+    expect(half.bride.pose.step).not.toBe(0)
+    const end = at(MOMENT_MS.farewell)
+    expect(end.bride.y).toBe(stage.door.y)
+    // the whole of them is below the foot of the screen
+    expect((end.bride.y - COUPLE_HEIGHT) * pixel(layout)).toBeGreaterThan(layout.height)
+  })
+
+  it('only fades them, with less motion', () => {
+    const before = at(COUPLE_WALK_FROM - 1, true)
+    const gone = at(COUPLE_WALK_FROM + FADE_MS, true)
+    expect([before.bride.y, gone.bride.y]).toEqual([stage.home.y, stage.door.y])
+    const alpha = (elapsed: number) => coupleAlpha({ moment: 'farewell', elapsed }, true)
+    expect([alpha(COUPLE_WALK_FROM), alpha(COUPLE_WALK_FROM + FADE_MS)]).toEqual([1, 0])
+    expect(alpha(COUPLE_WALK_FROM + FADE_MS / 2)).toBeCloseTo(0.5)
+  })
+
+  it('has them out of sight whenever they are not on the stage', () => {
+    for (const where of ['away', 'gone'] as const) {
+      const director = { stage: where, moment: null, elapsed: 0, catcher: null }
+      expect(coupleNow(director, stage).bride.y).toBe(stage.door.y)
+    }
+  })
 })
 
 describe('what can change under the director', () => {
@@ -157,10 +252,12 @@ describe('what can change under the director', () => {
 describe('the couple', () => {
   const home = (side: number) => ({ x: stage.home.x + side * APART, y: stage.home.y })
 
-  it.each(MOMENTS)('ends %s where they began, without a jump', (moment) => {
+  it.each(MOMENTS)('ends %s where they should be, without a jump', (moment) => {
     let last = coupleAt(moment, MOMENT_MS[moment], stage)
-    expect(last.bride).toMatchObject(home(-1))
-    expect(last.groom).toMatchObject(home(1))
+    // all but the farewell end where they began: after that one they have gone down the carpet
+    const end = moment === 'farewell' ? stage.door.y : stage.home.y
+    expect(last.bride).toMatchObject({ ...home(-1), y: end })
+    expect(last.groom).toMatchObject({ ...home(1), y: end })
     // no step of the way is a leap, past the arrival at the doors
     last = coupleAt(moment, 0, stage)
     for (let t = 33; t <= MOMENT_MS[moment]; t += 33) {
@@ -351,6 +448,48 @@ describe('what each moment paints', () => {
       drawEffects(show, { x: 120.4, y: 160.7 })
     }
     expect(rects.filter((rect) => rect.some((v) => !Number.isInteger(v / u)))).toEqual([])
+  })
+})
+
+describe('the group photo’s print', () => {
+  it('is one director’s own: a replay taken back, counting again, takes its own', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const drawn: unknown[] = []
+    const canvas = document.createElement('canvas')
+    canvas.width = 1512
+    const own: Record<string | symbol, unknown> = {
+      canvas,
+      measureText: () => ({ width: 40 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      drawImage: (image: unknown) => drawn.push(image),
+    }
+    const ctx = new Proxy(own, {
+      get: (held, name) => (name in held ? held[name] : () => {}),
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D
+    /** A director well into its first photo, the print held up. */
+    const photo = () => {
+      const director = new Director()
+      director.play('photo', [])
+      director.elapsed = 6000
+      return director
+    }
+    const printFor = (director: Director) => {
+      drawn.length = 0
+      const size = { width: 1512, height: 982 }
+      drawHeadline(
+        { ctx, size, director, couple: coupleAt('photo', 0, stage), coupleFoot: 270 } as Show,
+        { say: (key) => key, title: 'Mei & Jun', catcherName: null },
+        { y: 40, size: 24 },
+      )
+      return drawn[0]
+    }
+
+    const first = photo()
+    const print = printFor(first)
+    expect(print).toBeInstanceOf(HTMLCanvasElement)
+    expect(printFor(first)).toBe(print)
+    expect(printFor(photo())).not.toBe(print)
   })
 })
 

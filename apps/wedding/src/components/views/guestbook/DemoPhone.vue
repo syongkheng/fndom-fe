@@ -158,6 +158,14 @@ onUnmounted(() => clearTimeout(settleTimer))
   gap: 8px;
 }
 
+.demo-phone:not(.demo-phone--compact) :deep(.scene-says) {
+  margin-top: 4px;
+  margin-right: 4px;
+  margin-bottom: calc(1.5rem + 4px);
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+
 /* a swipe that starts on an arrow can still scroll */
 .demo-phone :deep(.pad-btn) {
   touch-action: manipulation;

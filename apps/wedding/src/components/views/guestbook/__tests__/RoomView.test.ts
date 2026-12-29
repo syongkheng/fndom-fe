@@ -1,10 +1,12 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HI_MS, MOMENT_MS } from '@/constants/Guestbook'
 import { i18n } from '@/i18n'
 import type { RoomMessage } from '@/interfaces/Guestbook.model'
 import { GUEST_CONTROLS } from '@/stores/guestControls'
 import { characters } from '@/utilities/guestbook/cast'
+import { GUESTS_GONE_MS } from '@/utilities/guestbook/farewell'
 import { SCENE_VERSION } from '@/utilities/guestbook/scene'
 import RoomView from '../RoomView.vue'
 
@@ -121,6 +123,45 @@ describe('the room on a phone that asks for less motion', () => {
     expect(latest()).toContain('Hi!')
     vi.advanceTimersByTime(1000)
     expect(latest()).not.toContain('Hi!')
+  })
+
+  it('says whether a goodbye is on, and whether its own guest is still in the room', () => {
+    const said = () => wrapper.emitted('farewell')?.map(([seen]) => seen)
+    expect(said()).toEqual(['none'])
+    // the screen is heard from all along, as a real one is
+    const wait = (ms: number) => {
+      for (let t = 0; t < ms; t += 1000) {
+        vi.advanceTimersByTime(1000)
+        changed({})
+      }
+    }
+    changed({ moment: ['farewell', 0, 0] })
+    expect(said()).toEqual(['none', 'in'])
+    wait(GUESTS_GONE_MS)
+    expect(said()).toEqual(['none', 'in', 'out'])
+    wait(MOMENT_MS.farewell - GUESTS_GONE_MS)
+    expect(said()).toEqual(['none', 'in', 'out', 'none'])
+    // and nothing to tell from once the screen has gone quiet
+    say({ type: 'room_off' })
+    expect(said()?.at(-1)).toBeNull()
+  })
+
+  it('holds the whole screen, whatever is tapped, while its own guest is not in the room', async () => {
+    const button = () => wrapper.get('button.room-view')
+    const state = () => [
+      wrapper.emitted('held')?.at(-1)?.[0] ?? false,
+      button().attributes('aria-pressed'),
+      button().attributes('aria-disabled'),
+    ]
+    expect(state()).toEqual([false, 'false', undefined])
+    changed({ stage: ['gone', []] })
+    await nextTick()
+    expect(state()).toEqual([true, 'true', 'true'])
+    await button().trigger('click')
+    changed({ stage: ['gone', [1]] })
+    await nextTick()
+    // the tap was not kept for later: back with them, the picture follows them as it did
+    expect(state()).toEqual([false, 'false', undefined])
   })
 
   it('draws while a moment or the lights run their course, and then rests', () => {

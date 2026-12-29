@@ -36,7 +36,17 @@ import {
 import { paintGarden, pavilionBox, pixel, toArt } from './garden'
 import { ICON_SIZE, iconPixels } from './icons'
 import { FONT, roundBox, sign, STATIONERY } from './lettering'
-import { cakeAt, cakeStop, coupleArea, coupleAt, marks, type Couple, type Marks } from './moments'
+import {
+  cakeAt,
+  cakeStop,
+  coupleAlpha,
+  coupleArea,
+  coupleNow,
+  marks,
+  type Couple,
+  type Marks,
+} from './moments'
+import { departure } from './farewell'
 import { paintNight, type Lamp } from './night'
 import { brush, stamp } from './paint'
 import { pavilionLights } from './pavilion'
@@ -50,6 +60,7 @@ import {
   namesRibbon,
   noteSize,
   tableRadius,
+  wayOut,
   type Area,
   type Cell,
   type WorldLayout,
@@ -291,6 +302,8 @@ export interface WorldOptions {
   present?: (actor: WallActor) => boolean
   /** The part of the screen being looked at: tables and guests outside it are not drawn. */
   only?: Box
+  /** This one's place is still told while they walk out, so that they can be followed. */
+  keep?: number
 }
 
 /** How far a guest or a table may reach outside its own place, to the side and up. */
@@ -307,7 +320,7 @@ export function drawWorld(
   size: { width: number; height: number },
   timeMs: number,
   labels: Pick<FrameLabels, 'welcome' | 'say'>,
-  { begin, person, present, only }: WorldOptions = {},
+  { begin, person, present, only, keep }: WorldOptions = {},
 ) {
   const { cells } = layout
   const { director } = model
@@ -315,8 +328,7 @@ export function drawWorld(
   const u = pixel(layout)
   const still = prefersStill()
   const stageMarks = marksOf(layout)
-  const anyone = director.catcher !== null
-  const couple = coupleAt(director.moment, director.elapsed, stageMarks, still, anyone)
+  const couple = coupleNow(director, stageMarks, still)
   const show: Show = {
     ctx,
     u,
@@ -367,44 +379,77 @@ export function drawWorld(
     }
   }
   items.push({ y: cakeAt(director, stageMarks, still).y * u, draw: () => drawCake(show) })
-  items.push({
-    y: couple.bride.y * u,
-    draw: () => {
-      drawCouple(ctx, couple, u, timeMs, still || director.moment === 'photo')
-      drawProps(show)
-    },
-  })
+  if (director.stage === 'here') {
+    items.push({
+      y: couple.bride.y * u,
+      draw: () => {
+        const alpha = coupleAlpha(director, still)
+        if (alpha < 1) ctx.globalAlpha = alpha
+        drawCouple(ctx, couple, u, timeMs, still || director.moment === 'photo')
+        drawProps(show)
+        if (alpha < 1) ctx.globalAlpha = 1
+      },
+    })
+  }
   const anchors = new Map<number, Anchor>()
   const sparklers: { id: number; x: number; foot: number }[] = []
   const tall = PERSON.tall * scale
   const nameSize = nameSizeOf(size)
+  // while the room empties, each is drawn on their way out rather than where they stood
+  const way = director.moment === 'farewell' ? wayOut(layout) : null
   begin?.()
   for (const actor of model.actors.values()) {
-    if (present && !present(actor)) continue
     const { id } = actor.guest
-    const { x, y } = feet(actor, layout)
+    if (!model.present(id) || (present && !present(actor))) continue
+    let shown = actor
+    let alpha = 1
+    /** Gone from their place: nothing is written for them any more. */
+    let left = false
+    if (way) {
+      const place = model.target(actor)
+      const leaving = departure(id, place, director.elapsed, way, still)
+      if (leaving === 'gone') continue
+      const { at, walking, waving, done } = leaving
+      alpha = leaving.alpha
+      left = walking || alpha < 1
+      // from wherever they had got to, onto the way out
+      const position = {
+        x: at.x + (actor.position.x - place.x) * (1 - done),
+        y: at.y + (actor.position.y - place.y) * (1 - done),
+      }
+      // a wave of their own, or one asked for from their phone
+      const hiRemaining = waving || actor.hiRemaining ? 1 : 0
+      shown = { ...actor, position, moving: walking, hiRemaining, hopRemaining: 0 }
+    }
+    const { x, y } = feet(shown, layout)
     const cheer = cheerOf(director, id, still)
     // a jump and a cheer do not add up: whichever is higher
-    const lift = Math.max(cheer.lift, still ? 0 : hopLift(actor))
-    // from where they stand, not the top of a hop, so their note does not hop with them
-    const foot = y + 1 + nameSize * 1.1
-    const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
-    anchors.set(id, anchor)
-    person?.(actor, anchor, cheer)
+    const lift = Math.max(cheer.lift, still ? 0 : hopLift(shown))
+    if (!left || id === keep) {
+      // from where they stand, not the top of a hop, so their note does not hop with them
+      const foot = y + 1 + nameSize * 1.1
+      const anchor = { x, head: y - tall, chin: y - tall + 17 * scale, foot }
+      anchors.set(id, anchor)
+      person?.(actor, anchor, cheer)
+    }
     if (!looked(x, y, SPILL)) continue
     if (cheer.raise === 'sparkler') sparklers.push({ id, x, foot: y - lift * scale })
     items.push({
       y,
       draw: () => {
         // idle: a slow bob out of step with the neighbours
-        const idle = !actor.moving && !actor.hopRemaining
+        const idle = !shown.moving && !shown.hopRemaining
         const bob = idle && Math.floor(timeMs / 600 + id) % 2 ? scale / 2 : 0
         const foot = y - bob - lift * scale
-        const pose = stance(actor, cheer, still ? 0 : timeMs)
+        // those walking out are not in step with one another
+        const pose = stance(shown, cheer, still ? 0 : timeMs + (left ? id * 211 : 0))
+        if (alpha < 1) ctx.globalAlpha = alpha
         groundShadow(ctx, x, y, scale)
         drawAvatar(ctx, actor.guest.avatar, x, foot, scale, pose)
-        if (!cheer.raise && !cheer.heart) return
-        drawCheer(pen(ctx, scale), cheer, x / scale, foot / scale, timeMs, id)
+        if (cheer.raise || cheer.heart) {
+          drawCheer(pen(ctx, scale), cheer, x / scale, foot / scale, timeMs, id)
+        }
+        if (alpha < 1) ctx.globalAlpha = 1
       },
     })
   }
@@ -465,8 +510,7 @@ export function drawFrame(
   })
   // the couple are what the room is watching: notes, and the tails of notes, keep off wherever the
   // moment will take them, off the cake or the champagne they are at, and off the ribbon on top
-  const area = coupleArea(director.moment, stageMarks, still)
-  const sights = [area]
+  const sights = director.stage === 'here' ? [coupleArea(director.moment, stageMarks, still)] : []
   const { moment } = director
   if (moment === 'toast' || moment === 'cake') {
     const { x, y } = moment === 'toast' ? stageMarks.tower : cakeStop(stageMarks)
