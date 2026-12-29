@@ -224,6 +224,23 @@ test.describe('while the room says goodbye', () => {
     await expect(jump).toBeEnabled()
     await expect(hi).toBeEnabled()
   })
+
+  test('offers no tap while the whole screen is all there is to see', async ({ page }) => {
+    const room = await open(page)
+    await goLive(page, room)
+    const says = page.getByRole('status')
+    await expect(says).toHaveText('Walk me around! Tap the picture to see everyone.')
+    // the guest of this phone has gone home with everyone: the picture is of the whole screen
+    room.tell({ type: 'room', v: 2, stage: ['gone', []] })
+    const plainly = 'Walk me around! Find my gold arrow on the big screen.'
+    await expect(says).toHaveText(plainly)
+    // a finger lands on it all the same, though to Playwright a disabled control is not to be clicked
+    await roomCanvas(page).click({ force: true })
+    await expect(says).toHaveText(plainly)
+    // back again, the picture is theirs, and a tap is offered
+    room.tell({ type: 'room', v: 2, stage: ['gone', [1]] })
+    await expect(says).toHaveText('Walk me around! Tap the picture to see everyone.')
+  })
 })
 
 test.describe('when the room cannot be shown', () => {

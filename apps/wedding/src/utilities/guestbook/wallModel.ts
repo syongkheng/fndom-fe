@@ -75,6 +75,9 @@ export interface WallActor {
   whim?: number
 }
 
+/** Longer than this with no time lived through, and the screen has been out of sight, not playing. */
+const UNSEEN_MS = 60_000
+
 export class WallModel {
   state: GuestbookState = { title: '', tableCount: 0, isOpen: false, isPaused: false }
   actors = new Map<number, WallActor>()
@@ -87,13 +90,16 @@ export class WallModel {
   private late = new Set<number>()
   /** To walk back in once the farewell is over: the late, and whoever has written meanwhile. */
   private returning = new Set<number>()
-  /** Who wrote while this screen was cut off, by the last snapshot, and how long ago then. */
+  /** Who wrote what the last snapshot brought anew, and how long ago then. */
   private unheard: { guestId: number; ago: number }[] = []
   /** The farewell being followed, by the director's serial; null with none. */
   private farewell: number | null = null
   /** When the last goodbye this screen knows of began, by its own clock. */
   private goodbyeAt = -Infinity
+  /** How far the server's clock is ahead of this one; null until a snapshot says. */
+  private ahead: number | null = null
   private day = dayOf(Date.now())
+  private tickedAt = Date.now()
   /** Who the arch is greeting, and who it has yet to. */
   welcomed: WallActor | null = null
   private arrivals: WallActor[] = []
@@ -187,9 +193,11 @@ export class WallModel {
         const added = message.message
         if (!this.actors.has(added.guestId) || this.messages.has(added.id)) break
         this.messages.set(added.id, added)
+        // one put back up may be from before a goodbye: its writer went home with everyone else
+        if (this.writtenSinceGoodbye(added.createdAt)) this.comeBack(added.guestId)
+        if (!this.present(added.guestId) && !this.returning.has(added.guestId)) break
         this.bubbles.push(added)
         this.actors.get(added.guestId)!.nameRemaining = NAME_MS
-        this.comeBack(added.guestId)
         break
       }
       case 'message_removed':
@@ -234,10 +242,14 @@ export class WallModel {
   /** A screen left up overnight starts the next day with the couple away. */
   turnOver(now = Date.now()): void {
     const day = dayOf(now)
-    // a party that runs past four in the morning finishes what it is doing
-    if (day === this.day || this.director.moment || this.director.playingAll) return
+    if (day === this.day) return
+    // a party that runs past four in the morning finishes what it is doing. What was left half done on a
+    // screen out of sight all night is not that
+    const { moment, playingAll } = this.director
+    if ((moment || playingAll) && now - this.tickedAt < UNSEEN_MS) return
     this.day = day
     this.director.clear()
+    this.follow()
   }
 
   /**
@@ -336,6 +348,11 @@ export class WallModel {
     if (!isExtra(actor.guest)) actor.nameRemaining = actor.pointRemaining = ARRIVE_MS
   }
 
+  /** Unknown with an earlier server, which says nothing of its clock: it is taken to be. */
+  private writtenSinceGoodbye(createdAt: number): boolean {
+    return this.ahead === null || createdAt - this.ahead >= this.goodbyeAt
+  }
+
   /** Joining in after going home brings them back: at once, or when the farewell is over. */
   private comeBack(guestId: number): void {
     const actor = this.actors.get(guestId)
@@ -353,7 +370,9 @@ export class WallModel {
     this.state = { title, tableCount, isOpen, isPaused }
   }
 
-  private applySnapshot({ guests, messages, now = Date.now() }: GuestbookWallSnapshot): void {
+  private applySnapshot({ guests, messages, now: serverNow }: GuestbookWallSnapshot): void {
+    const now = serverNow ?? Date.now()
+    if (serverNow !== undefined) this.ahead = serverNow - Date.now()
     const ids = new Set(guests.map((g) => g.id))
     for (const id of this.actors.keys()) if (!ids.has(id)) this.actors.delete(id)
     for (const guest of guests) this.upsertGuest(guest)
@@ -361,11 +380,10 @@ export class WallModel {
     const fresh = messages.filter((m) => !this.messages.has(m.id))
     this.messages = new Map(messages.map((m) => [m.id, m]))
     this.bubbles.retain(messages)
-    // after a reconnect, show what was missed; on first load the old messages take turns instead.
-    // `restore` looks at the writers again, should it find there has been a goodbye
-    this.unheard = this.loaded
-      ? fresh.map(({ guestId, createdAt }) => ({ guestId, ago: now - createdAt }))
-      : []
+    // `restore` looks at who wrote again, should it find there has been a goodbye: also on first load,
+    // as on a screen refreshed after one
+    this.unheard = fresh.map(({ guestId, createdAt }) => ({ guestId, ago: now - createdAt }))
+    // after a reconnect, show what was missed; on first load the old messages take turns instead
     if (this.loaded) for (const m of fresh) this.bubbles.push(m)
     this.welcomeWriters()
     this.loaded = true
@@ -534,6 +552,7 @@ export class WallModel {
   }
 
   tick(elapsedMs: number): void {
+    this.tickedAt = Date.now()
     // the couple's own moments go on even while guests' messages are paused
     this.director.tick(elapsedMs, this.catchers())
     this.follow()

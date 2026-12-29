@@ -209,9 +209,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     While a farewell plays, PhoneController greys the arrows and Jump with a goodbye line, and Say hi too unless
 │   │     the room view shows their character still in the room (it tells `farewell`: none / in / out); a wave then
 │   │     is drawn on their way out. With the plain picture only a `cue` says one is on: the couple's, or the one
-│   │     the server sends when the lead screen starts it itself.
+│   │     the server sends when the lead screen starts a march-in or farewell itself.
 │   │     On PhoneController a real guest sees the big screen itself (RoomPicture → RoomView, a chunk of its own):
-│   │     a close-up following their character, tap for the whole screen, the couple during a moment, what is said
+│   │     a close-up following their character, tap for the whole screen (held on it, with no tap offered, through a
+│   │     farewell and while their guest is out of the room), the couple during a moment, what is said
 │   │     in a strip below. It sends `watch` only while shown and visible; with no screen, its switch off, 12s of
 │   │     silence, another scene version, a short or sideways window, no canvas, a missing chunk or a slow phone it
 │   │     is GuestScene again, at the same height. The landing page's demo has no `room`, so keeps GuestScene.
@@ -222,9 +223,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     key, set apart) takes them off again (GUESTBOOK LOGIC → THE STAGE).
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
 │   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
-│   │     gives the lead to another screen; one that phones are not following says so beside the switch.
-│   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; kept while offline, never
-│   │     from a demo), for the replay and for a screen opened later, and where the couple are (`stage`), so that
+│   │     gives the lead to another screen, turned on by hand takes it; one that phones are not following says so
+│   │     beside the switch. Only the followed screen's word counts while several are open (qindom decides).
+│   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; numbered and kept until
+│   │     the server's `ack`, never from a demo), for the replay and for a screen opened later, and where the couple
+│   │     are (`stage`), so that
 │   │     the server turns down what must wait. A reset from the couple's phone it reports too: the server writes
 │   │     one down as it is asked for, and moves it to when the screen did it. It says `hush` when something done
 │   │     at the screen drops a moment still waiting, or cuts a farewell short; phones then leave that unsaid.
@@ -264,7 +267,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     Data: GET /guestbook/admin/events/:id/replay, timed by utilities/guestbook/replay (days run
 │   │     4am–4am, the busiest first; quiet cut to 3 s, moments whole; 3.5 s between messages; of what was played
 │   │     before the first arrival or message, only what a reset cleared is left out). Every start
-│   │     fetches anew; it ends once no message or welcome is waiting. WallModel is `lively` there: guests
+│   │     fetches anew and only the newest answer is taken. Where the day cannot be had (no answer, 5xx, 429) the
+│   │     copy fetched before plays, saying so; on any refusal it is dropped. It ends once no message or welcome is
+│   │     waiting. WallModel is `lively` there: guests
 │   │     stroll, wave and jump by themselves.
 │   │     Secret notes (off each time it is opened; one confirm a visit): GET …/replay/notes, anew at every
 │   │     start, shown by ReplayNotes in WallView's `side` slot, a column right of the picture, or below it when
@@ -337,14 +342,15 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   THE STAGE (a real day): the couple are 'away' until the grand march-in, 'here' until a Farewell has run, then
 │     'gone' (garden empty, thank-you ribbon). Reset → 'away', every guest back. What needs them
 │     (constants.needsCouple: all but march, lights, stop, reset) waits: greyed on the screen, refused by the server
-│     (200, `refused`) when every open screen says they are not here. One picked during the march-in waits for them
+│     (200, `refused`) when every screen that counts says they are not here. One picked during the march-in waits for them
 │     to arrive. Farewell (G): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
 │     count), then the couple wave and walk down the carpet, last (22.5–32.5 s). Whoever presses or joins afterwards
 │     walks back in (wallModel.back). A screen opened mid-day takes the stage from the snapshot's `recent`
 │     (wallModel.restore), with the snapshot's `newcomers` (joined since the last farewell, counted only when it
 │     takes that farewell from `recent`) in the room; one back from a lost line catches up, going no further back
-│     than what was last done at it, and whoever wrote meanwhile walks in to say it, unless they wrote before a
-│     goodbye (the snapshot's `now` gives each message's age). A new day starts 'away'. The phone's welcome card
+│     than what was last done at it. Whoever wrote since a goodbye walks in to say it, on a screen back, opened or
+│     refreshed (the snapshot's `now` gives each message's age); a note from before it, unhidden later, brings
+│     nobody back. A new day starts 'away', also on a screen left out of sight through it. The phone's welcome card
 │     and the landing page's "Try it" keep the couple.
 │   THE COUPLE ARE NEVER PARTED, in any moment (inauspicious): at most moments.APART from the middle each, side by
 │     side. So nothing solid may stand on the carpet (world.CARPET), and what they need comes to them (the cake is

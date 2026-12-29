@@ -97,6 +97,8 @@ export interface GuestbookWallSnapshot extends GuestbookState {
   newcomers?: number[]
   /** The server's clock as it made this, to tell how long ago a message was. Absent from an older one. */
   now?: number
+  /** It answers each report of what a screen has played with an `ack`. Absent from an older server. */
+  acks?: boolean
 }
 
 /** What a guestbook keeps of its days, for playing one back to its owner. */
@@ -128,6 +130,8 @@ export type GuestbookWallServerMessage =
   | ({ type: 'event_updated' } & GuestbookState)
   | { type: 'action'; guestId: number; action: GuestbookAction }
   | { type: 'cue'; cue: GuestbookCue }
+  /** The server has dealt with the screen's report of this number: it need not be sent again. */
+  | { type: 'ack'; id: number }
   /**
    * Start or stop saying where everyone is, for the phones that are watching; `lead` is false when
    * they are following another screen.

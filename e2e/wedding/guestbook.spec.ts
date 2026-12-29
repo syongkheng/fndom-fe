@@ -1307,6 +1307,10 @@ test.describe('owner', () => {
       answer: 'notes' as 'notes' | 'nothing' | 'signedOut',
       /** While set, the day is not sent until it resolves. */
       wait: null as Promise<void> | null,
+      /** How a request for the day is answered when its turn comes. */
+      day: 'sent' as 'sent' | 'signedOut' | 'gone' | 'busy' | 'nothing',
+      /** While set, each request for the day waits here to be let go, in the order they came. */
+      held: null as (() => void)[] | null,
       twoDays: false,
       notes: [
         note(1, 'Written before anyone came in'),
@@ -1321,6 +1325,13 @@ test.describe('owner', () => {
     const dayBefore = new Date(2027, 5, 11, 18).getTime()
     await page.route(`${API}/guestbook/admin/events/5/replay`, async (route) => {
       await stub.wait
+      if (stub.held) await new Promise<void>((go) => stub.held!.push(go))
+      if (stub.day === 'nothing') return route.abort()
+      if (stub.day !== 'sent') {
+        const status = { signedOut: 401, gone: 404, busy: 503 }[stub.day]
+        const json = stub.day === 'signedOut' ? { status: 'token_invalid' } : {}
+        return route.fulfill({ status, headers: headers(), json })
+      }
       const guests = [{ id: 1, nickname: 'Auntie May', avatar, createdAt: time(0, 1) }]
       if (stub.twoDays) guests.push({ id: 2, nickname: 'Early Ben', avatar, createdAt: dayBefore })
       return route.fulfill({
@@ -1550,6 +1561,15 @@ test.describe('owner', () => {
       })
       expect(crossing, at).toEqual([])
     }
+    /** The controls of the bar narrower or lower than a finger. */
+    const narrow = () =>
+      page
+        .locator('.wall-bar :is(button, a, select)')
+        .evaluateAll((els) =>
+          (els as HTMLElement[])
+            .filter((el) => el.offsetWidth < 44 || el.offsetHeight < 44)
+            .map((el) => el.textContent!.trim()),
+        )
     const sizes = [
       [1920, 1080],
       [1366, 768],
@@ -1572,6 +1592,7 @@ test.describe('owner', () => {
       expect(row.height, `${width}x${size}`).toBe(24)
       expect(row.y, `${width}x${size}`).toBeLessThan((await play.boundingBox())!.y)
       await fingers(`${width}x${size}`)
+      expect(await narrow(), `${width}x${size}`).toEqual([])
     }
 
     await switchOn(page)
@@ -1592,14 +1613,7 @@ test.describe('owner', () => {
         const above = (await slider.boundingBox())!.y
         expect(notes.y + notes.height, `${width}x${size}`).toBeLessThanOrEqual(above)
       }
-      const small = await page
-        .locator('.wall-bar :is(button, a, select)')
-        .evaluateAll((els) =>
-          (els as HTMLElement[])
-            .filter((el) => el.offsetWidth < 44 || el.offsetHeight < 44)
-            .map((el) => el.textContent!.trim()),
-        )
-      expect(small, `${width}x${size}`).toEqual([])
+      expect(await narrow(), `${width}x${size}`).toEqual([])
       // and there to press, on top of whatever it lies across
       await barButton(page, '1×')
     }
@@ -1609,6 +1623,95 @@ test.describe('owner', () => {
     await expect(bar).toHaveCSS('opacity', '0', { timeout: 10_000 })
     await page.getByRole('heading', { name: 'Secret notes' }).click()
     await expect(bar).toHaveCSS('opacity', '1')
+  })
+
+  test('plays an earlier copy only while the day cannot be had, never one refused', async ({
+    page,
+  }) => {
+    const stub = await stubNotes(page)
+    await page.goto('/guestbook/5/replay')
+    const picture = page.locator('.wall-canvas')
+    const earlier = page.getByText('This is the day as last fetched')
+    const failed = page.getByText('We could not load the replay.')
+    await expect(picture).toBeVisible()
+    for (const answer of ['nothing', 'busy'] as const) {
+      stub.day = answer
+      await barButton(page, 'Start again')
+      await expect(earlier).toBeVisible()
+      await expect(picture).toBeVisible()
+    }
+    stub.day = 'sent'
+    await barButton(page, 'Start again')
+    await expect(earlier).toHaveCount(0)
+
+    // deleted, or signed out: what was hidden or removed since must not come back to the screen
+    for (const answer of ['gone', 'signedOut'] as const) {
+      stub.day = answer
+      await barButton(page, 'Start again')
+      await expect(failed).toBeVisible()
+      await expect(picture).toHaveCount(0)
+      // nor is the copy kept for a next time that goes no better
+      stub.day = 'busy'
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await expect(failed).toBeVisible()
+      stub.day = 'sent'
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await expect(picture).toBeVisible()
+    }
+  })
+
+  test('takes only the newest answer for the day, however late the others', async ({ page }) => {
+    const stub = await stubNotes(page)
+    await page.goto('/guestbook/5/replay')
+    await expect(page.locator('.wall-canvas')).toBeVisible()
+    stub.held = []
+    await barButton(page, 'Start again')
+    await barButton(page, 'Start again')
+    await expect.poll(() => stub.held!.length).toBe(2)
+    await barButton(page, 'Pause')
+    const paused = page.getByRole('button', { name: 'Play', exact: true })
+    // the first answer is no longer wanted: nothing starts over
+    stub.held[0]!()
+    await page.waitForTimeout(500)
+    await expect(paused).toHaveCount(1)
+    // the newest is
+    stub.held[1]!()
+    await expect(paused).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(1)
+  })
+
+  test.describe('by touch', () => {
+    test.use({ hasTouch: true, viewport: { width: 1280, height: 720 } })
+
+    test('lets the tap that brings the bar back press nothing under it', async ({ page }) => {
+      const stub = await stubNotes(page)
+      stub.twoDays = true
+      await page.goto('/guestbook/5/replay')
+      await page.addStyleTag({ content: '#__vue-devtools-container__ { display: none }' })
+      const bar = page.locator('.wall-bar')
+      const link = page.getByRole('link', { name: 'Back to the guestbook' })
+      const day = page.getByRole('combobox', { name: 'Day' })
+      await expect(link).toBeVisible()
+      const middle = async (control: Locator) => {
+        const box = (await control.boundingBox())!
+        return [box.x + box.width / 2, box.y + box.height / 2] as const
+      }
+      const [linkAt, dayAt] = [await middle(link), await middle(day)]
+      for (const [at, held] of [
+        [linkAt, link],
+        [dayAt, day],
+      ] as const) {
+        await expect(bar).toHaveCSS('opacity', '0', { timeout: 10_000 })
+        await page.touchscreen.tap(...at)
+        await expect(bar).toHaveCSS('opacity', '1')
+        await page.waitForTimeout(300)
+        await expect(page).toHaveURL(/\/guestbook\/5\/replay$/)
+        await expect(held).not.toBeFocused()
+      }
+      // with the bar up, a tap is meant
+      await page.touchscreen.tap(...linkAt)
+      await expect(page).toHaveURL(/\/guestbook\/5$/)
+    })
   })
 
   test('takes the last notes down while the day is fetched again', async ({ page }) => {
@@ -2190,6 +2293,24 @@ test.describe('owner', () => {
         await expect(list(page)).toBeFocused()
       })
     })
+  })
+
+  test('does not take the same choice of the owner twice', async ({ page }) => {
+    await stubOwner(page, 1, [], { wishes: null })
+    await page.goto('/guestbook/5')
+    await page.locator('summary', { hasText: 'Message choices' }).click()
+    const panel = page.locator('.choices')
+    const add = panel.getByRole('button', { name: 'Add', exact: true })
+    for (const name of [/Cheers/, /Best/]) await panel.getByRole('checkbox', { name }).uncheck()
+    for (const time of [1, 2]) {
+      await panel.getByLabel(/In English/).fill(' Bon voyage! ')
+      await add.click()
+      await expect(
+        panel.getByRole('button', { name: 'Remove: Bon voyage!' }),
+        `${time}`,
+      ).toHaveCount(1)
+    }
+    await expect(panel.getByRole('alert')).toContainText('already in your list')
   })
 
   test('chooses the message choices, and goes back to the standard six', async ({ page }) => {

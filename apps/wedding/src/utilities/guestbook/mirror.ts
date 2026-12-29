@@ -27,7 +27,10 @@ export class MirrorModel extends WallModel {
   receive(frame: RoomFrame, still = false): void {
     if (frame.full) this.clear(frame.guests ?? [])
     if (frame.size) this.size = frame.size
-    for (const position of frame.p ?? []) this.place(position, still || !!frame.full)
+    // someone coming back into the room is put where they are, not slid there from where they had stood
+    for (const position of frame.p ?? []) {
+      this.place(position, still || !!frame.full || !this.present(position[0]))
+    }
     if (frame.moment) this.show(frame.moment)
     // a wall that says nothing of it has the couple there
     if (frame.full) [this.director.stage, this.back] = ['here', new Set()]

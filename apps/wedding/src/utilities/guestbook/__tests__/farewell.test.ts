@@ -294,6 +294,62 @@ describe("the couple's stage on a wall", () => {
     expect(speaking(model)).toEqual([3])
   })
 
+  it('has there whoever wrote since the goodbye, as opened or refreshed after it', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 2, 20, 0))
+    const layout = layoutWorld(12, 1512, 982)
+    const model = new WallModel(() => 0.5, false, 'away')
+    model.setFloor(floorSpots(layout), frontRow(layout), walls(layout), aisle(layout))
+    // by the server's clock, which need not agree with the screen's
+    const now = 5_000_000
+    const written = (guestId: number, ago: number) => ({ ...note(guestId), createdAt: now - ago })
+    const recent: [GuestbookPlayedCue, number][] = [
+      ['march', 3_600_000],
+      ['farewell', 60_000],
+    ]
+    model.apply({ ...snapshot(6, recent), now, messages: [written(3, 30_000), written(5, 90_000)] })
+    expect([model.director.stage, here(model)]).toEqual(['gone', [3]])
+    model.tick(100)
+    expect(speaking(model)).toEqual([3])
+  })
+
+  it('leaves a writer gone when an old message of theirs is put back up', () => {
+    vi.useFakeTimers()
+    const { model } = wall()
+    // the server's clock, an hour ahead of the screen's
+    const server = () => Date.now() + 3_600_000
+    model.apply({ ...snapshot(6), now: server() })
+    farewellOf(model)
+    vi.advanceTimersByTime(60_000)
+    const written = (guestId: number, ago: number) => ({
+      ...note(guestId),
+      createdAt: server() - ago,
+    })
+    // written before they left, hidden, and put back up now
+    model.apply({ type: 'message_added', message: written(3, 600_000) })
+    expect(here(model)).toEqual([])
+    model.apply({ type: 'message_added', message: written(4, 1000) })
+    expect(here(model)).toEqual([4])
+  })
+
+  it('starts the next day fresh though a moment was left playing as the screen was put aside', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 2, 23, 0))
+    const { model } = wall()
+    model.press('march')
+    run(model, MOMENT_MS.march)
+    model.press('farewell')
+    model.tick(100)
+    // hidden all night: no frames, so the goodbye never ran out
+    vi.setSystemTime(new Date(2027, 0, 3, 9, 0))
+    model.turnOver()
+    expect([model.director.moment, model.director.stage]).toEqual([null, 'away'])
+    model.press('march')
+    run(model, MOMENT_MS.march)
+    model.turnOver()
+    expect(model.director.stage).toBe('here')
+  })
+
   it('sorts them the same way when the goodbye itself came while it was cut off', () => {
     for (const ago of [40_000, 5000]) {
       const { model } = wall()

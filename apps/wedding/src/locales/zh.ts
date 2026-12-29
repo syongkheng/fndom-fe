@@ -228,6 +228,7 @@ export default {
       standard: '用回默认的六句',
       confirmStandard: '用回默认的六句？您自己写的句子会被删除。',
       empty: '请写英文、中文，或两种都写。',
+      duplicate: '这一条已经在列表里了。',
       unsaved: '还没保存。',
       icons: {
         congrats: '彩带',
@@ -245,6 +246,7 @@ export default {
       hint: '在这个屏幕上重温当天：来宾进场、留言，还有您播放过的环节。也可以一并显示悄悄话。',
       loading: '正在载入当天的记录…',
       failed: '无法载入回放。',
+      earlier: '暂时读取不到当天的记录，现在播放的是上次读取到的内容。',
       empty: '还没有可以回放的内容。',
       controls: '回放控制',
       play: '播放',
@@ -312,7 +314,7 @@ export default {
       hi: '嗨！',
       fullscreen: '全屏',
       phones: '在手机上显示现场',
-      phonesElsewhere: '手机正在跟随另一块屏幕。请在那一块上关闭，才能改用本屏。',
+      phonesElsewhere: '手机正在跟随另一块屏幕。要改用本屏，请把这个开关关掉再打开。',
       banner: {
         march: '新人入场！',
         rings: '执子之手',

@@ -207,7 +207,7 @@ export default {
       skip: 'Skip',
       noteSaved: 'Shh! Your note is saved.',
       noteNone: 'You have sent all your secret notes. Thank you!',
-      noMore: 'Your messages for the screen are all sent. A secret note can still go.',
+      noMore: 'Your messages for the screen are all sent.\nA secret note can still go.',
       secretGone: 'Secret notes all sent',
     },
     choices: {
@@ -229,6 +229,7 @@ export default {
       standard: 'Use the standard six',
       confirmStandard: 'Use the standard six? The choices you wrote will be deleted.',
       empty: 'Write it in English, in Chinese, or both.',
+      duplicate: 'That one is already in your list.',
       unsaved: 'Not saved yet.',
       icons: {
         congrats: 'Party popper',
@@ -246,6 +247,7 @@ export default {
       hint: 'Watch the day again on this screen: guests walking in, their messages and the moments you played. You can show the secret notes there too.',
       loading: 'Loading the day…',
       failed: 'We could not load the replay.',
+      earlier: 'This is the day as last fetched: it cannot be fetched just now.',
       empty: 'There is nothing to replay yet.',
       controls: 'Replay controls',
       play: 'Play',
@@ -314,7 +316,7 @@ export default {
       fullscreen: 'Full screen',
       phones: 'Show the room on phones',
       phonesElsewhere:
-        'Phones are following another screen. Switch it off there to use this one.',
+        'Phones are following another screen. To use this one, switch this off and on again.',
       banner: {
         march: 'Here come the newlyweds!',
         rings: 'With this ring…',

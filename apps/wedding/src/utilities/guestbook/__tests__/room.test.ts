@@ -106,6 +106,38 @@ describe('the empty stage, on a phone', () => {
     expect([1, 2, 3].filter((id) => phone.present(id))).toEqual([2])
   })
 
+  it('puts a guest who comes back after the goodbye at the arch, not sliding from their old place', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('march')
+    run(MOMENT_MS.march)
+    tell()
+    model.press('farewell')
+    tell()
+    run(MOMENT_MS.farewell)
+    tell()
+    model.apply({ type: 'action', guestId: 2, action: 'say_hi' })
+    tell()
+    const door = model.actors.get(2)!.position
+    const seen = phone.actors.get(2)!.position
+    expect(Math.abs(seen.x - door.x)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+    expect(Math.abs(seen.y - door.y)).toBeLessThanOrEqual(1 / SCENE_UNIT)
+  })
+
+  it('says where the couple are with every change of moment, for a phone that ran ahead', () => {
+    const { model, phone, tell, run } = follow()
+    model.press('march')
+    run(MOMENT_MS.march)
+    tell()
+    model.press('farewell')
+    tell()
+    // the phone's clock runs ahead: its goodbye is over before the wall stops the wall's
+    for (let t = 0; t < MOMENT_MS.farewell; t += 100) phone.tick(100)
+    expect(phone.director.stage).toBe('gone')
+    model.press('stop')
+    tell()
+    expect([phone.director.moment, phone.director.stage]).toEqual([null, 'here'])
+  })
+
   it('has the couple there when a wall of the earlier kind says nothing of it', () => {
     const phone = new MirrorModel()
     phone.director.stage = 'gone'

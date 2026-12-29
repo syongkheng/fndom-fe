@@ -306,7 +306,7 @@ function putOff() {
 /* so that six of the longest still fit one screen */
 .is-long .wish {
   gap: 4px;
-  padding: 2px 4px;
+  padding: 0 4px;
   font-size: 0.9375rem;
   line-height: 1.2;
 }

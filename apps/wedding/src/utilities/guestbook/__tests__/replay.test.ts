@@ -196,6 +196,17 @@ describe('a day of the guestbook', () => {
     ])
   })
 
+  it('gives the flowers to nobody where whoever caught them has since been removed', () => {
+    const moments = [moment('march', at(18, 0)), moment('bouquet', at(18, 5), null)]
+    const timeline = buildTimeline({ ...day, moments }, wedding)
+    const model = new WallModel(Math.random, true)
+    const player = createPlayer(timeline)
+    player.start(model, (m) => model.apply(m))
+    const bouquet = momentsOf(timeline).find((one) => one.cue === 'bouquet')!
+    player.advance(bouquet.at)
+    expect([model.director.moment, model.director.catcher]).toEqual(['bouquet', null])
+  })
+
   it('does not end while a note is still waiting its turn', () => {
     // three at once from one guest: each waits for the one before to come down
     const chatty = {

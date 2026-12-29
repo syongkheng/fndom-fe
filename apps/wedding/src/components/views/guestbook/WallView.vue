@@ -99,8 +99,19 @@ let reportTimer: ReturnType<typeof setInterval> | undefined
 const reporter = createSceneReporter()
 /** Sent on every connection of this page, so that it can take the lead back after a drop. */
 const screenId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-/** Played here and not yet told to the server, which keeps it all for the replay. */
-let untold: { cue: GuestbookPlayedCue; catcher?: number; at: number }[] = []
+/** Played here and not yet known to have reached the server, which keeps it all for the replay. */
+let untold: {
+  id: number
+  cue: GuestbookPlayedCue
+  catcher?: number
+  at: number
+  /** On its way on this connection, and not yet acknowledged. */
+  sent?: boolean
+}[] = []
+/** Numbers this page's reports, so that the server knows one sent again. */
+let reports = 0
+/** The server answers each report: see `tell`. */
+let acks = false
 /** The server has sent the picture on this connection, so it is listening. */
 let listening = false
 /** The connection dropped, and the picture has not come again since. */
@@ -119,10 +130,17 @@ function loadFonts(text: string) {
 
 function receive(message: GuestbookWallServerMessage) {
   if (message.type === 'report') return reportWhenAsked(message.on, message.lead)
+  if (message.type === 'ack') {
+    untold = untold.filter((report) => report.id !== message.id)
+    return
+  }
+  // a screen out of sight all night has not moved to the new day, which what comes now belongs to
+  if (!props.source) model.turnOver()
   model.apply(message)
   if (message.type === 'snapshot') {
     ready.value = true
     listening = true
+    acks = !!message.acks
     // back after a drop: whatever has happened since this screen last did something. Not since the
     // drop was noticed, for a link can be dead long before that, and nothing older, which would undo
     // what was pressed into it
@@ -171,6 +189,8 @@ const socket = createGuestbookSocket<GuestbookWallServerMessage>({
     followed.value = true
     listening = false
     told = null
+    // whether it arrived is not known: it goes again, and the server keeps one of them
+    for (const report of untold) report.sent = false
   },
   onRefused: () => (refused.value = true),
 })
@@ -293,23 +313,30 @@ function record() {
 function note(cue: GuestbookPlayedCue, catcher: number | null = null) {
   // nothing of a demo, or of a replay, is kept
   if (demo.value || props.source) return
-  untold.push({ cue, ...(catcher !== null && { catcher }), at: Date.now() })
+  untold.push({ id: ++reports, cue, ...(catcher !== null && { catcher }), at: Date.now() })
   if (untold.length > UNTOLD_MAX) untold.shift()
   tell()
 }
 
-/** Sends what has not gone yet, each with how long ago it was. */
+/**
+ * Sends what has not gone on this connection, each with how long ago it was. A report is kept until the
+ * server has acknowledged it, for a link can be dead long before anyone knows.
+ */
 function tell() {
-  while (listening && untold.length) {
-    const { at, ...played } = untold[0]!
-    if (!socket.send({ type: 'played', ...played, ago: Math.max(0, Date.now() - at) })) return
-    untold.shift()
+  if (!listening) return
+  for (const report of untold) {
+    if (report.sent) continue
+    const { at, sent: _, ...played } = report
+    if (!socket.send({ type: 'played', ...played, ago: Math.max(0, Date.now() - at) })) break
+    report.sent = true
   }
+  // a server of the earlier kind says nothing back: once sent is sent
+  if (!acks) untold = untold.filter((report) => !report.sent)
 }
 
 /**
- * Picked here at the screen: it stays on this screen and nothing is sent. False where it has to wait
- * for the march-in.
+ * Picked here at the screen: no other screen plays it. The server hears of it (see `record`), and from the
+ * screen phones follow keeps it for the day. False where it has to wait for the march-in.
  */
 function run(command: Command): boolean {
   const { director } = model
@@ -389,6 +416,7 @@ function start() {
   lost = false
   told = null
   untold = []
+  acks = false
   seen = { serial: 0, stops: 0, resets: 0, evening: false }
   actedAt = -Infinity
   if (props.source) {

@@ -43,7 +43,11 @@ const SLOW_FRAMES = 40
 const HEADROOM = 1.4
 
 /** `farewell` is null while there is no picture to tell from. */
-const emit = defineEmits<{ live: [on: boolean]; farewell: [seen: RoomFarewell | null] }>()
+const emit = defineEmits<{
+  live: [on: boolean]
+  farewell: [seen: RoomFarewell | null]
+  held: [on: boolean]
+}>()
 const whole = defineModel<boolean>('whole', { default: false })
 const { t } = useI18n()
 const store = useGuestControls()
@@ -79,6 +83,14 @@ function tellFarewell(seen: RoomFarewell | null) {
   emit('farewell', seen)
 }
 
+/** The whole screen is shown whatever is tapped. */
+const forced = ref(false)
+function tellHeld(on: boolean) {
+  if (on === forced.value) return
+  forced.value = on
+  emit('held', on)
+}
+
 /** As on the big screen, which is taken to walk them out rather than fade them. */
 function farewellNow(shown: WorldLayout): RoomFarewell {
   const { director } = model
@@ -93,7 +105,10 @@ function farewellNow(shown: WorldLayout): RoomFarewell {
 function setLive(on: boolean) {
   if (on === live) return
   live = on
-  if (!on) tellFarewell(null)
+  if (!on) {
+    tellFarewell(null)
+    tellHeld(false)
+  }
   emit('live', on)
   run()
 }
@@ -182,8 +197,10 @@ function relayout() {
   draw()
 }
 
-/** The whole screen is shown: as asked, or to watch the room say goodbye, their own guest included. */
-const wide = () => whole.value || model.director.moment === 'farewell' || !model.present(ownId())
+/** To watch the room say goodbye, their own guest included, and for as long as that guest is not in it. */
+const held = () => model.director.moment === 'farewell' || !model.present(ownId())
+/** The whole screen is shown: as asked, or because there is nothing closer to show. */
+const wide = () => whole.value || held()
 
 function view(world: { width: number; height: number }, shown: WorldLayout) {
   if (wide()) {
@@ -246,6 +263,7 @@ function step(now: number) {
   if (!ctx || !store.me || !live || !layout || !backdrop || !size.width) return
   advance(now)
   tellFarewell(farewellNow(layout))
+  tellHeld(held())
   const world = { width: layout.width, height: layout.height }
   const scene = {
     model,
@@ -339,8 +357,9 @@ onUnmounted(() => {
     type="button"
     class="room-view"
     :aria-label="t(`guestbook.controller.room.${whole ? 'close' : 'whole'}`)"
-    :aria-pressed="whole"
-    @click="whole = !whole"
+    :aria-pressed="forced || whole"
+    :aria-disabled="forced || undefined"
+    @click="forced || (whole = !whole)"
   >
     <canvas ref="canvas" aria-hidden="true" />
   </button>
@@ -357,6 +376,10 @@ onUnmounted(() => {
   background: #161426;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.room-view[aria-disabled='true'] {
+  cursor: default;
 }
 
 .room-view:focus-visible {

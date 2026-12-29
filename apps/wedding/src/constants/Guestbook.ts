@@ -110,7 +110,10 @@ export const MOMENTS = [
   'farewell',
 ] as const
 
-/** Whether the couple must be on the stage for `cue`: any moment but the march-in that brings them. */
+/**
+ * Whether the couple must be on the stage for `cue`: any moment but the march-in that brings them. The server
+ * turns a phone's moment down by the same rule (qindom `Guestbook.relay.ts`, `cue`): change both.
+ */
 export const needsCouple = (cue: string): boolean =>
   cue !== 'march' && (MOMENTS as readonly string[]).includes(cue)
 

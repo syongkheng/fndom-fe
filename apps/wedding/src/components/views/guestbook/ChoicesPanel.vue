@@ -55,7 +55,7 @@ const icon = (wish: GuestbookWish) =>
   WISH_ICONS.find((name) => 'icon' in wish && name === wish.icon) ?? 'wish'
 
 const draft = reactive({ en: '', zh: '', icon: 'love' as (typeof WISH_ICONS)[number] })
-const problem = ref<'empty' | 'long' | ''>('')
+const problem = ref<'empty' | 'long' | 'duplicate' | ''>('')
 watch(draft, () => (problem.value = ''))
 
 function add() {
@@ -66,7 +66,12 @@ function add() {
   if (textLength(en) > WISH_EN_MAX_LENGTH || textLength(zh) > WISH_ZH_MAX_LENGTH) {
     return (problem.value = 'long')
   }
-  chosen.value.push({ icon: draft.icon, ...(!isBlank(en) && { en }), ...(!isBlank(zh) && { zh }) })
+  const wish = { icon: draft.icon, ...(!isBlank(en) && { en }), ...(!isBlank(zh) && { zh }) }
+  // two buttons saying the same would be no choice
+  if (chosen.value.some((one) => !('id' in one) && one.en === wish.en && one.zh === wish.zh)) {
+    return (problem.value = 'duplicate')
+  }
+  chosen.value.push(wish)
   draft.en = draft.zh = ''
 }
 

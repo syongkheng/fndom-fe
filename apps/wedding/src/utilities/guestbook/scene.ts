@@ -116,7 +116,10 @@ export function createSceneReporter() {
       if (full || next.moment !== last.moment) frame.moment = moment
       if (full || next.evening !== last.evening) frame.evening = director.evening
       if (full || next.notes !== last.notes) frame.notes = notes
-      if (full || next.stage !== last.stage) frame.stage = [director.stage, [...model.back]]
+      // and with every change of moment: a phone's own clock may have run a goodbye out early
+      if (full || next.stage !== last.stage || next.moment !== last.moment) {
+        frame.stage = [director.stage, [...model.back]]
+      }
 
       const changed = Object.keys(frame).length > 2
       if (!changed && now - last.at < HEARTBEAT_MS) {

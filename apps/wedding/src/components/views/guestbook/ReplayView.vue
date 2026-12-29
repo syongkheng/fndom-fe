@@ -63,6 +63,10 @@ const notes = shallowRef<GuestbookReplayNote[]>([])
 const notesStatus = ref<'loading' | 'failed' | 'signedOut' | 'ready'>('loading')
 /** Of the notes asked for, only the newest answer is kept. */
 let notesAsked = 0
+/** And of the days asked for. */
+let daysAsked = 0
+/** What is playing is the day as last fetched: it could not be fetched again just now. */
+const earlier = ref(false)
 
 /** Takes down what was fetched, and drops any answer still on its way: it may be out of date. */
 function clearNotes() {
@@ -147,29 +151,49 @@ function start() {
   if (noting.value) void loadNotes()
 }
 
+/** No answer, or a server with none to give just now, as against one that will not show the day. */
+function isPassing(error: unknown) {
+  if (!isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || status >= 500 || status === 429
+}
+
 /**
  * Fetches the day and plays it from the start. Every start fetches anew, so that what has been hidden
- * or removed since is not played again. The screen stays up meanwhile, and on a weak network what was
- * fetched before plays again.
+ * or removed since is not played again. The screen stays up meanwhile, and where the day cannot be had
+ * what was fetched before plays again, saying so. A refusal drops it: deleted, or signed out, it may
+ * no longer be shown.
  */
 async function load() {
+  const asked = ++daysAsked
   if (state.value !== 'ready') state.value = 'loading'
   // asked for again once the day is here
   clearNotes()
+  let answer: GuestbookReplay
   try {
-    replay.value = await store.loadReplay(id.value)
-    if (!days.value.length) {
-      state.value = 'empty'
-      return
+    answer = await store.loadReplay(id.value)
+  } catch (error) {
+    if (asked !== daysAsked) return
+    if (state.value === 'ready' && isPassing(error)) {
+      earlier.value = true
+      start()
+    } else {
+      replay.value = null
+      state.value = 'failed'
     }
-    // the day being watched, while there is still such a day
-    if (!days.value.some((one) => one.day === day.value)) day.value = busiestDay(days.value)
-    start()
-    state.value = 'ready'
-  } catch {
-    if (state.value === 'ready') start()
-    else state.value = 'failed'
+    return
   }
+  if (asked !== daysAsked) return
+  earlier.value = false
+  replay.value = answer
+  if (!days.value.length) {
+    state.value = 'empty'
+    return
+  }
+  // the day being watched, while there is still such a day
+  if (!days.value.some((one) => one.day === day.value)) day.value = busiestDay(days.value)
+  start()
+  state.value = 'ready'
 }
 watch(
   id,
@@ -223,6 +247,7 @@ const dayName = (day: string) =>
 <template>
   <WallView v-if="state === 'ready' && source" :key="run" :source="source">
     <template #bar="{ meant, fullscreen, hold, hide }">
+      <p v-if="earlier" class="replay-earlier" role="status">{{ t('guestbook.replay.earlier') }}</p>
       <!--
         on top: what is touched here is taller than the line, and reaches up past the bar, where the
         screen's foot cuts nothing off
@@ -258,8 +283,7 @@ const dayName = (day: string) =>
           v-for="n in SPEEDS"
           :key="n"
           type="button"
-          class="wall-cue"
-          :class="{ 'replay-tight': noting }"
+          class="wall-cue replay-short"
           :aria-pressed="speed === n"
           @click="meant($event) && (speed = n)"
         >
@@ -270,21 +294,22 @@ const dayName = (day: string) =>
           class="wall-cue"
           :value="day"
           :aria-label="t('guestbook.replay.day')"
+          @mousedown="meant($event) || $event.preventDefault()"
           @change="pickDay"
         >
           <option v-for="one in days" :key="one.day" :value="one.day">
             {{ dayName(one.day) }}
           </option>
         </select>
-        <button
-          type="button"
-          class="wall-cue"
-          :class="{ 'replay-tight': noting }"
-          @click="meant($event) && fullscreen()"
-        >
+        <button type="button" class="wall-cue replay-short" @click="meant($event) && fullscreen()">
           {{ t('guestbook.wall.fullscreen') }}
         </button>
-        <RouterLink class="wall-cue" :to="`/guestbook/${id}`">
+        <!-- caught on its way down, before the link takes it -->
+        <RouterLink
+          class="wall-cue"
+          :to="`/guestbook/${id}`"
+          @click.capture="meant($event) || $event.preventDefault()"
+        >
           {{ t('guestbook.replay.back') }}
         </RouterLink>
       </div>
@@ -338,10 +363,18 @@ a.wall-cue {
   min-width: 6.5em;
 }
 
-/* with the notes up the bar is closer set: a short label still gets a finger's width */
-.replay-tight {
+/* a short label still gets a finger's width */
+.replay-short {
   justify-content: center;
   min-width: 44px;
+}
+
+.replay-earlier {
+  margin: 0;
+  color: #ffd65a;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
 }
 
 option {

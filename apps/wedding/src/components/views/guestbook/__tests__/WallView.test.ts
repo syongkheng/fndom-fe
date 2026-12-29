@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MOMENT_MS } from '@/constants/Guestbook'
 import { i18n } from '@/i18n'
 import { character, EVERYONE } from '@/utilities/guestbook/cast'
 import { WallModel } from '@/utilities/guestbook/wallModel'
@@ -57,6 +58,27 @@ const press = async (key: string, more: KeyboardEventInit = {}) => {
   await flushPromises()
 }
 
+/** A canvas that takes every call and draws nothing, for a screen whose frames must run. */
+function blankContext(this: HTMLCanvasElement) {
+  const pixels = (width: number, height: number) => ({
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  })
+  const own: Record<string | symbol, unknown> = {
+    canvas: this,
+    measureText: (text: string) => ({ width: text.length * 7 }),
+    createImageData: pixels,
+    getImageData: (_x: number, _y: number, width: number, height: number) => pixels(width, height),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+  }
+  return new Proxy(own, {
+    get: (held, name) => (name in held ? held[name] : () => {}),
+    set: () => true,
+  })
+}
+
 describe('WallView', () => {
   beforeEach(() => {
     server.heard = []
@@ -68,7 +90,7 @@ describe('WallView', () => {
     const wrapper = await wall('#key')
     server.send(arrived)
     const played = () => server.heard.filter((frame) => frame.type === 'played')
-    const at = (cue: string, ago = 0) => ({ type: 'played', cue, ago })
+    const at = (cue: string, ago = 0) => ({ type: 'played', cue, ago, id: expect.any(Number) })
 
     await press('5')
     server.send({ type: 'cue', cue: 'kiss' })
@@ -97,6 +119,59 @@ describe('WallView', () => {
     server.send(snapshot)
     expect(played()).toEqual([at('rings', 60_000), at('lights_on')])
     wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('keeps each report until the server says it has it, and sends it again when it was lost', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const wrapper = await wall('#key')
+    const played = () => server.heard.filter((frame) => frame.type === 'played')
+    const acking = { ...arrived, acks: true }
+    server.send(acking)
+    await press('5')
+    expect(played()).toEqual([{ type: 'played', cue: 'cake', ago: 0, id: expect.any(Number) }])
+    const { id } = played()[0]!
+
+    // the link was dead all along: the socket took the report and nothing came of it
+    server.heard = []
+    server.drop()
+    vi.advanceTimersByTime(60_000)
+    server.send(acking)
+    expect(played()).toEqual([{ type: 'played', cue: 'cake', ago: 60_000, id }])
+    // told it has arrived, it is not sent again
+    server.send({ type: 'ack', id })
+    server.heard = []
+    server.drop()
+    server.send(acking)
+    expect(played()).toEqual([])
+
+    // an earlier server says nothing back: once sent is sent
+    server.drop()
+    server.send(arrived)
+    await press('4')
+    server.heard = []
+    server.drop()
+    server.send(arrived)
+    expect(played()).toEqual([])
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('turns the day over before what it is told, as after a night hidden from view', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 2, 23, 0))
+    vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(1512)
+    vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(982)
+    const wrapper = await wall('#key')
+    HTMLCanvasElement.prototype.getContext = blankContext as never
+    server.send(arrived)
+    // hidden: no frames from here until the couple march in the next morning
+    vi.setSystemTime(new Date(2027, 0, 3, 9, 0))
+    server.send({ type: 'cue', cue: 'march' })
+    await vi.advanceTimersByTimeAsync(MOMENT_MS.march + 5000)
+    expect(wrapper.find('[aria-keyshortcuts="2"]').attributes('aria-disabled')).toBeUndefined()
+    wrapper.unmount()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -146,13 +221,13 @@ describe('WallView', () => {
     expect(held()).toEqual([])
     expect(sent().slice(1)).toEqual([
       { type: 'stage', stage: 'here' },
-      { type: 'played', cue: 'march', ago: 0 },
+      { type: 'played', cue: 'march', ago: 0, id: expect.any(Number) },
     ])
 
     await cue('Reset the stage').trigger('click')
     expect(sent().slice(3)).toEqual([
       { type: 'stage', stage: 'away' },
-      { type: 'played', cue: 'reset', ago: 0 },
+      { type: 'played', cue: 'reset', ago: 0, id: expect.any(Number) },
     ])
     expect(held()).toHaveLength(9)
     wrapper.unmount()
@@ -167,7 +242,7 @@ describe('WallView', () => {
     expect(told()).toEqual([
       { type: 'stage', stage: 'here' },
       { type: 'stage', stage: 'away' },
-      { type: 'played', cue: 'reset', ago: 0 },
+      { type: 'played', cue: 'reset', ago: 0, id: expect.any(Number) },
     ])
     wrapper.unmount()
   })

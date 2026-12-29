@@ -203,8 +203,8 @@ export function createPlayer(timeline: Timeline) {
       return
     }
     model!.play(cue)
-    // the flowers go to whoever caught them then
-    if (cue === 'bouquet' && catcherId !== null) model!.director.catcher = catcherId
+    // the flowers go to whoever caught them then: to nobody where they have since been removed
+    if (cue === 'bouquet') model!.director.catcher = catcherId
   }
 
   /** At the end, and with nothing still waiting to be said. */

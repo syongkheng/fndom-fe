@@ -70,10 +70,10 @@ const roomLines = computed(() =>
     flat,
   ),
 )
-/** Under the room, the greeting also says what a tap on the picture does. */
-function said(live: boolean, whole: boolean) {
+/** Under the room, the greeting also says what a tap on the picture does, where one does anything. */
+function said(live: boolean, whole: boolean, held: boolean) {
   if (!live) return t(`guestbook.controller.${line.value}`)
-  if (line.value !== 'hello') return flat(t(`guestbook.controller.${line.value}`))
+  if (line.value !== 'hello' || held) return flat(t(`guestbook.controller.${line.value}`))
   return flat(t(`guestbook.controller.room.${whole ? 'back' : 'tap'}`))
 }
 const mood = computed(() => {
@@ -136,8 +136,8 @@ onUnmounted(() => {
       :lines="roomLines"
       @farewell="seen = $event"
     >
-      <template #default="{ live, whole }">
-        <p role="status" tabindex="-1" data-focus>{{ said(live, whole) }}</p>
+      <template #default="{ live, whole, held }">
+        <p role="status" tabindex="-1" data-focus>{{ said(live, whole, held) }}</p>
       </template>
     </RoomPicture>
     <GuestScene
@@ -147,7 +147,7 @@ onUnmounted(() => {
       :mood="mood"
       :room="lines"
     >
-      <p role="status" tabindex="-1" data-focus>{{ said(false, false) }}</p>
+      <p role="status" tabindex="-1" data-focus>{{ said(false, false, false) }}</p>
     </GuestScene>
 
     <div class="pad" @contextmenu.prevent>

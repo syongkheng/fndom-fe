@@ -1,4 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HI_MS, MOMENT_MS } from '@/constants/Guestbook'
 import { i18n } from '@/i18n'
@@ -143,6 +144,24 @@ describe('the room on a phone that asks for less motion', () => {
     // and nothing to tell from once the screen has gone quiet
     say({ type: 'room_off' })
     expect(said()?.at(-1)).toBeNull()
+  })
+
+  it('holds the whole screen, whatever is tapped, while its own guest is not in the room', async () => {
+    const button = () => wrapper.get('button.room-view')
+    const state = () => [
+      wrapper.emitted('held')?.at(-1)?.[0] ?? false,
+      button().attributes('aria-pressed'),
+      button().attributes('aria-disabled'),
+    ]
+    expect(state()).toEqual([false, 'false', undefined])
+    changed({ stage: ['gone', []] })
+    await nextTick()
+    expect(state()).toEqual([true, 'true', 'true'])
+    await button().trigger('click')
+    changed({ stage: ['gone', [1]] })
+    await nextTick()
+    // the tap was not kept for later: back with them, the picture follows them as it did
+    expect(state()).toEqual([false, 'false', undefined])
   })
 
   it('draws while a moment or the lights run their course, and then rests', () => {
