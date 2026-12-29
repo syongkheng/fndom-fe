@@ -335,8 +335,9 @@ function tell() {
 }
 
 /**
- * Picked here at the screen: no other screen plays it. The server hears of it (see `record`), and from the
- * screen phones follow keeps it for the day. False where it has to wait for the march-in.
+ * Picked here at the screen: no other screen plays it now. The server keeps it for the day, whichever screen it
+ * was picked at (see `record`), and another can take it up when it reconnects or is reloaded. False where it
+ * has to wait for the march-in.
  */
 function run(command: Command): boolean {
   const { director } = model

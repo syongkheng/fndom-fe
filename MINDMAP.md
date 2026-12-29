@@ -223,11 +223,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     key, set apart) takes them off again (GUESTBOOK LOGIC → THE STAGE).
 │   │     When the server asks (`report`), it sends where everyone is, 4× a second at most and only what changed;
 │   │     the toolbar's "Show the room on phones" (remembered, StorageKey.GUESTBOOK_ROOM) turns that off and
-│   │     gives the lead to another screen, turned on by hand takes it; one that phones are not following says so
-│   │     beside the switch. Only the followed screen's word counts while several are open (qindom decides).
+│   │     gives the lead to another screen; one that phones are not following says so beside the switch.
 │   │     It also tells the server what it plays (`played`: moments, lights, stop, reset; numbered and kept until
-│   │     the server's `ack`, never from a demo), for the replay and for a screen opened later, and where the couple
-│   │     are (`stage`), so that
+│   │     the server's `ack`, never from a demo), for the replay and for a screen opened or reconnected later (what
+│   │     any open screen plays counts for the day), and where the couple are (`stage`), so that
 │   │     the server turns down what must wait. A reset from the couple's phone it reports too: the server writes
 │   │     one down as it is asked for, and moves it to when the screen did it. It says `hush` when something done
 │   │     at the screen drops a moment still waiting, or cuts a farewell short; phones then leave that unsaid.
@@ -342,7 +341,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   THE STAGE (a real day): the couple are 'away' until the grand march-in, 'here' until a Farewell has run, then
 │     'gone' (garden empty, thank-you ribbon). Reset → 'away', every guest back. What needs them
 │     (constants.needsCouple: all but march, lights, stop, reset) waits: greyed on the screen, refused by the server
-│     (200, `refused`) when every screen that counts says they are not here. One picked during the march-in waits for them
+│     (200, `refused`) when every open screen says they are not here. One picked during the march-in waits for them
 │     to arrive. Farewell (G): guests leave in parties by the arch (farewell.departure; ~21 s whatever the head
 │     count), then the couple wave and walk down the carpet, last (22.5–32.5 s). Whoever presses or joins afterwards
 │     walks back in (wallModel.back). A screen opened mid-day takes the stage from the snapshot's `recent`

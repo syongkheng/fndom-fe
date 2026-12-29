@@ -316,7 +316,7 @@ export default {
       fullscreen: 'Full screen',
       phones: 'Show the room on phones',
       phonesElsewhere:
-        'Phones are following another screen. To use this one, switch this off and on again.',
+        'Phones are following another screen. Switch it off there to use this one.',
       banner: {
         march: 'Here come the newlyweds!',
         rings: 'With this ring…',

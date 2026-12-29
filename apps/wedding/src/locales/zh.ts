@@ -314,7 +314,7 @@ export default {
       hi: '嗨！',
       fullscreen: '全屏',
       phones: '在手机上显示现场',
-      phonesElsewhere: '手机正在跟随另一块屏幕。要改用本屏，请把这个开关关掉再打开。',
+      phonesElsewhere: '手机正在跟随另一块屏幕。请在那一块上关闭，才能改用本屏。',
       banner: {
         march: '新人入场！',
         rings: '执子之手',
