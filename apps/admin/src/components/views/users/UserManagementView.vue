@@ -34,9 +34,11 @@ let armTimer: ReturnType<typeof setTimeout> | undefined
 const shownUsers = computed(() => {
   const needle = search.value.trim().toLowerCase()
   if (!needle) return users.value
-  // an account made while the server was being upgraded has no id until its first sign-in
+  // `String`: a server not yet upgraded still sends numbers
   return users.value.filter((u) =>
-    [u.username, u.email ?? '', u.id ?? ''].some((value) => value.toLowerCase().includes(needle)),
+    [u.username, u.email ?? '', String(u.id ?? '')].some((value) =>
+      value.toLowerCase().includes(needle),
+    ),
   )
 })
 const withRoles = computed(() => users.value.filter((u) => u.roles.length > 0).length)
@@ -100,6 +102,18 @@ async function fetchUsers() {
   }
 }
 
+/** The row's small print; an account without an id shows none. */
+const metaLine = (user: AdminUser) =>
+  [
+    user.id ? t('admin.users.id', { id: user.id }) : '',
+    t('admin.users.meta', {
+      joined: formatDate(user.createdDt),
+      seen: formatLastSeen(user.lastLoggedInDt),
+    }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
 function openRoleEditor(user: AdminUser) {
   selectedUser.value = user
   draftRoles.value = [...user.roles]
@@ -122,7 +136,7 @@ function askToConfirm() {
 
 async function saveRoles() {
   const user = selectedUser.value
-  if (!user || !confirmArmed.value || saving.value) return
+  if (!user?.id || !confirmArmed.value || saving.value) return
   const roles = [...draftRoles.value]
   saving.value = true
   try {
@@ -178,7 +192,7 @@ onBeforeUnmount(() => clearTimeout(armTimer))
         {{ search.trim() ? t('admin.users.noMatch') : t('admin.users.empty') }}
       </p>
       <ul v-else class="user-list">
-        <li v-for="user in shownUsers" :key="user.id">
+        <li v-for="user in shownUsers" :key="user.id ?? user.username">
           <button type="button" class="user-row" @click="openRoleEditor(user)">
             <span class="user-avatar" aria-hidden="true">
               {{ user.username.charAt(0).toUpperCase() }}
@@ -186,15 +200,7 @@ onBeforeUnmount(() => clearTimeout(armTimer))
             <span class="user-main">
               <span class="user-name">{{ user.username }}</span>
               <span v-if="user.email" class="user-email">{{ user.email }}</span>
-              <span class="user-meta">
-                {{
-                  t('admin.users.meta', {
-                    id: user.id,
-                    joined: formatDate(user.createdDt),
-                    seen: formatLastSeen(user.lastLoggedInDt),
-                  })
-                }}
-              </span>
+              <span class="user-meta">{{ metaLine(user) }}</span>
               <span class="user-roles">
                 <el-tag
                   v-for="role in user.roles"
@@ -270,9 +276,12 @@ onBeforeUnmount(() => clearTimeout(armTimer))
 
     <template #footer>
       <div class="drawer-footer">
-        <span v-if="!changed" class="user-meta">{{ t('admin.users.noChanges') }}</span>
+        <span v-if="selectedUser && !selectedUser.id" class="user-meta">{{
+          t('admin.users.noId')
+        }}</span>
+        <span v-else-if="!changed" class="user-meta">{{ t('admin.users.noChanges') }}</span>
         <el-button @click="drawerVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :disabled="!changed" @click="askToConfirm">
+        <el-button type="primary" :disabled="!changed || !selectedUser?.id" @click="askToConfirm">
           {{ t('admin.users.review') }}
         </el-button>
       </div>
