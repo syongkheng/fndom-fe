@@ -127,7 +127,7 @@ test('a signed-in visitor who is not the owner calls no admin address', async ({
 test('the owner finds a request by its id and reads the error', async ({ page }) => {
   await stubApi(page, ['SYSTEM_R5'])
   await page.goto('/')
-  await expect(page.locator('.card')).toHaveCount(7)
+  await expect(page.locator('.card')).toHaveCount(6)
 
   await openUnlocked(page, `/logs?requestId=${log.id}`)
   await expect(page).toHaveURL(`/logs?requestId=${log.id}`)

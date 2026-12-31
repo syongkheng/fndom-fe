@@ -10,7 +10,6 @@ const OWNER_PAGES = [
   '/analytics/:systemKey',
   '/analytics-access',
   '/tg-image',
-  '/telegram-log-subscriptions',
 ]
 
 describe('routes', () => {

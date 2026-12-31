@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@shared/composables/useToast'
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { ApiRoute } from '@shared/constants/ApiRoute'
@@ -9,15 +9,24 @@ import PageBackButton from '@shared/components/common/PageBackButton.vue'
 const { t, locale } = useI18n()
 const toast = useToast()
 
+/** Named by the Telegram user id throughout; no database id is used. */
 interface AdminRecord {
-  id: number
   telegramUserId: number
   addedAt: number
+  /** Absent from a server that has no tick box yet. */
+  receivesAlerts?: boolean
 }
 
 const admins = ref<AdminRecord[]>([])
 const loading = ref(true)
 const removing = ref<Record<number, boolean>>({})
+const saving = ref<Record<number, boolean>>({})
+const listed = ref(false)
+
+/** Only once the list is in and the server says who is ticked. */
+const nobodyTicked = computed(
+  () => listed.value && admins.value.every((a) => a.receivesAlerts === false),
+)
 
 const addVisible = ref(false)
 const addUserId = ref('')
@@ -36,6 +45,7 @@ const fetchAdmins = async () => {
   loading.value = true
   const res = await HttpClient.get(ApiRoute.TG_IMG.ADMIN.LIST).catch(() => null)
   admins.value = res?.data?.data ?? []
+  listed.value = !!res
   loading.value = false
 }
 
@@ -63,14 +73,29 @@ const submitAdd = async () => {
   }
 }
 
+/** Shown at once and put back if the save fails, so the box never claims what the server doesn't hold. */
+const setAlerts = async (record: AdminRecord, receivesAlerts: boolean) => {
+  saving.value[record.telegramUserId] = true
+  record.receivesAlerts = receivesAlerts
+  const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.RECEIVES_ALERTS, {
+    telegramUserId: record.telegramUserId,
+    receivesAlerts,
+  }).catch(() => null)
+  saving.value[record.telegramUserId] = false
+  if (!res?.data?.data?.updated) {
+    record.receivesAlerts = !receivesAlerts
+    toast.error(t('admin.botAdmins.alertsFailed'))
+  }
+}
+
 const removeAdmin = async (record: AdminRecord) => {
-  removing.value[record.id] = true
+  removing.value[record.telegramUserId] = true
   const res = await HttpClient.post(ApiRoute.TG_IMG.ADMIN.REMOVE, {
     telegramUserId: record.telegramUserId,
   }).catch(() => null)
-  removing.value[record.id] = false
+  removing.value[record.telegramUserId] = false
   if (res?.data?.data?.removed) {
-    admins.value = admins.value.filter((a) => a.id !== record.id)
+    admins.value = admins.value.filter((a) => a.telegramUserId !== record.telegramUserId)
     toast.success(t('toast.adminTgRemoved'))
   } else {
     toast.error(t('toast.adminTgRemoveFailed'))
@@ -87,15 +112,22 @@ const removeAdmin = async (record: AdminRecord) => {
         <div>
           <h1 class="tgia-title">{{ t('admin.botAdmins.title') }}</h1>
           <p class="tgia-subtitle">{{ t('admin.botAdmins.subtitle', { count: admins.length }) }}</p>
-          <RouterLink class="tgia-link" to="/telegram-log-subscriptions">
-            {{ t('admin.telegramLogSubscriptions.title') }}
-          </RouterLink>
+          <p class="tgia-subtitle">{{ t('admin.botAdmins.alertsHint') }}</p>
         </div>
       </div>
       <el-button type="primary" size="small" @click="openAdd">{{
         t('admin.botAdmins.add')
       }}</el-button>
     </div>
+
+    <el-alert
+      v-if="!loading && nobodyTicked"
+      class="tgia-warning"
+      type="warning"
+      show-icon
+      :closable="false"
+      :title="t('admin.botAdmins.nobodyTicked')"
+    />
 
     <!-- Empty -->
     <div v-if="!loading && admins.length === 0" class="tgia-empty">
@@ -104,7 +136,7 @@ const removeAdmin = async (record: AdminRecord) => {
 
     <!-- List -->
     <div class="tgia-list">
-      <div v-for="record in admins" :key="record.id" class="tgia-card">
+      <div v-for="record in admins" :key="record.telegramUserId" class="tgia-card">
         <div class="tgia-card-left">
           <div class="tgia-avatar">{{ String(record.telegramUserId).charAt(0) }}</div>
           <div class="tgia-info">
@@ -114,14 +146,24 @@ const removeAdmin = async (record: AdminRecord) => {
             }}</span>
           </div>
         </div>
-        <el-button
-          text
-          type="danger"
-          size="small"
-          :loading="removing[record.id]"
-          @click="removeAdmin(record)"
-          >{{ t('admin.botAdmins.remove') }}</el-button
-        >
+        <div class="tgia-card-right">
+          <el-checkbox
+            v-if="record.receivesAlerts !== undefined"
+            class="tgia-alerts"
+            :model-value="record.receivesAlerts"
+            :disabled="saving[record.telegramUserId]"
+            @change="setAlerts(record, $event === true)"
+            >{{ t('admin.botAdmins.alerts') }}</el-checkbox
+          >
+          <el-button
+            text
+            type="danger"
+            size="small"
+            :loading="removing[record.telegramUserId]"
+            @click="removeAdmin(record)"
+            >{{ t('admin.botAdmins.remove') }}</el-button
+          >
+        </div>
       </div>
     </div>
 
@@ -189,10 +231,8 @@ const removeAdmin = async (record: AdminRecord) => {
   margin: 4px 0 0;
 }
 
-.tgia-link {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
+.tgia-warning {
+  margin-bottom: 16px;
 }
 
 .tgia-empty {
@@ -213,6 +253,8 @@ const removeAdmin = async (record: AdminRecord) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -228,6 +270,16 @@ const removeAdmin = async (record: AdminRecord) => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.tgia-card-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tgia-alerts {
+  min-height: 44px;
 }
 
 .tgia-avatar {

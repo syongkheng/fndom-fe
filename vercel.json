@@ -211,24 +211,6 @@
       "permanent": false
     },
     {
-      "source": "/admin/telegram-log-subscriptions",
-      "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
-      "destination": "https://admin.awense.com/telegram-log-subscriptions",
-      "permanent": false
-    },
-    {
-      "source": "/admin/telegram-log-subscriptions",
-      "has": [{ "type": "host", "value": { "eq": "www.awense.com" } }],
-      "destination": "https://admin.awense.com/telegram-log-subscriptions",
-      "permanent": false
-    },
-    {
-      "source": "/admin/telegram-log-subscriptions",
-      "has": [{ "type": "host", "value": { "eq": "fndom-fe.vercel.app" } }],
-      "destination": "https://admin.awense.com/telegram-log-subscriptions",
-      "permanent": false
-    },
-    {
       "source": "/analytics",
       "has": [{ "type": "host", "value": { "eq": "awense.com" } }],
       "destination": "https://admin.awense.com/analytics",

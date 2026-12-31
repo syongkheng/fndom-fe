@@ -9,6 +9,8 @@ export interface RequestLog {
   errorCode: string | null
   ms: number
   ip: string
+  /** The site or caller: main, budget, …, shortcut, direct. Older entries have none. */
+  source?: string
   userId?: number
   error?: string
 }

@@ -53,8 +53,7 @@ export default {
         users: { title: '用户管理', desc: '授予和撤销角色' },
         analytics: { title: '数据分析', desc: '各网站的访问情况' },
         domains: { title: '域名', desc: '添加和移除 awense.com 子域名' },
-        telegramAlerts: { title: 'Telegram 日志提醒', desc: '每个聊天接收哪些提醒' },
-        botAdmins: { title: 'Telegram 机器人管理员', desc: '谁可以使用机器人' },
+        botAdmins: { title: 'Telegram 机器人管理员', desc: '谁可以使用机器人、谁接收提醒' },
         analyticsSettings: { title: '分析设置', desc: '各网站允许的来源' },
       },
     },
@@ -85,7 +84,7 @@ export default {
     logs: {
       title: '请求日志',
       subtitle: '最近 7 天，最新的在前。时间为新加坡时间。',
-      search: '搜索编号、路径、错误或 IP',
+      search: '搜索编号、路径、来源、错误或 IP',
       refresh: '刷新',
       statusFilter: '状态',
       methodFilter: '请求方法',
@@ -98,6 +97,8 @@ export default {
       copied: '请求编号已复制。',
       copyFailed: '复制失败，请手动复制。',
       errorCode: '错误代码',
+      source: '来源',
+      anySource: '任何来源',
       user: '用户编号',
       empty: '没有匹配的记录',
       emptyHint: '换个筛选条件试试。日志只保存开启之后的请求。',
@@ -197,7 +198,12 @@ export default {
     },
     botAdmins: {
       title: 'Telegram 机器人管理员',
-      subtitle: '{count} 位管理员可使用机器人命令并接收日志提醒。',
+      subtitle: '{count} 位管理员可使用机器人命令。',
+      alertsHint: '勾选接收崩溃提醒、联系留言和婚礼网站访问通知的管理员。',
+      alerts: '接收提醒',
+      alertsFailed: '保存失败，请重试。',
+      nobodyTicked:
+        '目前没有人接收提醒。勾选至少一位管理员之前，崩溃提醒、联系留言和婚礼网站访问通知都不会送达任何人。',
       add: '添加管理员',
       empty: '还没有管理员。先添加 Telegram 用户 ID，再让对方向机器人发送 /start 完成设置。',
       added: '添加于 {date}',
@@ -206,7 +212,7 @@ export default {
       userId: 'Telegram 用户 ID',
       userIdPlaceholder: '例如 123456789',
       userIdHint:
-        '数字形式的 Telegram 用户 ID。添加后对方需向机器人发送 /start，以记录其聊天用于命令和日志提醒。',
+        '数字形式的 Telegram 用户 ID。添加后对方需向机器人发送 /start，以记录其聊天用于命令和提醒。',
       confirmAdd: '添加',
     },
     analyticsAccess: {
@@ -222,15 +228,6 @@ export default {
       originsSaved: '已保存允许的来源。',
       originsSaveFailed: '无法保存来源。每行格式须为 https://example.com。',
       viewDashboard: '查看仪表板',
-    },
-    telegramLogSubscriptions: {
-      title: 'Telegram 日志提醒',
-      subtitle:
-        '为每个已订阅的 Telegram 聊天选择哪些后端模块会推送请求日志。无论此设置如何，错误始终会提醒。',
-      loadFailed: '加载 Telegram 日志订阅失败。',
-      toggleFailed: '更新失败，请重试。',
-      moduleCol: '模块',
-      noChats: '目前还没有 Telegram 聊天订阅 —— 私信机器人 /start 即可在此显示。',
     },
   },
 }

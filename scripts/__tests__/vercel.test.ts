@@ -59,7 +59,6 @@ const ADMIN_MOVES: Record<string, string> = {
   '/admin/users': 'https://admin.awense.com/users',
   '/admin/tg-image': 'https://admin.awense.com/tg-image',
   '/admin/analytics-access': 'https://admin.awense.com/analytics-access',
-  '/admin/telegram-log-subscriptions': 'https://admin.awense.com/telegram-log-subscriptions',
   '/analytics': 'https://admin.awense.com/analytics',
   '/analytics/fndom': 'https://admin.awense.com/analytics/fndom',
 }

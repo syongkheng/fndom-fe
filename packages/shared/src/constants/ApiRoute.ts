@@ -46,11 +46,6 @@ export const ApiRoute = {
       `/analytics/systems/${encodeURIComponent(key)}/summary?hours=${hours}`,
     ADMIN_SYSTEMS: `/analytics/admin/systems`,
   },
-  TELEGRAM_LOG_SUBSCRIPTION: {
-    ADMIN_LIST: `/auth/admin/telegram-log-subscriptions`,
-    ADMIN_TOGGLE: (chatId: number, moduleKey: string) =>
-      `/auth/admin/telegram-log-subscriptions/${chatId}/${moduleKey}`,
-  },
   HOUSE_LAYOUT: {
     GET_ALL: `/house-layout`,
     CREATE: `/house-layout`,
@@ -119,6 +114,7 @@ export const ApiRoute = {
       LIST: `/img/admin/list`,
       ADD: `/img/admin/add`,
       REMOVE: `/img/admin/remove`,
+      RECEIVES_ALERTS: `/img/admin/receives-alerts`,
     },
   },
   SS_KEY: {
