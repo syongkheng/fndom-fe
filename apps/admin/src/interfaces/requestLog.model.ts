@@ -11,7 +11,8 @@ export interface RequestLog {
   ip: string
   /** The site or caller: main, budget, …, shortcut, direct. Older entries have none. */
   source?: string
-  userId?: number
+  /** The signed-in user’s external id (`AdminUser.id`). */
+  userId?: string
   error?: string
 }
 

@@ -34,8 +34,9 @@ let armTimer: ReturnType<typeof setTimeout> | undefined
 const shownUsers = computed(() => {
   const needle = search.value.trim().toLowerCase()
   if (!needle) return users.value
+  // an account made while the server was being upgraded has no id until its first sign-in
   return users.value.filter((u) =>
-    [u.username, u.email ?? ''].some((value) => value.toLowerCase().includes(needle)),
+    [u.username, u.email ?? '', u.id ?? ''].some((value) => value.toLowerCase().includes(needle)),
   )
 })
 const withRoles = computed(() => users.value.filter((u) => u.roles.length > 0).length)
@@ -188,6 +189,7 @@ onBeforeUnmount(() => clearTimeout(armTimer))
               <span class="user-meta">
                 {{
                   t('admin.users.meta', {
+                    id: user.id,
                     joined: formatDate(user.createdDt),
                     seen: formatLastSeen(user.lastLoggedInDt),
                   })

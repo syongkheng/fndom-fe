@@ -15,7 +15,7 @@ import UserManagementView from '@/components/views/users/UserManagementView.vue'
 const t = (key: string) => i18n.global.t(key)
 let wrapper: VueWrapper | undefined
 
-const user = (id: number, username: string, roles: string[] = []) => ({
+const user = (id: string, username: string, roles: string[] = []) => ({
   id,
   username,
   email: `${username}@example.com`,
@@ -55,7 +55,7 @@ describe('UserManagementView', () => {
     http.get.mockReset()
     http.post.mockReset()
     http.get.mockResolvedValue({
-      data: { data: [user(1, 'boss', ['SYSTEM_R5']), user(2, 'amy')] },
+      data: { data: [user('Boss0001', 'boss', ['SYSTEM_R5']), user('Ab3dE9fG', 'amy')] },
     })
     http.post.mockResolvedValue({ data: { data: { updated: true } } })
   })
@@ -66,8 +66,11 @@ describe('UserManagementView', () => {
     vi.useRealTimers()
   })
 
-  it('filters by name or email', async () => {
+  it('shows each user’s ID, and filters by name, email or ID', async () => {
     await open()
+    expect(wrapper!.text()).toContain('ID Ab3dE9fG')
+    await wrapper!.find('input').setValue('ab3de9fg')
+    expect(wrapper!.findAll('.user-name').map((n) => n.text())).toEqual(['amy'])
     await wrapper!.find('input').setValue('AMY@')
     expect(wrapper!.findAll('.user-name').map((n) => n.text())).toEqual(['amy'])
     await wrapper!.find('input').setValue('nobody')
@@ -93,9 +96,12 @@ describe('UserManagementView', () => {
     await flushPromises()
     confirm.click()
     await flushPromises()
-    expect(http.post).toHaveBeenCalledExactlyOnceWith(ApiRoute.ADMIN.UPDATE_USER_ROLES(2), {
-      roles: ['TRAVEL_R4'],
-    })
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(
+      ApiRoute.ADMIN.UPDATE_USER_ROLES('Ab3dE9fG'),
+      {
+        roles: ['TRAVEL_R4'],
+      },
+    )
   })
 
   it('keeps your own owner role out of reach, and says why', async () => {
