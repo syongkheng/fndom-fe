@@ -501,7 +501,7 @@ export default {
       exportWithoutNotes: '导出文件不含悄悄话。新人先解锁任意一条，即可一并导出。',
       confirmNoteToo: '悄悄话也会一并删除。',
       confirmNotesToo: '悄悄话也会一并删除。',
-      deleteCreatorOnly: '只有创建这本留言册的人可以删除它。',
+      deleteCreatorOnly: '创建这本留言册的人账号还在时，只有他们可以删除它。',
       privateNote: '悄悄话',
       readNote: '查看悄悄话',
       closeNote: '收起悄悄话',

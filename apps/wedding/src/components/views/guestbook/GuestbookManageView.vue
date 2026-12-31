@@ -37,6 +37,9 @@ async function load() {
   }
 }
 
+/** A server that says nothing of `canDelete` lets only the creator. */
+const cannotDelete = computed(() => !(store.event?.canDelete ?? store.event?.isCreator !== false))
+
 const deleteQuestion = computed(() => {
   const asked = t('guestbook.admin.confirmDelete', { name: store.event?.title ?? '' })
   const hasNotes =
@@ -110,12 +113,12 @@ watch(
         <button
           type="button"
           class="bp-btn retry danger-btn"
-          :disabled="store.event.isCreator === false"
+          :disabled="cannotDelete"
           @click="confirming = true"
         >
           {{ t('guestbook.admin.delete') }}
         </button>
-        <p v-if="store.event.isCreator === false">{{ t('guestbook.admin.deleteCreatorOnly') }}</p>
+        <p v-if="cannotDelete">{{ t('guestbook.admin.deleteCreatorOnly') }}</p>
       </section>
       <ConfirmDialog
         :open="confirming"

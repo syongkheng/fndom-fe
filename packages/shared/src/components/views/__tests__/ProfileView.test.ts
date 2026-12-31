@@ -10,6 +10,7 @@ vi.mock('@shared/hooks/useNav', () => ({ useNav: () => ({ redirectToLanding: vi.
 
 import ProfileView from '../authenticated/ProfileView.vue'
 import { useAuthenticationStore } from '@shared/stores/authentication'
+import { SITE } from '@shared/site'
 
 const t = (key: string) => i18n.global.t(key)
 let wrapper: VueWrapper
@@ -18,7 +19,11 @@ async function open(roles: string[]) {
   useAuthenticationStore().userProfile = { username: 'demo', roles }
   wrapper = mount(ProfileView, {
     attachTo: document.body,
-    global: { plugins: [i18n, ElementPlus], stubs: { transition: false } },
+    global: {
+      plugins: [i18n, ElementPlus],
+      stubs: { transition: false },
+      provide: { [SITE as symbol]: { brand: 'main' } },
+    },
   })
   await flushPromises()
   return wrapper.findAll('button').find((b) => b.text() === t('profile.delete.button'))!

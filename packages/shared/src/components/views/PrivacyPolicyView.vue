@@ -12,7 +12,7 @@ const { t } = useI18n()
  */
 const SECTIONS: { id: string; paras: string[]; items?: string[]; after?: string[] }[] = [
   { id: 'analytics', paras: ['p1'], items: ['i1', 'i2', 'i3', 'i4', 'i5'], after: ['p3', 'p4'] },
-  { id: 'email', paras: ['p1'], items: ['i1', 'i2', 'i3'], after: ['p2', 'p3'] },
+  { id: 'email', paras: ['p1'], items: ['i1', 'i2', 'i3', 'i4'], after: ['p2', 'p3'] },
   { id: 'cookies', paras: ['p1', 'p2'] },
   { id: 'content', paras: ['p1'] },
   {

@@ -18,6 +18,8 @@ export const ApiRoute = {
     UPDATE_PASSWORD: `/auth/password/update`,
     UPDATE_USERNAME: `/pfp/user/username`,
     DELETE_ACCOUNT: `/auth/account/delete`,
+    DELETE_ACCOUNT_CODE: `/auth/account/delete/code`,
+    DELETE_ACCOUNT_CHECK: `/auth/account/delete/check`,
   },
   LTA: {
     GET_BUS_SVC_BY_BUSSTOP_CODE: `/lta/bus/services`,
