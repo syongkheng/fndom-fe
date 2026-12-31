@@ -100,7 +100,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── admin.awense.com ("Awense Admin", apps/admin): the owner's tools. `/` (views/home/HomeView, PUBLIC, no requests
 │   │     of its own: signed out SignInPrompt, not SYSTEM_R5 "no access", owner a card per tool), and behind
 │   │     systemR5Guard (meta.ownerOnly) /logs, /users, /domains, /analytics, /analytics/:systemKey, /analytics-access,
-│   │     /tg-image, /telegram-log-subscriptions; /profile, /privacy, /404; every other path redirects to `/`.
+│   │     /tg-image; /profile, /privacy, /404; every other path redirects to `/`.
 │   │     Sends no analytics (main.ts disableAnalytics()), noindex, no tab bar (`html.site-admin`). Signing in by
 │   │     dialog brings no roles, so site.ts onAuthChange calls composables/useOwner.loadRoles(); signing out
 │   │     empties the analytics store and leaves an owner page. The server checks the role on every request.
@@ -311,7 +311,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── ADMIN ONLY (systemR5Guard — SYSTEM_R5 role)
 │       ├── /workbench             workbench → WorkbenchView
 │       ├── /flat                  flat → flat/HomeView
-│       └── (admin) /logs, /users, /domains, /analytics[/:systemKey], /analytics-access, /tg-image, /telegram-log-subscriptions
+│       └── (admin) /logs, /users, /domains, /analytics[/:systemKey], /analytics-access, /tg-image
 │           (admin also needs the emailed-code unlock at /unlock, see BOOT SEQUENCE)
 │
 ├── ROUTE GUARDS (packages/shared/src/hooks/useRouteGuards.ts)
@@ -534,35 +534,19 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │
 │   └── ADMIN  (admin.awense.com; under apps/admin/src/components/views) — SYSTEM_R5 only
 │       ├── logs/LogsView.vue       (/logs) — qindom's 7-day request log (ApiRoute.ADMIN.REQUEST_LOGS + _SUMMARY):
-│       │     debounced search, status / method / day chips, errors first, expandable rows (user, IP, error or
-│       │     stack as plain text), copy id, "Show older" by cursor. `?requestId=` finds and opens one request.
+│       │     debounced search, status / method / day chips and a source select (which site or caller; other hosts can
+│       │     be typed), errors first, a source column, expandable rows (source, user, IP, error or stack as plain text), copy id, "Show older" by cursor. `?requestId=` finds and opens one request.
 │       ├── users/UserManagementView.vue  (/users) — filter by name/email, role drawer, read-back confirm (the
 │       │     button arms after 500 ms); your own SYSTEM_R5 is locked. Role labels: constants/Roles + admin.roles.*.
 │       ├── domains/DomainsView.vue  (/domains) — awense.com subdomains (ApiRoute.ADMIN.DOMAINS, DELETE_DOMAIN;
 │       │     qindom /domains does the Vercel + Cloudflare calls): status per provider, add, "Finish setup" and
 │       │     retry for half-done changes, remove after typing the name; locked names have no remove. Names being removed are
 │       │     kept in localStorage (`admin.domains.removing`), so a half-done removal offers "Finish removing".
-│       ├── tools/TgImageAdminView.vue    (/tg-image)
-│       ├── tools/AnalyticsAccessView.vue  (/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
-│       └── tools/TelegramLogSubscriptionView.vue  (/telegram-log-subscriptions) —
-│             real matrix: one row per backend module (imghost/analytics/applepay/
-│             etc, ~20+ from qindom's TelegramLogModules.ts registry — row label
-│             shows the short key, full label on hover), one column per subscribed
-│             Telegram chat (every whitelisted admin who's DM'd the CDN bot /start
-│             — qindom's tb_tg_stats_whitelist, usually just 1-3). Modules as rows
-│             (not columns) deliberately — with 20+ modules but few chats, a wide
-│             table with one column per module didn't fit/scroll well; rows scroll
-│             vertically instead, which is normal. <table> still wrapped in
-│             overflow-x:auto with the module-label column `position:sticky` (in
-│             case chat count ever grows past what fits). Each cell is an
-│             el-switch, toggled immediately on @change (optimistic, revert + toast
-│             on failure, no Save button), keyed by `${chatId}:${moduleKey}` for
-│             per-cell loading state. GET ApiRoute.TELEGRAM_LOG_SUBSCRIPTION.ADMIN_LIST
-│             returns the full { modules, chats } payload (unchanged shape — only
-│             the frontend's row/column orientation changed); POST
-│             ADMIN_TOGGLE(chatId, moduleKey) flips one cell and returns the
-│             refreshed data. Errors always still alert every chat regardless of
-│             that chat's per-module toggle.
+│       ├── tools/TgImageAdminView.vue    (/tg-image) — add / remove bot admins and a "Gets alerts" box per admin
+│       │     (ApiRoute.TG_IMG.ADMIN.RECEIVES_ALERTS; crash alerts, contact messages, wedding visit notices), with a
+│       │     warning when no ticked admin has sent the bot /start (`hasStarted`; those who haven't are tagged). Admins
+│       │     are keyed by telegramUserId; no database id is used.
+│       └── tools/AnalyticsAccessView.vue  (/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
 │
 ├── COMPONENTS (packages/shared/src/components/ unless said)
 │   ├── common/
@@ -651,9 +635,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   └── useProfileManager.ts   — user profile management
 │
 ├── HTTP / API (packages/shared/src/interceptors/ + packages/shared/src/constants/ApiRoute.ts)
-│   ├── HttpClient.ts          — Axios with the session cookie + CSRF header
+│   ├── HttpClient.ts          — Axios with the session cookie + CSRF header; a 5xx with `X-Request-Id` shows one
+│   │     "Reference: req_…" toast with a Copy button (all sites)
 │   └── ApiRoute.ts            — all endpoint constants, in groups: AUTHENTICATE, PROFILE, LTA, ADMIN, CONTACT,
-│         ANALYTICS, TELEGRAM_LOG_SUBSCRIPTION, HOUSE_LAYOUT, HOUSE_SHARE, CAMERA, GUESTBOOK, APPLEPAY, TG_IMG,
+│         ANALYTICS, HOUSE_LAYOUT, HOUSE_SHARE, CAMERA, GUESTBOOK, APPLEPAY, TG_IMG,
 │         SS_KEY, DATA_GOV_SG
 │       └── APPLEPAY: GET list + POST :id/category (mw.auth, the web dashboard), backed by the same
 │                 ApplePayService as qindom's api-key-gated /v2/ss/ap/sms (the Shortcuts ingestion endpoint);

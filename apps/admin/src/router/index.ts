@@ -77,11 +77,6 @@ export const routes: RouteRecordRaw[] = [
     'tg-image',
     () => import('../components/views/tools/TgImageAdminView.vue'),
   ),
-  ownerPage(
-    '/telegram-log-subscriptions',
-    'telegram-log-subscriptions',
-    () => import('../components/views/tools/TelegramLogSubscriptionView.vue'),
-  ),
   ...sharedRoutes,
   {
     path: '/:pathMatch(.*)*',

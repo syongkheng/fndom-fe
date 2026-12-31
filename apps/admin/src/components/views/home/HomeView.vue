@@ -16,7 +16,6 @@ const CARDS = [
   { key: 'users', icon: 'user', path: '/users' },
   { key: 'analytics', icon: 'target', path: '/analytics' },
   { key: 'domains', icon: 'link', path: '/domains' },
-  { key: 'telegramAlerts', icon: 'bell', path: '/telegram-log-subscriptions' },
   { key: 'botAdmins', icon: 'bot', path: '/tg-image' },
   { key: 'analyticsSettings', icon: 'settings', path: '/analytics-access' },
 ]

@@ -13,6 +13,18 @@ const SEARCH_DEBOUNCE_MS = 300
 const SEARCH_MAX_LENGTH = 200
 const STATUSES = ['errors', '4xx', '5xx', 'all'] as const
 const METHODS = ['GET', 'POST']
+/** qindom's usual labels; any other site is listed by its host name, which can be typed in. */
+const SOURCES = [
+  'main',
+  'budget',
+  'house',
+  'wedding',
+  'admin',
+  'shortcut',
+  'phone',
+  'health',
+  'direct',
+]
 const HTTP_TOO_MANY_REQUESTS = 429
 
 const { t, locale } = useI18n()
@@ -26,6 +38,8 @@ const search = ref(linkedId())
 // a linked request may have succeeded, so look through everything for it
 const status = ref<(typeof STATUSES)[number]>(search.value ? 'all' : 'errors')
 const method = ref('')
+/** '' = any. */
+const source = ref('')
 /** '' = every day kept. */
 const date = ref('')
 
@@ -58,6 +72,7 @@ async function load(cursor?: string) {
         status: status.value,
         ...(q ? { q } : {}),
         ...(method.value ? { method: method.value } : {}),
+        ...(source.value ? { source: source.value } : {}),
         ...(date.value ? { date: date.value } : {}),
         ...(cursor ? { cursor } : {}),
       },
@@ -104,7 +119,7 @@ function onSearch() {
   }, SEARCH_DEBOUNCE_MS)
 }
 
-watch([status, method, date], () => {
+watch([status, method, source, date], () => {
   clearTimeout(debounce)
   void load()
 })
@@ -115,6 +130,7 @@ watch(linkedId, (id) => {
   status.value = 'all'
   date.value = ''
   method.value = ''
+  source.value = ''
   void load()
 })
 
@@ -202,6 +218,19 @@ onBeforeUnmount(() => clearTimeout(debounce))
       </button>
     </div>
 
+    <el-select
+      v-model="source"
+      class="logs-source"
+      filterable
+      allow-create
+      default-first-option
+      :aria-label="t('admin.logs.source')"
+      :empty-values="[null, undefined]"
+    >
+      <el-option value="" :label="t('admin.logs.anySource')" />
+      <el-option v-for="s in SOURCES" :key="s" :value="s" :label="s" />
+    </el-select>
+
     <div class="chips" role="group" :aria-label="t('admin.logs.dayFilter')">
       <button
         type="button"
@@ -241,6 +270,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
           >
             <span class="status" :class="tone(log.status)">{{ log.status }}</span>
             <span class="method">{{ log.method }}</span>
+            <span class="source" :title="t('admin.logs.source')">{{ log.source ?? '—' }}</span>
             <span class="path">{{ log.path }}</span>
             <span class="when">{{ formatTime(log.t) }} · {{ log.ms }} ms</span>
           </button>
@@ -255,6 +285,8 @@ onBeforeUnmount(() => clearTimeout(debounce))
             <dl>
               <dt>{{ t('admin.logs.errorCode') }}</dt>
               <dd>{{ log.errorCode ?? '—' }}</dd>
+              <dt>{{ t('admin.logs.source') }}</dt>
+              <dd>{{ log.source ?? '—' }}</dd>
               <dt>{{ t('admin.logs.user') }}</dt>
               <dd>{{ log.userId ?? '—' }}</dd>
               <dt>IP</dt>
@@ -322,8 +354,13 @@ h1 {
   color: var(--color-text-secondary);
 }
 
-.logs-search :deep(.el-input__wrapper) {
+.logs-search :deep(.el-input__wrapper),
+.logs-source :deep(.el-select__wrapper) {
   min-height: 44px;
+}
+
+.logs-source {
+  max-width: 240px;
 }
 
 .chips {
@@ -373,7 +410,7 @@ h1 {
 
 .log-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto 4.5rem 6rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -411,6 +448,11 @@ h1 {
 
 .method {
   font-weight: 700;
+}
+
+.source {
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
 }
 
 .path,
@@ -503,7 +545,7 @@ pre {
   }
 
   .log-row {
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto 4.5rem minmax(0, 1fr);
   }
 
   .path,

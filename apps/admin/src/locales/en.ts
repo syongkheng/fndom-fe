@@ -54,8 +54,10 @@ export default {
         users: { title: 'User management', desc: 'Grant and revoke roles' },
         analytics: { title: 'Analytics', desc: 'Traffic for each site' },
         domains: { title: 'Domains', desc: 'Add and remove awense.com subdomains' },
-        telegramAlerts: { title: 'Telegram log alerts', desc: 'Which alerts each chat gets' },
-        botAdmins: { title: 'Telegram bot admins', desc: 'Who can use the bot' },
+        botAdmins: {
+          title: 'Telegram bot admins',
+          desc: 'Who can use the bot and who gets alerts',
+        },
         analyticsSettings: { title: 'Analytics settings', desc: 'Allowed origins for each site' },
       },
     },
@@ -87,7 +89,7 @@ export default {
     logs: {
       title: 'Request logs',
       subtitle: 'The last 7 days, newest first. Times are Singapore time.',
-      search: 'Search id, path, error or IP',
+      search: 'Search id, path, source, error or IP',
       refresh: 'Refresh',
       statusFilter: 'Status',
       methodFilter: 'Method',
@@ -100,6 +102,8 @@ export default {
       copied: 'Request ID copied.',
       copyFailed: 'Copy failed. Please copy it by hand.',
       errorCode: 'Error code',
+      source: 'Source',
+      anySource: 'Any source',
       user: 'User ID',
       empty: 'Nothing matches',
       emptyHint: 'Try another filter. Requests are only kept from when the log was switched on.',
@@ -200,7 +204,13 @@ export default {
     },
     botAdmins: {
       title: 'Telegram bot admins',
-      subtitle: 'Admins: {count}. They can use bot commands and receive log alerts.',
+      subtitle: 'Admins: {count}. They can use bot commands.',
+      alertsHint: 'Tick who gets crash alerts, contact messages and wedding visit notices.',
+      alerts: 'Gets alerts',
+      alertsFailed: 'We couldn’t save that. Please try again.',
+      notStarted: 'Hasn’t sent the bot /start',
+      nobodyReceives:
+        'Nobody gets alerts right now. Crash alerts, contact messages and wedding visit notices reach no one until a ticked admin has sent the bot /start.',
       add: 'Add admin',
       empty: 'No admins yet. Add a Telegram user ID, then have them send the bot /start to finish.',
       added: 'Added {date}',
@@ -209,7 +219,7 @@ export default {
       userId: 'Telegram user ID',
       userIdPlaceholder: 'e.g. 123456789',
       userIdHint:
-        'The numeric Telegram user ID. After being added they must send the bot /start, which records their chat for commands and log alerts.',
+        'The numeric Telegram user ID. After being added they must send the bot /start, which records their chat for commands and alerts.',
       confirmAdd: 'Add',
     },
     analyticsAccess: {
@@ -226,15 +236,6 @@ export default {
       originsSaved: 'Allowed origins saved.',
       originsSaveFailed: 'Could not save origins. Each line must look like https://example.com.',
       viewDashboard: 'View dashboard',
-    },
-    telegramLogSubscriptions: {
-      title: 'Telegram Log Alerts',
-      subtitle:
-        'Choose which backend modules send their request logs to each subscribed Telegram chat. Errors always alert regardless of this setting.',
-      loadFailed: 'Failed to load Telegram log subscriptions.',
-      toggleFailed: 'Failed to update — please try again.',
-      moduleCol: 'Module',
-      noChats: 'No Telegram chat has subscribed yet — DM the bot /start to appear here.',
     },
   },
 }

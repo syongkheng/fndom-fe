@@ -67,6 +67,20 @@ describe('LogsView', () => {
     expect(wrapper!.find('pre img').exists()).toBe(false)
   })
 
+  it('shows where each request came from, and filters by it', async () => {
+    page = async () => ({
+      items: [{ ...log('req_1'), source: 'budget' }, log('req_old')],
+      nextCursor: null,
+    })
+    await open()
+    // entries from before the server recorded it have none
+    expect(wrapper!.findAll('.log-row .source').map((cell) => cell.text())).toEqual(['budget', '—'])
+
+    wrapper!.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'shortcut')
+    await flushPromises()
+    expect(lastParams()).toEqual({ status: 'errors', source: 'shortcut' })
+  })
+
   it('searches once the typing stops', async () => {
     await open()
     await wrapper!.find('input').setValue('boo')
