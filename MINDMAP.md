@@ -544,7 +544,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       │     kept in localStorage (`admin.domains.removing`), so a half-done removal offers "Finish removing".
 │       ├── tools/TgImageAdminView.vue    (/tg-image) — add / remove bot admins and a "Gets alerts" box per admin
 │       │     (ApiRoute.TG_IMG.ADMIN.RECEIVES_ALERTS; crash alerts, contact messages, wedding visit notices), with a
-│       │     warning when nobody is ticked. Admins are keyed by telegramUserId; no database id is used.
+│       │     warning when no ticked admin has sent the bot /start (`hasStarted`; those who haven't are tagged). Admins
+│       │     are keyed by telegramUserId; no database id is used.
 │       └── tools/AnalyticsAccessView.vue  (/analytics-access) — per analytics system: edit allowed origins (ApiRoute.ANALYTICS.ADMIN_*).
 │
 ├── COMPONENTS (packages/shared/src/components/ unless said)

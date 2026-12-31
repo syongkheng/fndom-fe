@@ -410,7 +410,7 @@ h1 {
 
 .log-row {
   display: grid;
-  grid-template-columns: auto 3rem 6rem minmax(0, 1fr) auto;
+  grid-template-columns: auto 4.5rem 6rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -545,7 +545,7 @@ pre {
   }
 
   .log-row {
-    grid-template-columns: auto 3rem minmax(0, 1fr);
+    grid-template-columns: auto 4.5rem minmax(0, 1fr);
   }
 
   .path,

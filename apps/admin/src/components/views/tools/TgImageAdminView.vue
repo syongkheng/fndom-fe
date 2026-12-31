@@ -13,6 +13,8 @@ const toast = useToast()
 interface AdminRecord {
   telegramUserId: number
   addedAt: number
+  /** Has sent the bot /start: without that there is no chat to send to. */
+  hasStarted?: boolean
   /** Absent from a server that has no tick box yet. */
   receivesAlerts?: boolean
 }
@@ -23,9 +25,10 @@ const removing = ref<Record<number, boolean>>({})
 const saving = ref<Record<number, boolean>>({})
 const listed = ref(false)
 
-/** Only once the list is in and the server says who is ticked. */
-const nobodyTicked = computed(
-  () => listed.value && admins.value.every((a) => a.receivesAlerts === false),
+/** Only once the list is in: no admin is both ticked and reachable. */
+const nobodyReceives = computed(
+  () =>
+    listed.value && admins.value.every((a) => a.receivesAlerts === false || a.hasStarted === false),
 )
 
 const addVisible = ref(false)
@@ -121,12 +124,12 @@ const removeAdmin = async (record: AdminRecord) => {
     </div>
 
     <el-alert
-      v-if="!loading && nobodyTicked"
+      v-if="!loading && nobodyReceives"
       class="tgia-warning"
       type="warning"
       show-icon
       :closable="false"
-      :title="t('admin.botAdmins.nobodyTicked')"
+      :title="t('admin.botAdmins.nobodyReceives')"
     />
 
     <!-- Empty -->
@@ -144,6 +147,13 @@ const removeAdmin = async (record: AdminRecord) => {
             <span class="tgia-date">{{
               t('admin.botAdmins.added', { date: formatDt(record.addedAt) })
             }}</span>
+            <el-tag
+              v-if="record.hasStarted === false"
+              class="tgia-not-started"
+              type="warning"
+              size="small"
+              >{{ t('admin.botAdmins.notStarted') }}</el-tag
+            >
           </div>
         </div>
         <div class="tgia-card-right">
@@ -314,6 +324,11 @@ const removeAdmin = async (record: AdminRecord) => {
   font-size: 0.72rem;
   color: var(--color-text);
   opacity: 0.45;
+}
+
+.tgia-not-started {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 .tgia-hint {

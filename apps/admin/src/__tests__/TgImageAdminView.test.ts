@@ -14,10 +14,10 @@ import TgImageAdminView from '@/components/views/tools/TgImageAdminView.vue'
 const t = (key: string) => i18n.global.t(key)
 let wrapper: VueWrapper | undefined
 
-const admin = (telegramUserId: number, receivesAlerts?: boolean) => ({
+const admin = (telegramUserId: number, receivesAlerts?: boolean, hasStarted = true) => ({
   telegramUserId,
   addedAt: 1_798_200_000_000,
-  ...(receivesAlerts === undefined ? {} : { receivesAlerts }),
+  ...(receivesAlerts === undefined ? {} : { receivesAlerts, hasStarted }),
 })
 
 async function open(admins: ReturnType<typeof admin>[]) {
@@ -29,7 +29,7 @@ async function open(admins: ReturnType<typeof admin>[]) {
 }
 
 const boxes = () => wrapper!.findAll('.tgia-alerts input')
-const warned = () => wrapper!.text().includes(t('admin.botAdmins.nobodyTicked'))
+const warned = () => wrapper!.text().includes(t('admin.botAdmins.nobodyReceives'))
 
 describe('Telegram bot admins: who gets alerts', () => {
   beforeEach(() => {
@@ -63,6 +63,19 @@ describe('Telegram bot admins: who gets alerts', () => {
     await flushPromises()
     expect((boxes()[0].element as HTMLInputElement).checked).toBe(false)
     expect(warned()).toBe(true)
+  })
+
+  it('keeps warning while the only ticked admins never sent /start, and says who', async () => {
+    await open([admin(111, true, false), admin(222, false)])
+    expect(warned()).toBe(true)
+    const marked = wrapper!
+      .findAll('.tgia-card')
+      .map((card) => card.find('.tgia-not-started').exists())
+    expect(marked).toEqual([true, false])
+
+    await boxes()[1].setValue(true)
+    await flushPromises()
+    expect(warned()).toBe(false)
   })
 
   it('warns when there are no admins at all', async () => {

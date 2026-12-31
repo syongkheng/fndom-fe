@@ -135,6 +135,36 @@ test('the owner finds a request by its id and reads the error', async ({ page })
   await expect(page.locator('.detail pre')).toContainText('Connection lost')
 })
 
+test('a long method stays inside its column in the request log', async ({ page }) => {
+  await stubApi(page, ['SYSTEM_R5'])
+  await page.route(`${API}/auth/admin/request-logs?**`, (route) =>
+    route.fulfill({
+      headers: {
+        'access-control-allow-origin': new URL(page.url()).origin,
+        'access-control-allow-credentials': 'true',
+      },
+      json: {
+        data: {
+          items: [{ ...log, method: 'OPTIONS', source: 'budget', status: 403 }],
+          nextCursor: null,
+        },
+      },
+    }),
+  )
+  await openUnlocked(page, '/logs')
+
+  for (const width of [320, 390, 800, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const method = (await page.locator('.log-row .method').boundingBox())!
+    const source = (await page.locator('.log-row .source').boundingBox())!
+    expect(
+      await page.locator('.log-row .method').evaluate((el) => el.scrollWidth - el.clientWidth),
+      `${width}px`,
+    ).toBeLessThanOrEqual(0)
+    expect(method.x + method.width, `${width}px`).toBeLessThanOrEqual(source.x)
+  }
+})
+
 test('an owner page calls nothing until the code is in, and a reload asks again', async ({
   page,
 }) => {

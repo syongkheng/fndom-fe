@@ -202,8 +202,9 @@ export default {
       alertsHint: '勾选接收崩溃提醒、联系留言和婚礼网站访问通知的管理员。',
       alerts: '接收提醒',
       alertsFailed: '保存失败，请重试。',
-      nobodyTicked:
-        '目前没有人接收提醒。勾选至少一位管理员之前，崩溃提醒、联系留言和婚礼网站访问通知都不会送达任何人。',
+      notStarted: '尚未向机器人发送 /start',
+      nobodyReceives:
+        '目前没有人接收提醒。在有已勾选的管理员向机器人发送 /start 之前，崩溃提醒、联系留言和婚礼网站访问通知都不会送达任何人。',
       add: '添加管理员',
       empty: '还没有管理员。先添加 Telegram 用户 ID，再让对方向机器人发送 /start 完成设置。',
       added: '添加于 {date}',

@@ -208,8 +208,9 @@ export default {
       alertsHint: 'Tick who gets crash alerts, contact messages and wedding visit notices.',
       alerts: 'Gets alerts',
       alertsFailed: 'We couldn’t save that. Please try again.',
-      nobodyTicked:
-        'Nobody gets alerts right now. Crash alerts, contact messages and wedding visit notices reach no one until you tick an admin.',
+      notStarted: 'Hasn’t sent the bot /start',
+      nobodyReceives:
+        'Nobody gets alerts right now. Crash alerts, contact messages and wedding visit notices reach no one until a ticked admin has sent the bot /start.',
       add: 'Add admin',
       empty: 'No admins yet. Add a Telegram user ID, then have them send the bot /start to finish.',
       added: 'Added {date}',
