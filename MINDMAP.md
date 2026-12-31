@@ -580,6 +580,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     shows them instead (CSS media query only).
 │   │   └── BottomTabBar.vue       — phone tabs (awense.com only)
 │   ├── dialogs/LoadingDialog.vue
+│   ├── dialogs/DeleteAccountDialog.vue — ProfileView danger zone: password, then POST /auth/account/delete
 │   ├── privacy/ContactForm.vue, ConsentCheckbox.vue, ConsentDialog.vue (see PRIVACY CONSENT)
 │   ├── views/ — LoginView, PrivacyPolicyView, UnauthorizedView, authenticated/ProfileView
 │   └── (apps/main/src/components) cards/flat/{FlatAnalysisCard, BusstopInformationComponent, ResalePriceSection},
