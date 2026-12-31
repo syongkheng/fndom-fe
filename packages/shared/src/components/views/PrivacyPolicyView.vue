@@ -22,7 +22,7 @@ const SECTIONS: { id: string; paras: string[]; items?: string[]; after?: string[
     after: ['p2', 'p3', 'p6', 'p4', 'p5'],
   },
   { id: 'thirdParty', paras: ['p1'], items: ['i1', 'i2', 'i3', 'i4'] },
-  { id: 'retention', paras: ['p1', 'p2'] },
+  { id: 'retention', paras: ['p1', 'p2', 'p3', 'p4'] },
   { id: 'choices', paras: ['p1', 'p2', 'p3'] },
   { id: 'changes', paras: ['p1'] },
   { id: 'contact', paras: ['p1'] },

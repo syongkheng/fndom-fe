@@ -12,6 +12,7 @@ import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import type { AxiosError } from 'axios'
 import { i18n } from '@shared/i18n'
 import { Analytics } from '@shared/analytics/events'
+import { StorageKey, StorageUtils } from '@shared/utilities/StorageUtils'
 
 const t = (key: string) => i18n.global.t(key)
 const isNetworkError = (err: AxiosError) => !err.response && !!err.request
@@ -299,17 +300,48 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     userProfile.value = { ...userProfile.value, username: newUsername }
   }
 
-  const handleLogout = () => {
-    Analytics.authLogout()
+  /** Forgets who was signed in, on this page only. */
+  const clearSession = () => {
     isAuthenticated.value = false
     consented.value = null
     userProfile.value = { username: '', roles: [] }
+  }
+
+  const handleLogout = () => {
+    Analytics.authLogout()
+    clearSession()
     useToast().success(t('auth.success.logged_out'))
     // Best-effort — clears the httpOnly cookies server-side; local state above already reflects logout
     HttpClient.post(ApiRoute.AUTHENTICATE.LOGOUT, {}).catch(() => {})
   }
 
+  // ── Account deletion ─────────────────────────────────────────────────────────
+  /**
+   * Deletes the account; returns the message key of what went wrong. The server ends the session itself,
+   * so no logout call and no sign-out event: either would tie this browser to the deleted account again.
+   */
+  const deleteAccount = async (password: string): Promise<string | null> => {
+    try {
+      await HttpClient.post(ApiRoute.PROFILE.DELETE_ACCOUNT, { password })
+    } catch (err) {
+      const e = err as AxiosError<{ data?: { code?: string } }>
+      if (isNetworkError(e)) return 'auth.errors.network'
+      if (e.response?.status === HTTP_TOO_MANY_REQUESTS) return 'profile.delete.tooMany'
+      const code = e.response?.data?.data?.code
+      if (code === 'invalid_login_credentials' || code === 'invalid_request_password') {
+        return 'profile.delete.wrongPassword'
+      }
+      return code === 'forbidden_access' ? 'profile.delete.ownerBlocked' : 'profile.delete.failed'
+    }
+    StorageUtils.remove(StorageKey.SS_API_KEY)
+    StorageUtils.resetVisitorSessionId()
+    resetForm()
+    clearSession()
+    return null
+  }
+
   return {
+    deleteAccount,
     isAuthenticated,
     userProfile,
     turnOffAdminFeatures,

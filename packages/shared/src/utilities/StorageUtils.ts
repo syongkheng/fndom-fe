@@ -54,4 +54,9 @@ export class StorageUtils {
 
     return id
   }
+
+  /** What this tab does from now on is a new visit, not linked to what came before. */
+  public static resetVisitorSessionId(): void {
+    sessionStorage.removeItem('visitor_session_id')
+  }
 }
