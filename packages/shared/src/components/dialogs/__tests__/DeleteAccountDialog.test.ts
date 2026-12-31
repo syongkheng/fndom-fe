@@ -85,7 +85,17 @@ describe('DeleteAccountDialog', () => {
   it('says what goes and what stays', async () => {
     await open()
     const text = dialog().textContent
-    for (const key of ['permanent', 'removed1', 'removed4', 'kept1', 'kept2', 'kept3', 'reuse']) {
+    for (const key of [
+      'permanent',
+      'removed1',
+      'removed4',
+      'kept1',
+      'kept2',
+      'kept3',
+      'kept4',
+      'kept5',
+      'reuse',
+    ]) {
       expect(text).toContain(t(`profile.delete.${key}`))
     }
     expect(field().type).toBe('password')

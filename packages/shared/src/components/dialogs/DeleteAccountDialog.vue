@@ -8,7 +8,7 @@ import { useToast } from '@shared/composables/useToast'
 /** A double tap on the button that opens this must not press the one that appears under the finger. */
 const ARM_MS = 500
 const REMOVED = ['removed1', 'removed2', 'removed3', 'removed4']
-const KEPT = ['kept1', 'kept2', 'kept3']
+const KEPT = ['kept1', 'kept2', 'kept3', 'kept4', 'kept5']
 
 const visible = defineModel<boolean>({ required: true })
 
