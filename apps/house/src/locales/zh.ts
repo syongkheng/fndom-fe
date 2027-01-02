@@ -1,5 +1,8 @@
+import fengshuiZh from './fengshui.zh'
+
 export default {
   house: {
+    fengshui: fengshuiZh,
     landing: {
       menu: '关于这个规划器',
       title: '买家具前，先摆摆看',

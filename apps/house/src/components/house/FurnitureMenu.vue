@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { activePlan } from '@/constants/houseplan/floorplan'
 import type { PlacedItem } from '@/constants/houseplan/furniture'
+import { useMakeWayForPanel } from '@/composables/useMakeWayForPanel'
 import { useHousePlanStore } from '@/stores/housePlan'
 import { planSize } from '@/utilities/houseGeometry'
 
@@ -10,6 +11,7 @@ const emit = defineEmits<{ locate: [] }>()
 const { t } = useI18n()
 const store = useHousePlanStore()
 const open = ref(window.innerWidth >= 760)
+useMakeWayForPanel(open)
 
 const cm = (m: number) => Math.round(m * 100)
 /** Width × depth × height as drawn on the plan, in cm (the same figures as the printed list). */

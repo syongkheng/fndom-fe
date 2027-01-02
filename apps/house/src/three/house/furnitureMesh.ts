@@ -4,6 +4,7 @@ import { categoryColor, type PlacedItem } from '@/constants/houseplan/furniture'
 import { resolveParts } from '@/constants/houseplan/furnitureModels'
 import { disposeTree } from './buildPlan'
 import { buildPartsModel, type PartsModel } from './furnitureParts'
+import type { PlanView } from './scene'
 
 interface Entry {
   group: THREE.Group
@@ -29,7 +30,7 @@ export interface FurnitureLayer {
   dispose(): void
 }
 
-export function createFurnitureLayer(parent: THREE.Group, onChange: () => void): FurnitureLayer {
+export function createFurnitureLayer(parent: THREE.Group, view: PlanView, onChange: () => void): FurnitureLayer {
   const entries = new Map<string, Entry>()
 
   // The plan itself is unlit line art, so the lights only touch furniture.
@@ -72,8 +73,9 @@ export function createFurnitureLayer(parent: THREE.Group, onChange: () => void):
         }
         e ??= build(item)
         entries.set(item.uid, e)
-        e.group.position.set(item.x, 0, item.y)
-        e.group.rotation.y = (-item.rot * Math.PI) / 180 // clockwise on the plan
+        e.group.position.set(view.x(item.x), 0, item.y)
+        // clockwise on the plan; a mirrored plan turns the other way (the piece itself is not mirrored)
+        e.group.rotation.y = ((view.mirrored ? 1 : -1) * item.rot * Math.PI) / 180
         e.model.setState(conflicts.has(item.uid) ? 'conflict' : item.uid === selectedId ? 'selected' : warned?.has(item.uid) ? 'warning' : 'normal')
 
         const info = labelOf?.(item) ?? null

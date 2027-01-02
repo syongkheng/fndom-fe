@@ -1,5 +1,8 @@
+import fengshuiEn from './fengshui.en'
+
 export default {
   house: {
+    fengshui: fengshuiEn,
     landing: {
       menu: 'About this planner',
       title: 'Try your furniture before you buy it',

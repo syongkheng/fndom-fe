@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import FurnitureBuilder from '@/components/house/FurnitureBuilder.vue'
 import LayoutsDialog from '@/components/house/LayoutsDialog.vue'
 import InfoBar from '@/components/house/InfoBar.vue'
+import InsightsPanel from '@/components/house/insights/InsightsPanel.vue'
+import InsightsToggle from '@/components/house/insights/InsightsToggle.vue'
 import PlannerCanvas from '@/components/house/PlannerCanvas.vue'
 import RoomLegend from '@/components/house/RoomLegend.vue'
 import FurnitureMenu from '@/components/house/FurnitureMenu.vue'
@@ -15,12 +17,14 @@ import { activePlan } from '@/constants/houseplan/floorplan'
 import { planSize } from '@/utilities/houseGeometry'
 import { printPlan, type PrintGroup } from '@/utilities/housePrint'
 import Toolbar from '@/components/house/Toolbar.vue'
+import { useHouseInsightsStore } from '@/stores/houseInsights'
 import { useHousePlanStore } from '@/stores/housePlan'
 import { useHouseLayoutsStore } from '@/stores/houseLayouts'
 import { useToast } from '@shared/composables/useToast'
 
 const { t } = useI18n()
 const store = useHousePlanStore()
+const insights = useHouseInsightsStore()
 const layouts = useHouseLayoutsStore()
 const toast = useToast()
 const canvas = ref<InstanceType<typeof PlannerCanvas>>()
@@ -57,7 +61,9 @@ function print() {
   if (store.roomContents.outside.length) groups.push({ room: t('house.legend.outside'), items: store.roomContents.outside.map(fmt) })
   printPlan({
     title: layouts.layouts.find((l) => l.id === layouts.currentId)?.name ?? t('house.print.title'),
-    subtitle: `${new Date().toLocaleDateString()} · ${activePlan.name}`,
+    subtitle: [new Date().toLocaleDateString(), activePlan.name, store.viewMirrored ? t('house.fengshui.mirrorTag') : '']
+      .filter(Boolean)
+      .join(' · '),
     imageUrl: url,
     groups,
     labels: { furniture: t('house.print.furniture'), total: t('house.print.total'), footer: t('house.print.footer') },
@@ -167,13 +173,17 @@ onBeforeUnmount(() => {
 <template>
   <div class="house-planner">
     <Toolbar @snapshot="snapshot" @print="print" />
-    <section class="stage">
-      <PlannerCanvas ref="canvas" />
-      <ViewPanel @fit="canvas?.fitPlan()" @zoom-sel="canvas?.zoomToSelection()" />
-      <RoomLegend />
-      <FurnitureMenu @locate="canvas?.zoomToSelection()" />
-      <PlannerHints />
-    </section>
+    <div class="workspace">
+      <section class="stage">
+        <PlannerCanvas ref="canvas" />
+        <ViewPanel @fit="canvas?.fitPlan()" @zoom-sel="canvas?.zoomToSelection()" />
+        <RoomLegend />
+        <FurnitureMenu @locate="canvas?.zoomToSelection()" />
+        <PlannerHints />
+        <InsightsToggle v-show="!insights.open" class="stage-insights" />
+      </section>
+      <InsightsPanel v-if="insights.open" @locate="canvas?.zoomToSelection()" />
+    </div>
     <InfoBar @locate="canvas?.zoomToSelection()" />
     <FurnitureBuilder v-if="store.builder" />
     <LayoutsDialog />
@@ -192,9 +202,34 @@ onBeforeUnmount(() => {
   min-height: 0;
   background: var(--color-background);
 }
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
 .stage {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
+}
+/* phones: the one corner of the plan nothing else uses (the tips are hidden there) */
+.stage-insights {
+  display: none;
+}
+@media (max-width: 759px) {
+  .workspace {
+    flex-direction: column;
+  }
+  .stage {
+    min-height: 220px; /* on a short screen the sheet gives way, not the plan */
+  }
+  .stage-insights {
+    display: inline-flex;
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 5;
+  }
 }
 </style>

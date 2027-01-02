@@ -2,11 +2,13 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { activePlan } from '@/constants/houseplan/floorplan'
+import { useMakeWayForPanel } from '@/composables/useMakeWayForPanel'
 import { useHousePlanStore } from '@/stores/housePlan'
 
 const { t } = useI18n()
 const store = useHousePlanStore()
 const open = ref(window.innerWidth >= 760)
+useMakeWayForPanel(open)
 
 const inRoom = (id: number) => store.roomContents.byRoom.get(id) ?? []
 /** Hover text: what is in the room. */

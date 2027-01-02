@@ -5,7 +5,17 @@ import type { FloorPlan } from '@/constants/houseplan/floorplan'
 import type { HouseMode, HousePreset } from '@/interfaces/House.model'
 import { buildPlan, disposeTree, type PlanObjects } from './buildPlan'
 
+/** How plan x maps to the scene: a mirrored flat is drawn flipped left to right. */
+export interface PlanView {
+  readonly mirrored: boolean
+  /** plan x to scene x, and back (its own inverse) */
+  x(x: number): number
+}
+
 export interface PlannerScene {
+  view: PlanView
+  /** Draws the flat as its mirror image; the plan coordinates everything works in don't change. */
+  setMirrored(on: boolean): void
   container: HTMLElement
   renderer: THREE.WebGLRenderer
   planObjs: PlanObjects
@@ -74,6 +84,14 @@ export function createPlannerScene(container: HTMLElement, plan: FloorPlan): Pla
   perspControls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
   const lockTwoFingers = twoFingerLock(renderer.domElement, [orthoControls, perspControls])
 
+  let mirrored = false
+  const view: PlanView = {
+    get mirrored() {
+      return mirrored
+    },
+    x: (x) => (mirrored ? plan.width - x : x),
+  }
+
   let mode: HouseMode = 'arrange'
   let dirty = true
   let raf = 0
@@ -108,8 +126,8 @@ export function createPlannerScene(container: HTMLElement, plan: FloorPlan): Pla
     } else if (p === 'top') {
       pos.set(cx, fitDistance() * 1.02, cz + 0.001)
     } else {
-      pos.set(plan.eye.pos[0], 1.6, plan.eye.pos[1])
-      target.set(plan.eye.target[0], 1.2, plan.eye.target[1])
+      pos.set(view.x(plan.eye.pos[0]), 1.6, plan.eye.pos[1])
+      target.set(view.x(plan.eye.target[0]), 1.2, plan.eye.target[1])
     }
     persp.position.copy(pos)
     perspControls.target.copy(target)
@@ -127,7 +145,7 @@ export function createPlannerScene(container: HTMLElement, plan: FloorPlan): Pla
   }
 
   function zoomToRect(r: { x0: number; y0: number; x1: number; y1: number }) {
-    const mx = (r.x0 + r.x1) / 2
+    const mx = view.x((r.x0 + r.x1) / 2)
     const mz = (r.y0 + r.y1) / 2
     const w = r.x1 - r.x0 + 1.6
     const d = r.y1 - r.y0 + 1.6
@@ -155,6 +173,17 @@ export function createPlannerScene(container: HTMLElement, plan: FloorPlan): Pla
   function fitPlan() {
     if (mode === 'arrange') fitOrtho()
     else applyPreset('3d')
+  }
+
+  function setMirrored(on: boolean) {
+    if (on === mirrored) return
+    mirrored = on
+    for (const group of [planObjs.group, overlayGroup]) {
+      group.scale.x = on ? -1 : 1
+      group.position.x = on ? plan.width : 0
+    }
+    container.classList.toggle('mirrored', on)
+    fitPlan()
   }
 
   function resize() {
@@ -198,6 +227,8 @@ export function createPlannerScene(container: HTMLElement, plan: FloorPlan): Pla
   raf = requestAnimationFrame(frame)
 
   return {
+    view,
+    setMirrored,
     container,
     renderer,
     planObjs,

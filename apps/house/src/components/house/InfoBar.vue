@@ -25,10 +25,12 @@ function setSize(axis: 'x' | 'y' | 'h', e: Event) {
   }
   store.setSelectedSize(axis, v / 100)
 }
+/** The angle as the piece looks on screen. */
+const rotation = computed(() => (store.selected ? store.screenRot(store.selected.rot) : null))
 function setRotation(e: Event) {
   const el = e.target as HTMLInputElement
   const v = Number(el.value)
-  if (el.value.trim() === '' || !Number.isFinite(v)) el.value = String(store.selected?.rot ?? '')
+  if (el.value.trim() === '' || !Number.isFinite(v)) el.value = String(rotation.value ?? '')
   else store.setSelectedRotation(v)
 }
 const emit = defineEmits<{ locate: [] }>()
@@ -55,13 +57,14 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
         <label>{{ t('house.info.h') }} <input type="number" min="10" max="2000" step="5" :value="sizes.h" :disabled="!!store.selected.locked" @change="setSize('h', $event)" /></label>
         cm
       </span>
-      <label class="muted mono rot">{{ t('house.info.rotLabel') }} <input type="number" min="0" max="360" step="1" :value="store.selected.rot" :disabled="!!store.selected.locked" @change="setRotation($event)" />°</label>
+      <label class="muted mono rot">{{ t('house.info.rotLabel') }} <input type="number" min="0" max="360" step="1" :value="rotation" :disabled="!!store.selected.locked" @change="setRotation($event)" />°</label>
       <span v-if="clashing" class="warn">{{ t('house.info.overlap') }}</span>
       <span v-for="i in issues" :key="i" class="caution">{{ t(`house.info.clearance.${i}`) }}</span>
     </template>
     <span v-else class="muted hint">
       {{ store.wallTool === 'draw' ? t('house.info.hintWallDraw') : store.wallTool === 'erase' ? t('house.info.hintWallErase') : store.measuring ? t('house.info.hintMeasure') : t('house.info.hintSelect') }}
     </span>
+    <span v-if="store.viewMirrored" class="mirror">{{ t('house.fengshui.mirrorTag') }}</span>
     <span v-if="store.measureCm !== null" class="measure mono">{{ t('house.info.distance', { cm: store.measureCm }) }}</span>
     <button v-if="store.conflicts.size" type="button" class="warn jump" :title="t('house.info.locateHint')" @click="locate(store.conflicts)">{{ t('house.info.overlapCount', { n: store.conflicts.size }) }}</button>
     <button v-if="store.clearance.size" type="button" class="caution jump" :title="t('house.info.locateHint')" @click="locate(store.clearance)">{{ t('house.info.clearanceCount', { n: store.clearance.size }) }}</button>
@@ -133,6 +136,13 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
 .measure {
   color: var(--color-accent);
   font-weight: 700;
+}
+.mirror {
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 @media (max-width: 559px) {
   .info {
