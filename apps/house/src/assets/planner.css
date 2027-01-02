@@ -143,6 +143,9 @@
   pointer-events: none;
   user-select: none;
 }
+.has-sectors .room-marker {
+  visibility: hidden; /* the direction names need the room */
+}
 .sector-label.is-good {
   border-color: #2e9e5b;
 }

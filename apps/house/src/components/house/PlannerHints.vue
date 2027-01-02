@@ -3,13 +3,23 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHousePlanStore } from '@/stores/housePlan'
 import { useHouseLayoutsStore } from '@/stores/houseLayouts'
+import { useHouseInsightsStore } from '@/stores/houseInsights'
 
 const { t } = useI18n()
 const store = useHousePlanStore()
 const layouts = useHouseLayoutsStore()
+const insights = useHouseInsightsStore()
 
-/** Blank plan: point at the two ways to start. Hidden while a tool or dialog owns the canvas. */
-const showEmpty = computed(() => !store.items.length && !store.wallTool && !store.measuring && !store.builder && !layouts.dialogOpen)
+/** Blank plan: point at the two ways to start. Hidden while a tool, dialog or the panel owns the canvas. */
+const showEmpty = computed(
+  () =>
+    !store.items.length &&
+    !store.wallTool &&
+    !store.measuring &&
+    !store.builder &&
+    !layouts.dialogOpen &&
+    !insights.open,
+)
 const tips = ['resize', 'rotate', 'menu', 'snap', 'help'] as const
 </script>
 

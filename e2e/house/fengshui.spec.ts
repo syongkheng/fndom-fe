@@ -12,11 +12,14 @@ const layout = {
   ],
 }
 
-async function openPlanner(page: Page) {
+/** A desk in the middle of the living room, away from anything it would snap to. */
+const desk = { uid: 'desk', catalogId: 'desk', name: 'Study desk', w: 1.2, d: 0.6, h: 0.75, category: 'Study', x: 3, y: 4, rot: 0 }
+
+async function openPlanner(page: Page, draft: object = layout) {
   await signedOut(page)
   await page.addInitScript(
     (text) => localStorage.setItem('fndom-house-layout-v1', text),
-    JSON.stringify(layout),
+    JSON.stringify(draft),
   )
   await page.goto('/')
   await expect(page.locator('.house-planner canvas')).toBeVisible()
@@ -77,9 +80,22 @@ test.describe('feng shui and sun', () => {
 
     await panel(page).getByRole('checkbox', { name: 'Show the directions on the plan' }).check()
     await expect(page.locator('.sector-label')).toHaveCount(8)
+    // the room numbers make way for the names of the directions
+    await expect(page.locator('.room-marker').first()).toBeHidden()
 
     await panel(page).getByRole('button', { name: 'Close' }).click()
     await expect(page.locator('.sector-label')).toHaveCount(0)
+    await expect(page.locator('.room-marker').first()).toBeVisible()
+  })
+
+  test('keeps the empty-plan card off the plan while the panel is open', async ({ page }) => {
+    await openPlanner(page, { ...layout, items: [] })
+    const card = page.getByText('Your plan is empty')
+    await expect(card).toBeVisible()
+    await toggle(page).click()
+    await expect(card).toHaveCount(0)
+    await panel(page).getByRole('button', { name: 'Close' }).click()
+    await expect(card).toBeVisible()
   })
 
   test('says where the sun comes in for the month and hour chosen', async ({ page }) => {
@@ -115,6 +131,77 @@ test.describe('feng shui and sun', () => {
     expect(kept).not.toContain('1987')
     expect(kept).not.toContain('female')
     expect(sent.join(' ').toLowerCase()).not.toMatch(/1987|female/)
+  })
+
+  test('works on a mirrored flat as it looks, and keeps the plan’s own coordinates', async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'fndom-house-facing',
+        JSON.stringify({ kind: 'manual', bearing: null, mirrored: true }),
+      ),
+    )
+    await openPlanner(page, { ...layout, items: [desk] })
+    const labels = page.locator('.item-label', { hasText: 'Study desk' })
+    const centre = async (nth = 0) => {
+      const box = (await labels.nth(nth).boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const stored = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('fndom-house-layout-v1')!).items as {
+            x: number
+            y: number
+            w: number
+          }[],
+      )
+    const drag = async (from: { x: number; y: number }, dx: number) => {
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + dx, from.y, { steps: 8 })
+      await page.mouse.up()
+    }
+
+    // mirrored: plan x = 3 is on the right half of the screen
+    const from = await centre()
+    const plan = (await page.locator('.house-planner canvas').boundingBox())!
+    expect(from.x).toBeGreaterThan(plan.x + plan.width / 2)
+
+    // dragged to the right on screen, it follows the pointer and moves to a smaller x on the plan
+    await drag(from, 60)
+    await expect.poll(async () => (await centre()).x - from.x).toBeGreaterThan(40)
+    await expect.poll(async () => (await stored())[0].x).toBeLessThan(desk.x - 0.4)
+
+    // pulling its right-hand edge further right widens it that way, the left edge staying put
+    const handles = page.locator('.resize-handle')
+    await expect(handles).toHaveCount(4)
+    const corners = (await Promise.all([0, 1, 2, 3].map((i) => handles.nth(i).boundingBox()))).map(
+      (box) => ({ x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }),
+    )
+    const right = corners.reduce((a, b) => (a.x + a.y > b.x + b.y ? a : b))
+    const leftEdge = Math.min(...corners.map((c) => c.x))
+    const before = await stored()
+    await drag(right, 60)
+    await expect.poll(async () => (await stored())[0].w).toBeGreaterThan(desk.w + 0.5)
+    expect((await stored())[0].x).toBeLessThan(before[0].x)
+    const moved = await Promise.all([0, 1, 2, 3].map((i) => handles.nth(i).boundingBox()))
+    expect(Math.min(...moved.map((box) => box!.x + box!.width / 2))).toBeCloseTo(leftEdge, -1)
+
+    // a copy is pasted where the pointer is
+    await page.keyboard.press('ControlOrMeta+c')
+    const here = await centre()
+    await page.mouse.move(here.x, here.y + 120)
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(labels).toHaveCount(2)
+    const both = [await centre(0), await centre(1)]
+    const pasted = both.reduce((a, b) => (a.y > b.y ? a : b))
+    expect(Math.abs(pasted.x - here.x)).toBeLessThan(15)
+    expect(Math.abs(pasted.y - (here.y + 120))).toBeLessThan(15)
+
+    // and a right-click finds the piece under the pointer
+    await page.mouse.click(pasted.x, pasted.y, { button: 'right' })
+    await page.getByRole('menu').getByRole('menuitem', { name: /Delete/ }).click()
+    await expect(labels).toHaveCount(1)
   })
 
   test.describe('on a phone', () => {

@@ -58,6 +58,8 @@ function syncInsights() {
     })),
     sun,
   })
+  // the direction names need the room numbers' places
+  sp?.container.classList.toggle('has-sectors', sectors.length > 0)
 }
 
 function syncWalls() {

@@ -227,29 +227,96 @@ export function createSiteScene(
   let chosen: THREE.Mesh | null = null
 
   // ── words ──
-  const tag = (className: string, x: number, y: number, z: number, text = '', above = 0) => {
+  const tag = (className: string, text: string, at: THREE.Vector3) => {
     const element = document.createElement('div')
     element.className = className
     element.textContent = text
     const object = new CSS2DObject(element)
-    object.position.set(x, y, z)
-    object.renderOrder = above // block numbers are stacked over the other words
+    object.position.copy(at)
     scene.add(object)
-    return element
+    return object
   }
-  for (const block of data.blocks) {
+  /** A word may stand in any of several places: it takes the first free one. */
+  interface Word {
+    object: CSS2DObject
+    places: THREE.Vector3[]
+  }
+  // a block's number climbs until it is clear of its neighbour's
+  const numbers: Word[] = data.blocks.map((block) => {
     const [x, z] = average(block.stacks.map((s): SitePoint => [s.x, s.y]))
-    tag('site-block-label', x, block.storeys * FLOOR_HEIGHT + 9, z, block.id, 1)
-  }
-  const [canalX, canalZ] = average(data.context.canal)
-  const canalName = tag('site-name-label', canalX, 1, canalZ)
-  // beside the northern blocks, where it has the road to itself
-  const [roadX, roadZ] = average(data.context.road.slice(1, 3))
-  const roadName = tag('site-name-label', roadX, 1, roadZ)
-  const carParkNames = data.context.carParks.map((points) => {
-    const [x, z] = average(points)
-    return tag('site-name-label', x, CAR_PARK_HEIGHT + 2, z)
+    const roof = block.storeys * FLOOR_HEIGHT + 9
+    const places = [0, 14, 28, 42, 56].map((lift) => new THREE.Vector3(x, roof + lift, z))
+    const object = tag('site-block-label', block.id, places[0])
+    object.renderOrder = 1 // block numbers are stacked over the other words
+    return { object, places }
   })
+
+  /** A name stands anywhere along what it names. */
+  const name = (spots: SitePoint[], y: number): Word => {
+    const places = spots.map(([x, z]) => new THREE.Vector3(x, y, z))
+    return { object: tag('site-name-label', '', places[0]), places }
+  }
+  const mix = (a: SitePoint, b: SitePoint, f: number): SitePoint => [
+    a[0] + (b[0] - a[0]) * f,
+    a[1] + (b[1] - a[1]) * f,
+  ]
+  const [west, east] = [data.context.canal.slice(0, 2), data.context.canal.slice(2).reverse()]
+  const canalName = name(
+    [0.5, 0.65, 0.35, 0.8, 0.2].map((f) => average([mix(west[0], west[1], f), mix(east[0], east[1], f)])),
+    1,
+  )
+  const course = data.context.road
+  const roadName = name(
+    [1, 0, 3, 2, 4].map((i) => average([course[i], course[i + 1]])),
+    1,
+  )
+  const carParkNames = data.context.carParks.map((points) => {
+    const [a, b, c, d] = points
+    const [near, far] = [average([a, b]), average([c, d])]
+    return name(
+      [0.5, 0.75, 0.25, 0.9, 0.1, 0.62, 0.38, 1, 0].map((f) => mix(near, far, f)),
+      CAR_PARK_HEIGHT + 2,
+    )
+  })
+  const names = [roadName, canalName, ...carParkNames]
+
+  /** The room a word takes on screen if it stands at `point`, or null where it would be cut off. */
+  const projected = new THREE.Vector3()
+  function room(point: THREE.Vector3, object: CSS2DObject) {
+    projected.copy(point).project(camera)
+    const x = ((projected.x + 1) / 2) * container.clientWidth
+    const y = ((1 - projected.y) / 2) * container.clientHeight
+    const halfW = object.element.offsetWidth / 2 + 3
+    const halfH = object.element.offsetHeight / 2 + 1
+    const box = { left: x - halfW, right: x + halfW, top: y - halfH, bottom: y + halfH }
+    const inside =
+      box.left >= 0 && box.top >= 0 && box.right <= container.clientWidth && box.bottom <= container.clientHeight
+    return inside && projected.z < 1 ? box : null
+  }
+
+  /**
+   * Keeps the words off one another. A block number is always shown, free place or not; a name with
+   * nowhere free is left out.
+   */
+  function placeWords() {
+    const taken: NonNullable<ReturnType<typeof room>>[] = []
+    const claim = ({ object, places }: Word) =>
+      places.find((place) => {
+        const box = room(place, object)
+        if (!box) return false
+        const clash = taken.some(
+          (t) => box.left < t.right && t.left < box.right && box.top < t.bottom && t.top < box.bottom,
+        )
+        if (!clash) taken.push(box)
+        return !clash
+      })
+    for (const number of numbers) number.object.position.copy(claim(number) ?? number.places[0])
+    for (const name of names) {
+      const free = claim(name)
+      if (free) name.object.position.copy(free)
+      name.object.visible = !!free
+    }
+  }
 
   // ── light ──
   const skyLight = new THREE.HemisphereLight(0xffffff, 0x8d7b68, 1.6)
@@ -285,6 +352,9 @@ export function createSiteScene(
     camera.near = Math.max(1, camera.position.distanceTo(controls.target) * 0.1)
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
+    for (const { object } of names) object.visible = true
+    labelRenderer.render(scene, camera) // puts every word on the page, so that it can be measured
+    placeWords()
     labelRenderer.render(scene, camera)
   }
   const requestDraw = () => {
@@ -410,10 +480,10 @@ export function createSiteScene(
       surface.carPark.color.set(colours.carPark)
       requestDraw()
     },
-    setNames(names) {
-      canalName.textContent = names.canal
-      roadName.textContent = names.road
-      for (const element of carParkNames) element.textContent = names.carPark
+    setNames(words) {
+      canalName.object.element.textContent = words.canal
+      roadName.object.element.textContent = words.road
+      for (const { object } of carParkNames) object.element.textContent = words.carPark
       requestDraw()
     },
     setSun(sun) {

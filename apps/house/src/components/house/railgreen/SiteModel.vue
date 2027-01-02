@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
 <!-- the scene makes these itself, so scoped rules would not reach them -->
 <style>
 .site-block-label {
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: 8px;
   background: var(--color-background-soft);
   border: 1px solid var(--color-divider);
