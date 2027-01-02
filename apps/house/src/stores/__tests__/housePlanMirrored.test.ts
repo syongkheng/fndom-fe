@@ -64,14 +64,17 @@ describe('a mirrored flat', () => {
     expect(Object.keys(saved).sort()).toEqual(['custom', 'items', 'plan', 'version'])
   })
 
-  it('does not apply to someone else’s shared house', () => {
-    const { store } = planner(true)
-    const shared = store.layoutData()
-    expect(store.viewMirrored).toBe(true)
-    store.viewShared(shared)
-    expect(store.viewMirrored).toBe(false)
-    expect(store.screenRot(90)).toBe(90)
-    store.leaveShared()
-    expect(store.viewMirrored).toBe(true)
+  it('shows a shared house as its link says, whatever the visitor’s own flat is', () => {
+    for (const own of [false, true]) {
+      for (const theirs of [false, true]) {
+        const { store } = planner(own)
+        store.viewShared(store.layoutData(), theirs)
+        expect(store.viewMirrored, `own ${own}, link ${theirs}`).toBe(theirs)
+        expect(store.screenRot(90)).toBe(theirs ? 270 : 90)
+        store.leaveShared()
+        expect(store.viewMirrored).toBe(own)
+        expect(useHouseFacingStore().mirrored).toBe(own)
+      }
+    }
   })
 })

@@ -218,10 +218,11 @@ export const useHousePlanStore = defineStore('housePlan', () => {
 
   // ---- mirror image ------------------------------------------------------
   // A mirrored flat is only *shown* flipped left to right: the layout keeps the plan's own coordinates, so drafts,
-  // saved layouts and share links stay the same. Actions that mean "on screen" (arrows, turning, stepping a copy)
-  // flip with it. Someone else's shared house is shown as stored.
+  // saved layouts and share snapshots stay the same. Actions that mean "on screen" (arrows, turning, stepping a
+  // copy) flip with it. Someone else's shared house is shown as their link says, not as this visitor's flat is.
   const facing = useHouseFacingStore()
-  const viewMirrored = computed(() => !readOnly.value && facing.mirrored)
+  const sharedMirrored = ref(false)
+  const viewMirrored = computed(() => (readOnly.value ? sharedMirrored.value : facing.mirrored))
   /** +1 or -1: which way along x is "right" on screen. */
   const right = () => (viewMirrored.value ? -1 : 1)
   /** An angle as it looks on screen (and back again: mirroring is its own opposite). */
@@ -680,13 +681,15 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   }
 
   // ---- shared (read-only) view ------------------------------------------
-  /** Shows someone's shared layout in the 3D view without touching this browser's own draft. Returns the item count, or null if unusable. */
-  function viewShared(data: unknown): number | null {
+  /** Shows someone's shared layout in the 3D view, mirrored if their link says so, without touching this browser's
+   *  own draft. Returns the item count, or null if unusable. */
+  function viewShared(data: unknown, mirrored = false): number | null {
     const parsed = parseLayout(data)
     if (!parsed) return null
     if (!readOnly.value) {
       heldDraft = { items: items.value, custom: custom.value, walls: walls.value, mode: mode.value, preset: preset.value }
     }
+    sharedMirrored.value = mirrored
     readOnly.value = true
     items.value = parsed.items
     custom.value = parsed.custom

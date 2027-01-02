@@ -35,7 +35,7 @@ function read(text: string | null): FacingChoice | null {
   return null
 }
 
-/** Kept in this browser only: never part of a layout, a share link or a request. */
+/** Kept in this browser only: never part of a layout or a request. A share link says just whether it is mirrored. */
 export const useHouseFacingStore = defineStore('houseFacing', () => {
   let saved: FacingChoice | null = null
   try {

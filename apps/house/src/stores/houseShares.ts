@@ -9,6 +9,9 @@ import { useAuthenticationStore } from '@shared/stores/authentication'
 import { MAX_LAYOUT_NAME } from '@/stores/houseLayouts'
 import { i18n } from '@/i18n'
 
+/** In a link's query: the sharer sees the plan mirrored. It is all a link says about their flat. */
+export const MIRRORED_PARAM = 'mirrored'
+
 export interface ShareSummary {
   token: string
   name: string
@@ -32,8 +35,13 @@ export const useHouseSharesStore = defineStore('houseShares', () => {
     if (!ok) shares.value = []
   })
 
-  /** The full URL anyone can open. */
-  const urlFor = (token: string) => new URL(`house/view/${token}`, new URL(import.meta.env.BASE_URL, window.location.origin)).href
+  /** The full URL anyone can open. Its snapshot has the plan's own coordinates, so a mirrored flat says so here. */
+  const urlFor = (token: string) => {
+    const base = new URL(import.meta.env.BASE_URL, window.location.origin)
+    const url = new URL(`house/view/${token}`, base)
+    if (house.viewMirrored) url.searchParams.set(MIRRORED_PARAM, '1')
+    return url.href
+  }
 
   async function fetchShares() {
     if (!isAuthenticated.value) return

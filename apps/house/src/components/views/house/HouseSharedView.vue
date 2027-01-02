@@ -10,6 +10,7 @@ import { ApiRoute } from '@shared/constants/ApiRoute'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { useNav } from '@shared/hooks/useNav'
 import { useHousePlanStore } from '@/stores/housePlan'
+import { MIRRORED_PARAM } from '@/stores/houseShares'
 import { markWelcomed } from '@/utilities/welcome'
 
 const { t } = useI18n()
@@ -30,7 +31,7 @@ function openPlanner() {
 onMounted(async () => {
   const res = await HttpClient.get(ApiRoute.HOUSE_SHARE.VIEW(String(route.params.token))).catch(() => null)
   const body = res?.data?.data as { name: string; data: unknown } | undefined
-  if (body && store.viewShared(body.data) !== null) {
+  if (body && store.viewShared(body.data, route.query[MIRRORED_PARAM] === '1') !== null) {
     name.value = body.name
     store.preset = '3d'
     state.value = 'ready'
@@ -49,6 +50,7 @@ onBeforeUnmount(() => store.leaveShared())
       <div class="who">
         <strong>{{ name || t('house.shared.title') }}</strong>
         <span class="muted">{{ t('house.shared.readOnly') }}</span>
+        <span v-if="state === 'ready' && store.viewMirrored" class="mirror">{{ t('house.fengshui.mirrorTag') }}</span>
       </div>
       <button type="button" class="bp-btn" @click="openPlanner">{{ t('house.shared.openPlanner') }}</button>
     </header>
@@ -103,6 +105,14 @@ onBeforeUnmount(() => store.leaveShared())
 .muted {
   font-size: 12px;
   color: var(--color-text-tertiary);
+}
+.mirror {
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .stage {
   position: relative;
