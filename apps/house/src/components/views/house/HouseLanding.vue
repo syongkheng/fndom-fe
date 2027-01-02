@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import AppIcon from '@shared/components/common/AppIcon.vue'
 import LandingPage from '@shared/components/landing/LandingPage.vue'
 import { useNav } from '@shared/hooks/useNav'
 import { useAuthenticationStore } from '@shared/stores/authentication'
@@ -55,6 +56,20 @@ const steps = computed(() =>
       <template #art>
         <FloorPlanArt :label="t('house.landing.artLabel')" />
       </template>
+      <template #cards>
+        <a
+          class="bp-panel rail-green"
+          href="/rail-green"
+          @click.exact.prevent="redirectToTop('/rail-green')"
+        >
+          <AppIcon name="building" size="32" />
+          <div>
+            <h2>{{ t('house.railGreen.card.title') }}</h2>
+            <p>{{ t('house.railGreen.card.text') }}</p>
+          </div>
+          <AppIcon name="chevron" size="20" />
+        </a>
+      </template>
       <!-- this route has no footer -->
       <a class="hyperlink privacy" href="/privacy" @click.exact.prevent="redirectToTop('/privacy')">
         {{ t('footer.links.privacy') }}
@@ -64,6 +79,43 @@ const steps = computed(() =>
 </template>
 
 <style scoped>
+.rail-green {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.rail-green:hover {
+  border-color: var(--color-primary);
+}
+.rail-green:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.rail-green > :first-child {
+  color: var(--color-primary);
+}
+.rail-green div {
+  flex: 1;
+  min-width: 0;
+}
+.rail-green h2 {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--color-heading);
+}
+.rail-green p {
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+@media (max-width: 359px) {
+  .rail-green > :first-child {
+    display: none; /* the words need the width */
+  }
+}
+
 /* no height and no scrolling of its own: the page scrolls, so the keys work before anything is clicked */
 .house-landing {
   width: 100%;

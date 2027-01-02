@@ -3,32 +3,16 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHouseInsightsStore } from '@/stores/houseInsights'
 import { useHousePlanStore } from '@/stores/housePlan'
-import { directionOf } from '@/utilities/compass'
+import { useSunLabels } from '@/composables/useSunLabels'
 
 /** Pick a month and a time; the sunlit floor is drawn on the plan. */
 const { t, locale } = useI18n()
 const store = useHousePlanStore()
 const insights = useHouseInsightsStore()
+const { months, clock, describe } = useSunLabels()
 
-const months = computed(() => {
-  const format = new Intl.DateTimeFormat(locale.value, { month: 'long' })
-  return Array.from({ length: 12 }, (_, i) => ({
-    value: i + 1,
-    label: format.format(new Date(2026, i, 1)),
-  }))
-})
-const time = computed(() => {
-  const date = new Date(2026, 0, 1, Math.floor(insights.hour), (insights.hour % 1) * 60)
-  return new Intl.DateTimeFormat(locale.value, { hour: 'numeric', minute: '2-digit' }).format(date)
-})
-const position = computed(() => {
-  const { altitude, azimuth } = insights.sun
-  if (altitude <= 0) return t('house.fengshui.sun.below')
-  return t('house.fengshui.sun.position', {
-    direction: t(`house.fengshui.directions.${directionOf(azimuth)}`),
-    altitude: Math.round(altitude),
-  })
-})
+const time = computed(() => clock(insights.hour))
+const position = computed(() => describe(insights.sun))
 const lit = computed(() => {
   const ids = [...new Set(insights.patches.map((p) => p.window.room))]
   if (!ids.length) return t('house.fengshui.sun.none')

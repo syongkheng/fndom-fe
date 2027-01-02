@@ -28,6 +28,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../components/views/house/HouseSharedView.vue'),
     meta: { fullbleed: true, hideFooter: true },
   },
+  {
+    // Public: Rail Green I & II in 3D. A normal page, which scrolls and has the footer.
+    path: '/rail-green',
+    name: 'rail-green',
+    component: () => import('../components/views/railgreen/RailGreenView.vue'),
+  },
   ...sharedRoutes,
   {
     // includes /house, where the planner was on awense.com

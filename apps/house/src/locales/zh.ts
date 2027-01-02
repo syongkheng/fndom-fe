@@ -1,8 +1,10 @@
 import fengshuiZh from './fengshui.zh'
+import railGreenZh from './railgreen.zh'
 
 export default {
   house: {
     fengshui: fengshuiZh,
+    railGreen: railGreenZh,
     landing: {
       menu: '关于这个规划器',
       title: '买家具前，先摆摆看',

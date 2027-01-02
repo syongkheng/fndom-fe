@@ -22,10 +22,26 @@ describe('routes', () => {
     http.post.mockReset().mockResolvedValue(session(false))
   })
 
-  it('has the planner, about, the shared view, profile and privacy only', () => {
+  it('has the planner, about, Rail Green, the shared view, profile and privacy only', () => {
     expect(routes.map((r) => r.path).sort()).toEqual(
-      ['/', '/about', '/house/view/:token', '/profile', '/privacy', '/404', '/:pathMatch(.*)*'].sort(),
+      [
+        '/',
+        '/about',
+        '/rail-green',
+        '/house/view/:token',
+        '/profile',
+        '/privacy',
+        '/404',
+        '/:pathMatch(.*)*',
+      ].sort(),
     )
+  })
+
+  it('opens /rail-green without signing in, as a normal page with the footer', async () => {
+    const route = await go('/rail-green')
+    expect(route.name).toBe('rail-green')
+    expect(route.meta).toEqual({})
+    expect(http.post).not.toHaveBeenCalled()
   })
 
   it.each([
