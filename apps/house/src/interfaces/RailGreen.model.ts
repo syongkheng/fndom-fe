@@ -18,6 +18,8 @@ export interface UnitStack {
   facing: number
   /** 5-room only: a mirror image of the planner's floor plan */
   mirrored?: boolean
+  /** 5-room only: the main bedroom also has a window in its side wall */
+  sideWindow?: boolean
 }
 
 export interface Block {

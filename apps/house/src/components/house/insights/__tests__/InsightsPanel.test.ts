@@ -62,6 +62,74 @@ describe('feng shui and sun panel', () => {
     expect(page.find('input[type="range"]').exists()).toBe(false)
   })
 
+  /** What each list of the chooser shows as picked; nothing at all would be a blank box. */
+  const shown = () =>
+    wrapper!.findAll<HTMLSelectElement>('.facing select').map(({ element }) => {
+      const picked = element.options[element.selectedIndex]
+      return picked?.textContent?.trim()
+    })
+  const prompts = () =>
+    ['blockPrompt', 'unitPrompt', 'directionPrompt'].map((key) => t(`house.fengshui.facing.${key}`))
+  const box = (nth: number) => wrapper!.findAll<HTMLInputElement>('.facing .check input')[nth]
+
+  it('keeps a choice or a prompt showing in every list', async () => {
+    const { page, facing } = openPanel()
+    expect(shown()).toEqual(prompts())
+    await page.findAll('select')[0].setValue('28A')
+    await page.findAll('select')[1].setValue('209')
+
+    // now set by hand, with the unit's direction, which is none of the eight points
+    await box(0).setValue(false)
+    expect(facing.choice).toMatchObject({ kind: 'manual', bearing: 207, mirrored: false })
+    expect(shown()).toEqual([...prompts().slice(0, 2), 'South-west (207°)'])
+
+    await page.find('.result button').trigger('click')
+    await nextTick()
+    expect(shown()).toEqual(prompts())
+  })
+
+  it('asks about the main bedroom’s side window, and starts from the unit’s answer', async () => {
+    const { page, facing } = openPanel()
+    expect(box(1).element.checked).toBe(true)
+    expect(page.findAll('.facing .check')[1].text()).toBe('Side window in the main bedroom')
+
+    await page.findAll('select')[0].setValue('28A')
+    await page.findAll('select')[1].setValue('209')
+    expect(box(1).element.checked).toBe(false)
+    await box(1).setValue(true)
+    expect(facing.choice).toMatchObject({ kind: 'manual', bearing: 207, sideWindow: true })
+  })
+
+  it('names the room whose window the sun faces, even where it only lights a wall', async () => {
+    const { facing, insights } = openPanel()
+    facing.setBearing(0)
+    insights.tab = 'sun'
+    insights.month = 3
+    insights.hour = 8
+    await nextTick()
+    expect(wrapper!.text()).toContain('Sun comes in through: Main bedroom.')
+    expect(insights.patches).toEqual([])
+
+    await box(1).setValue(false)
+    expect(wrapper!.text()).toContain('No direct sun through your windows at this time.')
+  })
+
+  it('calls a person’s group 命 and a home’s 宅 in Chinese', async () => {
+    i18n.global.locale.value = 'zh'
+    const { page, facing } = openPanel()
+    facing.setBearing(180)
+    await nextTick()
+    await tab('mansions').trigger('click')
+    expect(page.find('.sitting').text()).toContain('宅')
+    await page.find('.year input').setValue('1987')
+    await page.findAll('.personal input[type="radio"]')[1].setValue(true)
+    const number = () => page.find('.personal .number').text()
+    expect(number()).toContain('西四命')
+    await page.find('.personal input[type="checkbox"]').setValue(true)
+    expect(number()).toContain('东四命')
+    expect(number()).not.toContain('宅')
+  })
+
   it('works out personal directions without storing or sending them', async () => {
     const stored = vi.spyOn(Storage.prototype, 'setItem')
     const sent = vi.fn()

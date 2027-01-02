@@ -14,7 +14,7 @@ const { months, clock, describe } = useSunLabels()
 const time = computed(() => clock(insights.hour))
 const position = computed(() => describe(insights.sun))
 const lit = computed(() => {
-  const ids = [...new Set(insights.patches.map((p) => p.window.room))]
+  const ids = [...new Set(insights.sunlit.map((w) => w.room))]
   if (!ids.length) return t('house.fengshui.sun.none')
   const rooms = ids.map((id) => t(store.plan.rooms.find((r) => r.id === id)!.nameKey))
   return t('house.fengshui.sun.lit', { rooms: rooms.join(locale.value === 'zh' ? '、' : ', ') })

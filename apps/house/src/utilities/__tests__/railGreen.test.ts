@@ -68,6 +68,15 @@ describe('Rail Green I & II data', () => {
     }
   })
 
+  it('has a side window in the main bedroom of Rail Green I’s 5-room flats only', () => {
+    const stacks = railGreen.blocks.flatMap((b) => b.stacks.map((s) => ({ ...s, phase: b.phase })))
+    for (const s of stacks) {
+      expect(s.sideWindow).toBe(s.type === '5r' ? s.phase === 1 : undefined)
+    }
+    expect(stacks.filter((s) => s.sideWindow === true)).toHaveLength(16)
+    expect(stacks.filter((s) => s.sideWindow === false)).toHaveLength(10)
+  })
+
   it('offers only 5-room units to furnish', () => {
     const blocks = fiveRoomBlocks()
     expect(blocks.map((b) => b.id)).not.toContain('30A')

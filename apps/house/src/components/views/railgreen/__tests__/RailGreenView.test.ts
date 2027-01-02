@@ -148,6 +148,17 @@ describe('Rail Green page', () => {
     ])
   })
 
+  it('sends a first-time visitor to the planner itself, not the page that explains it', async () => {
+    const { page, router } = await open()
+    expect(hasUsedPlanner()).toBe(false)
+
+    await page.get('a.open').trigger('click')
+    await settle()
+
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(hasUsedPlanner()).toBe(true)
+  })
+
   it('has no plan to offer for other flat types, and says so', async () => {
     await open()
     await choose('28A', '201')
@@ -234,6 +245,12 @@ describe('Rail Green page', () => {
 
     expect(page.text()).toContain('This browser can’t draw the 3D model')
     expect(page.find('.explore').exists()).toBe(false)
+    // and no other words about a model that is not there
+    for (const gone of ['.legend', '.caption']) expect(page.find(gone).exists(), gone).toBe(false)
+    expect(page.get('.host').isVisible()).toBe(false)
+    expect(page.text()).not.toContain('model here')
+    expect(page.text()).not.toContain('on the model')
+    expect(page.text()).not.toContain(i18n.global.t('house.railGreen.sun.note'))
     await choose('28A', '209')
     expect(details().text()).toContain('South-west')
     vi.mocked(console.error).mockRestore()

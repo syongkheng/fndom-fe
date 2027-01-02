@@ -5,7 +5,7 @@ import { catalogue, categories, type CatalogItem, type Category, type FurnitureP
 import { resolveParts } from '@/constants/houseplan/furnitureModels'
 import { couplesHome } from '@/constants/houseplan/presets'
 import { DRAFT_KEY, TIPS_KEY } from '@/constants/houseplan/storageKeys'
-import { useHouseFacingStore } from '@/stores/houseFacing'
+import { useHouseFacingStore, type FlatShape } from '@/stores/houseFacing'
 import { cleanParts, cloneParts, newPart, normalizeParts, partsSize } from '@/utilities/furniturePartsGeometry'
 import { clearanceIssues, findConflicts, footprint, isQuarterTurn, itemCorners, planSnapPoints, nearestGaps, snapEdge, snapFlush, wallRects } from '@/utilities/houseGeometry'
 import type { ClearanceIssue } from '@/utilities/houseGeometry'
@@ -221,8 +221,9 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   // saved layouts and share snapshots stay the same. Actions that mean "on screen" (arrows, turning, stepping a
   // copy) flip with it. Someone else's shared house is shown as their link says, not as this visitor's flat is.
   const facing = useHouseFacingStore()
-  const sharedMirrored = ref(false)
-  const viewMirrored = computed(() => (readOnly.value ? sharedMirrored.value : facing.mirrored))
+  const sharedShape = ref<FlatShape>({ mirrored: false, sideWindow: true })
+  const viewMirrored = computed(() => (readOnly.value ? sharedShape.value.mirrored : facing.mirrored))
+  const viewSideWindow = computed(() => (readOnly.value ? sharedShape.value.sideWindow : facing.sideWindow))
   /** +1 or -1: which way along x is "right" on screen. */
   const right = () => (viewMirrored.value ? -1 : 1)
   /** An angle as it looks on screen (and back again: mirroring is its own opposite). */
@@ -681,15 +682,15 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   }
 
   // ---- shared (read-only) view ------------------------------------------
-  /** Shows someone's shared layout in the 3D view, mirrored if their link says so, without touching this browser's
-   *  own draft. Returns the item count, or null if unusable. */
-  function viewShared(data: unknown, mirrored = false): number | null {
+  /** Shows someone's shared layout in the 3D view, in the shape of flat their link says, without touching this
+   *  browser's own draft. Returns the item count, or null if unusable. */
+  function viewShared(data: unknown, shape: FlatShape = { mirrored: false, sideWindow: true }): number | null {
     const parsed = parseLayout(data)
     if (!parsed) return null
     if (!readOnly.value) {
       heldDraft = { items: items.value, custom: custom.value, walls: walls.value, mode: mode.value, preset: preset.value }
     }
-    sharedMirrored.value = mirrored
+    sharedShape.value = shape
     readOnly.value = true
     items.value = parsed.items
     custom.value = parsed.custom
@@ -758,7 +759,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   }
 
   return {
-    readOnly, viewShared, leaveShared, viewMirrored, screenRot, plan, walls, wallsEdited, wallTool, wallKind, planPoints, items, custom, selectedId, selected, mode, preset, presetTick, measuring, measureCm,
+    readOnly, viewShared, leaveShared, viewMirrored, viewSideWindow, screenRot, plan, walls, wallsEdited, wallTool, wallKind, planPoints, items, custom, selectedId, selected, mode, preset, presetTick, measuring, measureCm,
     fullCatalogue, conflicts, canUndo, canRedo, snapPoints,
     displayName, undo, redo, addFromCatalogue, select, rotateSelected, duplicateSelected, clipboard, helpOpen, tipsSeen, dismissTips, roomContents, setSelectedSize, setSelectedRotation, rotateBy, guidesFor, beginRotate, rotateTo, toggleLock, showClearance, clearance, copySelected, cutSelected, paste, deleteSelected, clearAll,
     setWallTool, toggleWallEdit, addWall, removeWall, resetWalls,

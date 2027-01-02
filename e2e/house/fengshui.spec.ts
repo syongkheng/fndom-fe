@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { signedOut } from './session'
@@ -104,10 +105,46 @@ test.describe('feng shui and sun', () => {
     await chooseUnit(page)
     await tab(page, 'Sun').click()
     await panel(page).getByRole('combobox', { name: 'Month' }).selectOption('12')
-    await panel(page).getByRole('slider').fill('9')
+    await panel(page).getByRole('slider').fill('15')
 
-    await expect(panel(page)).toContainText('The sun is in the South-east')
-    await expect(panel(page)).toContainText('Sun comes in through: Main bedroom.')
+    await expect(panel(page)).toContainText('The sun is in the South-west')
+    await expect(panel(page)).toContainText(/Sun comes in through: .*Main bedroom\./)
+  })
+
+  test('leaves the feng shui and sun drawing out of a saved picture', async ({ page }) => {
+    await openPlanner(page)
+    await toggle(page).click()
+    const picture = async () => {
+      await page.getByRole('button', { name: 'More' }).click()
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'PNG' }).click(),
+      ])
+      return readFileSync((await download.path())!)
+    }
+    // nothing is drawn until the flat's direction is known
+    const plain = await picture()
+
+    await panel(page).getByRole('combobox', { name: 'Facing' }).selectOption('90')
+    await tab(page, 'Eight Mansions').click()
+    await panel(page).getByRole('checkbox', { name: 'Show the directions on the plan' }).check()
+    await expect(page.locator('.sector-label')).toHaveCount(8)
+    expect((await picture()).equals(plain)).toBe(true)
+    // and they are back on the plan afterwards
+    await expect(page.locator('.sector-label')).toHaveCount(8)
+
+    await tab(page, 'Sun').click()
+    await panel(page).getByRole('slider').fill('9')
+    await expect(panel(page)).toContainText('Sun comes in through')
+    expect((await picture()).equals(plain)).toBe(true)
+  })
+
+  test('stands on the plan, leaving the toolbar on one row', async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 700 })
+    await openPlanner(page)
+    const planner = page.locator('.house-planner')
+    await expect(planner.locator('.stage').getByRole('button', { name: 'Feng shui & sun' })).toBeVisible()
+    expect((await planner.locator('.toolbar').boundingBox())!.height).toBeLessThan(60)
   })
 
   test('keeps the birth year and gender to the page', async ({ page }) => {
@@ -204,6 +241,25 @@ test.describe('feng shui and sun', () => {
     await expect(labels).toHaveCount(1)
   })
 
+  test('gives the sheet most of a small phone, with the plan still in view', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await openPlanner(page, { ...layout, items: [desk] })
+    await toggle(page).click()
+
+    const plan = (await page.locator('.house-planner .stage').boundingBox())!
+    expect(plan.height).toBeGreaterThanOrEqual(170)
+    const read = await panel(page).locator('.scroll').evaluate((el) => el.clientHeight)
+    expect(read).toBeGreaterThanOrEqual(250)
+
+    // only the idle tip under the plan gave way: a piece's sizes are there as soon as it is selected
+    const info = page.locator('.house-planner .info')
+    await expect(info).toBeHidden()
+    const label = (await page.locator('.item-label', { hasText: 'Study desk' }).boundingBox())!
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2)
+    await expect(info.locator('.size input')).toHaveCount(3)
+    await expect(info.locator('.size')).toBeVisible()
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
@@ -229,9 +285,36 @@ test.describe('feng shui and sun', () => {
       expect(short).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
 
+      // the panel says for itself that the flat is mirrored, so the line under the plan gives way
+      const info = page.locator('.house-planner .info')
+      await chooseUnit(page)
+      await expect(sheet).toContainText('mirror image')
+      await expect(info).toBeHidden()
+
       await sheet.getByRole('button', { name: 'Close' }).tap()
       await expect(sheet).toHaveCount(0)
       await expect(toggle(page)).toBeVisible()
+      await expect(info.locator('.mirror')).toBeVisible()
+    })
+
+    test('has gender choices a finger can hit, in Chinese too', async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('fndom-locale', 'zh'))
+      await openPlanner(page)
+      await page.getByRole('button', { name: '风水与日照' }).tap()
+      const sheet = page.getByRole('complementary', { name: '风水与日照' })
+      await sheet.locator('.facing select').nth(2).selectOption('180')
+      await sheet.locator('.tabs button').nth(1).tap()
+
+      const narrow = await sheet
+        .locator('.personal .check')
+        .evaluateAll((els) =>
+          els
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width < 44 || r.height < 44)
+            .map((r) => `${r.width}×${r.height}`),
+        )
+      await expect(sheet.locator('.personal .check')).toHaveCount(3)
+      expect(narrow).toEqual([])
     })
   })
 })

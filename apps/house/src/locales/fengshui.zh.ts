@@ -18,6 +18,7 @@ export default {
     directionPrompt: '请选择方向',
     directionOption: '{direction}（{degrees}°）',
     mirrored: '我家与这张平面图左右相反（镜像）',
+    sideWindow: '主人房有侧面窗户',
     result: '朝{direction}（{degrees}°）',
     resultMirrored: '朝{direction}（{degrees}°），镜像户型',
     none: '尚未选择方向。',
@@ -129,6 +130,7 @@ export default {
   },
   personal: {
     title: '个人命卦（选填）',
+    groups: { east: '东四命', west: '西四命' },
     privacy: '只在你的浏览器里计算，不保存、不发送。',
     year: '出生年份',
     before: '约 2 月 4 日（立春）前出生（按上一年算）',

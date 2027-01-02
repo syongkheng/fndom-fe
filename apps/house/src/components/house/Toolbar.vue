@@ -6,7 +6,6 @@ import { useHouseLayoutsStore } from '@/stores/houseLayouts'
 import { useHouseSharesStore } from '@/stores/houseShares'
 import { useToast } from '@shared/composables/useToast'
 import FurniturePicker from './FurniturePicker.vue'
-import InsightsToggle from './insights/InsightsToggle.vue'
 
 const { t } = useI18n()
 const store = useHousePlanStore()
@@ -135,8 +134,6 @@ async function onImport(e: Event) {
         >
           {{ t(`house.layouts.status.${layouts.status}`) }}
         </button>
-        <!-- on a phone it stands on the plan instead: a second toolbar row would push the More menu off screen -->
-        <InsightsToggle class="toolbar-insights" />
         <button type="button" class="bp-btn desk-only" @click="layouts.dialogOpen = true">{{ t('house.layouts.button') }}</button>
         <button type="button" class="bp-btn desk-only" :title="t('house.share.hint')" @click="shares.dialogOpen = true">{{ t('house.share.button') }}</button>
 
@@ -307,20 +304,6 @@ async function onImport(e: Event) {
 @media (min-width: 560px) {
   .phone-only {
     display: none !important;
-  }
-}
-@media (max-width: 1099px) {
-  /* the icon alone, so the toolbar keeps to one row on a smaller window */
-  .toolbar-insights {
-    padding: 0;
-  }
-  .toolbar-insights :deep(.lbl) {
-    display: none;
-  }
-}
-@media (max-width: 759px) {
-  .toolbar-insights {
-    display: none;
   }
 }
 @media (max-width: 559px) {

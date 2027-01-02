@@ -7,6 +7,9 @@ import { fiveRoomBlocks } from '@/utilities/railGreen'
 
 const [block] = fiveRoomBlocks()
 const mirroredUnit = block.units.find((s) => s.mirrored)!
+const fiveRoom = fiveRoomBlocks().flatMap((b) => b.units.map((s) => ({ ...s, block: b.id })))
+const withSideWindow = fiveRoom.find((s) => s.sideWindow)!
+const withoutSideWindow = fiveRoom.find((s) => !s.sideWindow)!
 
 /** A store as a fresh page load would build it. */
 function reload() {
@@ -53,6 +56,34 @@ describe('which way the flat faces', () => {
     store.setUnit(block.id, mirroredUnit.unit)
     store.setMirrored(false)
     expect([store.facing, store.mirrored]).toEqual([mirroredUnit.facing, false])
+  })
+
+  it('has the side window until a chosen unit turns out to be without it', () => {
+    const store = reload()
+    expect(store.sideWindow).toBe(true)
+    store.setUnit(withoutSideWindow.block, withoutSideWindow.unit)
+    expect(store.sideWindow).toBe(false)
+    // set by hand from there, the flat keeps what the unit said
+    store.setBearing(90)
+    expect([store.choice?.kind, store.sideWindow]).toEqual(['manual', false])
+    store.setSideWindow(true)
+    expect([store.facing, store.sideWindow]).toEqual([90, true])
+
+    store.setUnit(withSideWindow.block, withSideWindow.unit)
+    store.setMirrored(!withSideWindow.mirrored)
+    expect(store.sideWindow).toBe(true)
+  })
+
+  it('remembers a side window switched off by hand', async () => {
+    reload().setSideWindow(false)
+    await nextTick()
+    expect(reload().sideWindow).toBe(false)
+  })
+
+  it('takes a direction saved before the side window was asked about to have one', () => {
+    localStorage.setItem(FACING_KEY, '{"kind":"manual","bearing":90,"mirrored":true}')
+    const store = reload()
+    expect([store.facing, store.mirrored, store.sideWindow]).toEqual([90, true, true])
   })
 
   it('forgets on clear', async () => {

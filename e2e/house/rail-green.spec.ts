@@ -65,6 +65,41 @@ test.describe('Rail Green page', () => {
     await expect(page.getByText('The planner is set to this flat')).toBeVisible()
   })
 
+  test('opens the planner itself for a first-time visitor', async ({ page }) => {
+    await open(page)
+    await page.locator('.rail-green a.open').click()
+
+    await expect(page).toHaveURL('/')
+    await expect(page.locator('.house-planner canvas')).toBeVisible()
+  })
+
+  for (const width of [320, 360]) {
+    test(`keeps the block numbers apart and in view on a ${width}px phone`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 })
+      await open(page)
+      for (const view of ['Reset view', 'Top view', 'Face north']) {
+        await page.getByRole('button', { name: view, exact: true }).click()
+        await drawn(page)
+        const seen = await stage(page).evaluate((el) => {
+          const boxes = (selector: string) =>
+            [...el.querySelectorAll<HTMLElement>(selector)]
+              .map((e) => e.getBoundingClientRect())
+              .filter((r) => r.width > 0)
+          const meet = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5
+          const numbers = boxes('.site-block-label')
+          const others = [...numbers, ...boxes('button')]
+          const clashes = numbers.filter((a) => others.some((b) => a !== b && meet(a, b))).length
+          return { numbers: numbers.length, clashes }
+        })
+        expect(seen, view).toEqual({ numbers: 12, clashes: 0 })
+      }
+    })
+  }
+
   test('says there is no floor plan for other flat types', async ({ page }) => {
     await open(page)
     await choose(page, '28A', '201')

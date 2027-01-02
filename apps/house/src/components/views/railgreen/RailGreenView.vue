@@ -28,6 +28,8 @@ const stack = computed(() =>
   picked.value ? findStack(picked.value.block, picked.value.unit) : undefined,
 )
 const exploring = ref(false)
+/** False once the model turns out not to be drawable here: the words about it go too. */
+const hasModel = ref(true)
 const detailsBox = ref<HTMLElement>()
 
 async function pickOnModel(key: StackKey) {
@@ -104,7 +106,13 @@ const phases = computed(() =>
 
     <div class="estate">
       <section class="model" :aria-label="t('house.railGreen.model.title')">
-        <SiteModel v-model:exploring="exploring" :selected="picked" :sun="sun" @pick="pickOnModel">
+        <SiteModel
+          v-model:exploring="exploring"
+          :selected="picked"
+          :sun="sun"
+          @pick="pickOnModel"
+          @unavailable="hasModel = false"
+        >
           <template #details>
             <FlatDetails
               v-if="picked && stack"
@@ -119,7 +127,7 @@ const phases = computed(() =>
 
       <section class="find" aria-labelledby="find-title">
         <h2 id="find-title">{{ t('house.railGreen.pick.title') }}</h2>
-        <p class="soft">{{ t('house.railGreen.pick.intro') }}</p>
+        <p class="soft">{{ t(`house.railGreen.pick.${hasModel ? 'intro' : 'introNoModel'}`) }}</p>
         <FlatPicker v-model:picked="picked" />
         <div ref="detailsBox" aria-live="polite">
           <FlatDetails
@@ -156,10 +164,10 @@ const phases = computed(() =>
           </label>
         </div>
         <p role="status">{{ describe(sun) }}</p>
-        <p class="soft">{{ t('house.railGreen.sun.note') }}</p>
+        <p v-if="hasModel" class="soft">{{ t('house.railGreen.sun.note') }}</p>
       </section>
 
-      <ul class="legend" :aria-label="t('house.railGreen.model.legend')">
+      <ul v-if="hasModel" class="legend" :aria-label="t('house.railGreen.model.legend')">
         <li v-for="row in rows" :key="row.type">
           <span class="swatch" :style="{ background: row.colour }" aria-hidden="true" />
           {{ t(`house.railGreen.types.${row.type}`) }}
@@ -227,7 +235,8 @@ const phases = computed(() =>
     <section class="cta bp-panel" aria-labelledby="cta-title">
       <h2 id="cta-title">{{ t('house.railGreen.cta.title') }}</h2>
       <p>{{ t('house.railGreen.cta.text') }}</p>
-      <RouterLink class="bp-btn bp-btn--primary open" to="/">
+      <!-- whoever asks for the planner gets it, not the page that explains it -->
+      <RouterLink class="bp-btn bp-btn--primary open" to="/" @click="markWelcomed">
         {{ t('house.railGreen.cta.open') }}
       </RouterLink>
     </section>

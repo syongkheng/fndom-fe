@@ -11,13 +11,15 @@ import type { SunPosition } from '@/utilities/sun'
  * where the wheel and fingers belong to the model.
  */
 const props = defineProps<{ selected: StackKey | null; sun: SunPosition }>()
-const emit = defineEmits<{ pick: [key: StackKey] }>()
+/** `unavailable`: there is no model to speak of (no WebGL, or it did not load). */
+const emit = defineEmits<{ pick: [key: StackKey]; unavailable: [] }>()
 const exploring = defineModel<boolean>('exploring', { default: false })
 
 const { t, locale } = useI18n()
 const theme = useThemeStore()
 
 const host = ref<HTMLElement>()
+const stage = ref<HTMLElement>()
 const exploreButton = ref<HTMLButtonElement>()
 const scene = shallowRef<SiteScene>()
 const status = ref<'loading' | 'ready' | 'unsupported' | 'failed'>('loading')
@@ -38,6 +40,7 @@ onMounted(async () => {
   } catch (error) {
     console.error(error)
     status.value = 'failed'
+    emit('unavailable')
     return
   }
   if (gone) return
@@ -45,6 +48,10 @@ onMounted(async () => {
     const made = create(host.value!, railGreen, {
       pick: (key) => emit('pick', key),
       heading: (degrees) => (heading.value = degrees),
+      covered: () =>
+        [...(stage.value?.querySelectorAll('button, .details > *') ?? [])].map((e) =>
+          e.getBoundingClientRect(),
+        ),
     })
     made.setTheme(theme.isDark)
     made.setNames(names())
@@ -55,6 +62,7 @@ onMounted(async () => {
   } catch (error) {
     console.error(error)
     status.value = 'unsupported'
+    emit('unavailable')
   }
 })
 
@@ -110,13 +118,20 @@ onBeforeUnmount(() => {
   <div class="model">
     <Teleport to="body" :disabled="!exploring">
       <div
+        ref="stage"
         class="stage"
         :class="{ 'is-exploring': exploring }"
         :role="exploring ? 'dialog' : undefined"
         :aria-modal="exploring || undefined"
         :aria-label="exploring ? t('house.railGreen.model.title') : undefined"
       >
-        <div ref="host" class="host" role="img" :aria-label="t('house.railGreen.model.label')" />
+        <div
+          v-show="status === 'loading' || status === 'ready'"
+          ref="host"
+          class="host"
+          role="img"
+          :aria-label="t('house.railGreen.model.label')"
+        />
 
         <div v-if="status !== 'ready'" class="state" role="status">
           <p v-if="status === 'loading'">{{ t('house.railGreen.model.loading') }}</p>
@@ -197,7 +212,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </Teleport>
-    <p class="caption">
+    <p v-if="status === 'loading' || status === 'ready'" class="caption">
       <span>{{ t('house.railGreen.model.hint') }}</span>
       <span>{{ t('house.railGreen.model.stripes') }}</span>
     </p>
@@ -361,6 +376,12 @@ onBeforeUnmount(() => {
   .site-block-label {
     padding: 0 4px;
     font-size: 11px;
+  }
+}
+@media (max-width: 359px) {
+  .site-block-label {
+    padding: 0 3px;
+    font-size: 10px;
   }
 }
 .site-name-label {

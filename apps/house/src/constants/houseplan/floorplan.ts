@@ -33,6 +33,8 @@ export interface PlanWindow extends Segment {
   out: Point
   /** the numbered room it lights */
   room: number
+  /** the main bedroom's side window, which only some flats of this plan have */
+  side?: boolean
 }
 
 export interface PlanDoor extends Segment {
@@ -131,7 +133,7 @@ export const hdb5Room: FloorPlan = {
     topWindow(6.8, 8.4, 3),
     topWindow(10.0, 11.5, 4),
     topWindow(12.2, 14.6, 5),
-    { x1: 15.1, y1: 1.7, x2: 15.1, y2: 3.1, sill: SIDE_SILL, head: HEAD, out: [1, 0], room: 5 },
+    { x1: 15.1, y1: 1.7, x2: 15.1, y2: 3.1, sill: SIDE_SILL, head: HEAD, out: [1, 0], room: 5, side: true },
   ],
   mainDoor: { x1: 2.35, y1: 7.7, x2: 3.35, y2: 7.7, faces: [0, -1] },
   toiletDoors: [

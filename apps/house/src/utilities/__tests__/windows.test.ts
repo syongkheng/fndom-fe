@@ -33,6 +33,10 @@ describe('windows', () => {
     expect(visibleWindows(windows, walls)).toEqual(windows)
   })
 
+  it('leaves the side window out of a flat that has none', () => {
+    expect(visibleWindows(windows, walls, false).map((w) => w.x1)).toEqual([1.2, 3.6, 6.8, 10, 12.2])
+  })
+
   it('loses a window with its wall', () => {
     const noTop = walls.filter((w) => !(w.y1 === 0 && w.y2 === 0))
     expect(visibleWindows(windows, noTop).map((w) => w.x1)).toEqual([15.1])

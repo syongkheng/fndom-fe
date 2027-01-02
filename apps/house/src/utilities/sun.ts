@@ -66,6 +66,25 @@ export interface SunPatch {
 const MIN_LIT_M2 = 0.05
 
 /**
+ * Cosine of the flattest angle to a window that still counts (about 85° off its normal): rays nearer than
+ * that to the wall, sideways or from overhead, are caught by the wall's own thickness.
+ */
+const MIN_INCIDENCE = 0.08
+
+/** The windows the sun is on: up, and in front of them. Where the light then lands is another matter. */
+export function windowsInSun(
+  windows: PlanWindow[],
+  sun: SunPosition,
+  facing: number,
+  mirrored: boolean,
+): PlanWindow[] {
+  if (sun.altitude <= 0) return []
+  const [x, y] = planDirection(sun.azimuth, facing, mirrored)
+  const level = Math.cos(sun.altitude * RAD)
+  return windows.filter(({ out }) => (x * out[0] + y * out[1]) * level > MIN_INCIDENCE)
+}
+
+/**
  * The floor each window lights: its shape thrown along the sun's rays, past the wall's inner face and
  * cut to the window's room. Neighbouring blocks, corridors and furniture are not considered.
  */
@@ -82,10 +101,8 @@ export function sunPatches(
   const run = 1 / Math.tan(sun.altitude * RAD)
   const half = wallThickness / 2
 
-  return windows.flatMap((window) => {
+  return windowsInSun(windows, sun, facing, mirrored).flatMap((window) => {
     const { out, sill, head } = window
-    // the sun has to be on the window's side of the wall
-    if (toSun[0] * out[0] + toSun[1] * out[1] <= 1e-6) return []
     const onFloor = (x: number, y: number, height: number): Point => [
       x - toSun[0] * height * run,
       y - toSun[1] * height * run,

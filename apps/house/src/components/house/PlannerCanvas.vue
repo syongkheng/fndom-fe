@@ -64,7 +64,7 @@ function syncInsights() {
 
 function syncWalls() {
   if (!sp) return
-  sp.planObjs.setWalls(store.walls)
+  sp.planObjs.setWalls(store.walls, store.viewSideWindow)
   sp.markDirty()
 }
 
@@ -153,7 +153,7 @@ watch(
     sp?.setMode(m)
   },
 )
-watch(() => store.walls, syncWalls, { deep: true })
+watch(() => [store.walls, store.viewSideWindow], syncWalls, { deep: true })
 watch(
   () => [insights.overlay, locale.value],
   () => {
@@ -168,7 +168,8 @@ watch(() => store.measuring, (on) => {
 })
 
 defineExpose({
-  snapshot: () => sp?.snapshot() ?? null,
+  /** The plan as a picture, without the feng shui and sun drawing. */
+  snapshot: () => (sp && drawing ? drawing.without(() => sp!.snapshot()) : null),
   cursor: () => interaction?.cursor() ?? null,
   fitPlan: () => sp?.fitPlan(),
   /** Zooms to the selected piece, or frames the whole plan when nothing is selected. */

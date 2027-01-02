@@ -10,7 +10,7 @@ import { ApiRoute } from '@shared/constants/ApiRoute'
 import HttpClient from '@shared/interceptors/HttpClient'
 import { useNav } from '@shared/hooks/useNav'
 import { useHousePlanStore } from '@/stores/housePlan'
-import { MIRRORED_PARAM } from '@/stores/houseShares'
+import { MIRRORED_PARAM, NO_SIDE_WINDOW_PARAM } from '@/stores/houseShares'
 import { markWelcomed } from '@/utilities/welcome'
 
 const { t } = useI18n()
@@ -31,7 +31,11 @@ function openPlanner() {
 onMounted(async () => {
   const res = await HttpClient.get(ApiRoute.HOUSE_SHARE.VIEW(String(route.params.token))).catch(() => null)
   const body = res?.data?.data as { name: string; data: unknown } | undefined
-  if (body && store.viewShared(body.data, route.query[MIRRORED_PARAM] === '1') !== null) {
+  const shape = {
+    mirrored: route.query[MIRRORED_PARAM] === '1',
+    sideWindow: route.query[NO_SIDE_WINDOW_PARAM] !== '1',
+  }
+  if (body && store.viewShared(body.data, shape) !== null) {
     name.value = body.name
     store.preset = '3d'
     state.value = 'ready'

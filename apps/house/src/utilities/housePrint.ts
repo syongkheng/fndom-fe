@@ -8,7 +8,7 @@ export interface PrintData {
   subtitle: string
   imageUrl: string
   groups: PrintGroup[]
-  labels: { furniture: string; total: string; footer: string }
+  labels: { furniture: string; total: (count: number) => string; footer: string }
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
@@ -33,7 +33,7 @@ export function printPlan(d: PrintData) {
   </style></head><body>
     <h1>${esc(d.title)}</h1><div class="sub">${esc(d.subtitle)}</div>
     <img src="${d.imageUrl}" alt="">
-    <h2>${esc(d.labels.furniture)} (${esc(d.labels.total.replace('{n}', String(total)))})</h2>
+    <h2>${esc(d.labels.furniture)} (${esc(d.labels.total(total))})</h2>
     <table>${d.groups
       .map((g) => `<tr class="room-row"><th colspan="2">${esc(g.room)} (${g.items.length})</th></tr>${g.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="size">${esc(i.size)}</td></tr>`).join('')}`)
       .join('')}</table>

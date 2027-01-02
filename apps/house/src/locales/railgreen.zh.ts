@@ -45,6 +45,7 @@ export default {
   pick: {
     title: '查找单位',
     intro: '在模型上点按单位，或在此选择。',
+    introNoModel: '请选择座号和单位。',
     block: '座号',
     blockPrompt: '请选择座号',
     unit: '单位',

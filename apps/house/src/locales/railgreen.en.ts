@@ -46,6 +46,7 @@ export default {
   pick: {
     title: 'Find a flat',
     intro: 'Tap a flat on the model, or choose one here.',
+    introNoModel: 'Choose a block and a unit.',
     block: 'Block',
     blockPrompt: 'Choose a block',
     unit: 'Unit',

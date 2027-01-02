@@ -18,6 +18,7 @@ export default {
     directionPrompt: 'Choose a direction',
     directionOption: '{direction} ({degrees}°)',
     mirrored: 'My flat is a mirror image of this plan',
+    sideWindow: 'Side window in the main bedroom',
     result: 'Faces {direction} ({degrees}°)',
     resultMirrored: 'Faces {direction} ({degrees}°), mirror image',
     none: 'No direction chosen yet.',
@@ -128,6 +129,7 @@ export default {
     jueMing: { name: 'Jue Ming', meaning: 'The least favoured of the eight.' },
   },
   personal: {
+    groups: { east: 'East', west: 'West' },
     title: 'Your own directions (optional)',
     privacy: 'Worked out here in your browser. Not saved and not sent anywhere.',
     year: 'Birth year',

@@ -5,7 +5,7 @@ import { useHouseFacingStore } from '@/stores/houseFacing'
 import { bearingOf, DIRECTIONS, directionOf } from '@/utilities/compass'
 import { fiveRoomBlocks } from '@/utilities/railGreen'
 
-/** Which way the flat faces and whether it is the mirror image: by Rail Green unit, or by hand. */
+/** Which way the flat faces and what shape it is: by Rail Green unit, or by hand. */
 const { t } = useI18n()
 const facing = useHouseFacingStore()
 const blocks = fiveRoomBlocks()
@@ -18,11 +18,24 @@ watch(
   () => (block.value = chosenBlock()),
 )
 const units = computed(() => blocks.find((b) => b.id === block.value)?.units ?? [])
-const unit = computed(() =>
-  facing.choice?.kind === 'unit' && facing.choice.block === block.value ? facing.choice.unit : '',
-)
-const handBearing = computed(() =>
-  facing.choice?.kind === 'manual' ? String(facing.choice.bearing ?? '') : '',
+// bound with v-model: it picks the matching option again whenever the options or the choice change
+const unit = computed({
+  get: () =>
+    facing.choice?.kind === 'unit' && facing.choice.block === block.value ? facing.choice.unit : '',
+  set: (value) => {
+    if (value) facing.setUnit(block.value, value)
+  },
+})
+const bearing = computed(() => (facing.choice?.kind === 'manual' ? facing.choice.bearing : null))
+const handBearing = computed({
+  get: () => String(bearing.value ?? ''),
+  set: (value) => facing.setBearing(value === '' ? null : Number(value)),
+})
+/** A bearing that came from a unit is rarely one of the eight points: it gets its own line in the list. */
+const offPoint = computed(() =>
+  bearing.value === null || DIRECTIONS.some((d) => bearingOf(d) === bearing.value)
+    ? null
+    : bearing.value,
 )
 
 const directionName = (bearing: number) => t(`house.fengshui.directions.${directionOf(bearing)}`)
@@ -36,16 +49,7 @@ const result = computed(() => {
   })
 })
 
-const valueOf = (e: Event) => (e.target as HTMLSelectElement).value
-function pickUnit(e: Event) {
-  const value = valueOf(e)
-  if (value) facing.setUnit(block.value, value)
-}
-function pickDirection(e: Event) {
-  const value = valueOf(e)
-  facing.setBearing(value === '' ? null : Number(value))
-}
-const setMirrored = (e: Event) => facing.setMirrored((e.target as HTMLInputElement).checked)
+const checked = (e: Event) => (e.target as HTMLInputElement).checked
 </script>
 
 <template>
@@ -64,7 +68,7 @@ const setMirrored = (e: Event) => facing.setMirrored((e.target as HTMLInputEleme
       </label>
       <label>
         <span>{{ t('house.fengshui.facing.unit') }}</span>
-        <select class="bp-btn" :value="unit" :disabled="!block" @change="pickUnit">
+        <select v-model="unit" class="bp-btn" :disabled="!block">
           <option value="" disabled>{{ t('house.fengshui.facing.unitPrompt') }}</option>
           <option v-for="s in units" :key="s.unit" :value="s.unit">
             {{
@@ -82,8 +86,16 @@ const setMirrored = (e: Event) => facing.setMirrored((e.target as HTMLInputEleme
       <legend>{{ t('house.fengshui.facing.handLegend') }}</legend>
       <label>
         <span>{{ t('house.fengshui.facing.direction') }}</span>
-        <select class="bp-btn" :value="handBearing" @change="pickDirection">
+        <select v-model="handBearing" class="bp-btn">
           <option value="">{{ t('house.fengshui.facing.directionPrompt') }}</option>
+          <option v-if="offPoint !== null" :value="String(offPoint)">
+            {{
+              t('house.fengshui.facing.directionOption', {
+                direction: directionName(offPoint),
+                degrees: offPoint,
+              })
+            }}
+          </option>
           <option v-for="d in DIRECTIONS" :key="d" :value="String(bearingOf(d))">
             {{
               t('house.fengshui.facing.directionOption', {
@@ -95,8 +107,20 @@ const setMirrored = (e: Event) => facing.setMirrored((e.target as HTMLInputEleme
         </select>
       </label>
       <label class="check">
-        <input type="checkbox" :checked="facing.mirrored" @change="setMirrored" />
+        <input
+          type="checkbox"
+          :checked="facing.mirrored"
+          @change="facing.setMirrored(checked($event))"
+        />
         <span>{{ t('house.fengshui.facing.mirrored') }}</span>
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          :checked="facing.sideWindow"
+          @change="facing.setSideWindow(checked($event))"
+        />
+        <span>{{ t('house.fengshui.facing.sideWindow') }}</span>
       </label>
     </fieldset>
 

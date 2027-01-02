@@ -50,39 +50,56 @@ describe('share links on the house site', () => {
     )
   })
 
-  it('says in a link that the flat is a mirror image, and nothing else about it', () => {
+  it('says in a link what shape the flat is, and nothing else about it', () => {
     vi.stubGlobal('location', new URL('https://house.awense.com/'))
     const facing = useHouseFacingStore()
-    const [block] = fiveRoomBlocks()
-    facing.setUnit(block.id, block.units.find((s) => s.mirrored)!.unit)
+    const units = fiveRoomBlocks().flatMap((b) => b.units.map((s) => ({ ...s, block: b.id })))
+    const plain = 'https://house.awense.com/house/view/tok123'
+    const link = () => useHouseSharesStore().urlFor('tok123')
 
-    expect(useHouseSharesStore().urlFor('tok123')).toBe(
-      'https://house.awense.com/house/view/tok123?mirrored=1',
-    )
-
-    facing.setMirrored(false)
-    expect(useHouseSharesStore().urlFor('tok123')).toBe(
-      'https://house.awense.com/house/view/tok123',
-    )
+    for (const [mirrored, sideWindow, query] of [
+      [false, true, ''],
+      [true, true, '?mirrored=1'],
+      [false, false, '?noSideWindow=1'],
+      [true, false, '?mirrored=1&noSideWindow=1'],
+    ] as const) {
+      // from a chosen unit, which gives away nothing else
+      const unit = units.find((s) => s.mirrored === mirrored && s.sideWindow === sideWindow)!
+      facing.setUnit(unit.block, unit.unit)
+      expect(link()).toBe(plain + query)
+      // and set by hand
+      facing.clear()
+      facing.setMirrored(mirrored)
+      facing.setSideWindow(sideWindow)
+      facing.setBearing(unit.facing)
+      expect(link()).toBe(plain + query)
+    }
   })
 
+  const shape = (mirrored: boolean, sideWindow: boolean) => ({ mirrored, sideWindow })
+
   it.each([
-    { link: '/house/view/tok123?mirrored=1', own: false, shown: true },
-    { link: '/house/view/tok123?mirrored=1', own: true, shown: true },
-    { link: '/house/view/tok123', own: true, shown: false },
-    { link: '/house/view/tok123', own: false, shown: false },
-  ])('opens $link as the sharer saw it (own flat mirrored: $own)', async ({ link, own, shown }) => {
-    useHouseFacingStore().setMirrored(own)
+    { query: '?mirrored=1', own: shape(false, true), shown: shape(true, true) },
+    { query: '?mirrored=1', own: shape(true, false), shown: shape(true, true) },
+    { query: '?noSideWindow=1', own: shape(false, true), shown: shape(false, false) },
+    { query: '?mirrored=1&noSideWindow=1', own: shape(false, true), shown: shape(true, false) },
+    { query: '', own: shape(true, false), shown: shape(false, true) },
+    { query: '', own: shape(false, true), shown: shape(false, true) },
+  ])('opens a link ending “$query” as the sharer saw it', async ({ query, own, shown }) => {
+    const facing = useHouseFacingStore()
+    facing.setMirrored(own.mirrored)
+    facing.setSideWindow(own.sideWindow)
     await nextTick()
     const saved = localStorage.getItem(FACING_KEY)
-    const { wrapper } = await openLink(link)
+    const { wrapper } = await openLink(`/house/view/tok123${query}`)
 
     expect(http.get).toHaveBeenCalledWith('/house/view/tok123')
-    expect(useHousePlanStore().viewMirrored).toBe(shown)
-    expect(wrapper.find('.mirror').exists()).toBe(shown)
+    const plan = useHousePlanStore()
+    expect(shape(plan.viewMirrored, plan.viewSideWindow)).toEqual(shown)
+    expect(wrapper.find('.mirror').exists()).toBe(shown.mirrored)
 
     wrapper.unmount()
-    expect(useHousePlanStore().viewMirrored).toBe(own)
+    expect(shape(plan.viewMirrored, plan.viewSideWindow)).toEqual(own)
     await nextTick()
     expect(localStorage.getItem(FACING_KEY)).toBe(saved)
   })

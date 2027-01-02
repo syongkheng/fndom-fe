@@ -5,7 +5,7 @@ import { useHousePlanStore } from '@/stores/housePlan'
 import { planDirection } from '@/utilities/compass'
 import { sittingOf, starsOf, type Star } from '@/utilities/fengshui/eightMansions'
 import { floorSectors } from '@/utilities/fengshui/sectors'
-import { sunPatches, sunPosition } from '@/utilities/sun'
+import { sunPatches, sunPosition, windowsInSun } from '@/utilities/sun'
 import { visibleWindows } from '@/utilities/windows'
 
 export type InsightsTab = 'layout' | 'mansions' | 'sun'
@@ -21,9 +21,16 @@ export const useHouseInsightsStore = defineStore('houseInsights', () => {
   const month = ref(new Date().getMonth() + 1)
   const hour = ref(9)
 
-  const windows = computed(() => visibleWindows(planStore.plan.windows, planStore.walls))
+  const windows = computed(() =>
+    visibleWindows(planStore.plan.windows, planStore.walls, planStore.viewSideWindow),
+  )
 
   const sun = computed(() => sunPosition(month.value, hour.value))
+  /** The windows the sun is on, whether its light then reaches the floor or only a wall. */
+  const sunlit = computed(() => {
+    const { facing, mirrored } = facingStore
+    return facing === null ? [] : windowsInSun(windows.value, sun.value, facing, mirrored)
+  })
   const patches = computed(() => {
     const { facing, mirrored } = facingStore
     if (facing === null) return []
@@ -52,5 +59,5 @@ export const useHouseInsightsStore = defineStore('houseInsights', () => {
     }
   })
 
-  return { open, tab, showSectors, month, hour, windows, sun, patches, sectors, overlay }
+  return { open, tab, showSectors, month, hour, windows, sun, sunlit, patches, sectors, overlay }
 })

@@ -68,11 +68,12 @@ describe('a mirrored flat', () => {
     for (const own of [false, true]) {
       for (const theirs of [false, true]) {
         const { store } = planner(own)
-        store.viewShared(store.layoutData(), theirs)
+        store.viewShared(store.layoutData(), { mirrored: theirs, sideWindow: !theirs })
         expect(store.viewMirrored, `own ${own}, link ${theirs}`).toBe(theirs)
+        expect(store.viewSideWindow).toBe(!theirs)
         expect(store.screenRot(90)).toBe(theirs ? 270 : 90)
         store.leaveShared()
-        expect(store.viewMirrored).toBe(own)
+        expect([store.viewMirrored, store.viewSideWindow]).toEqual([own, true])
         expect(useHouseFacingStore().mirrored).toBe(own)
       }
     }

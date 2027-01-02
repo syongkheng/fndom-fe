@@ -32,6 +32,12 @@ function spansOf(window: PlanWindow, walls: Wall[]): PlanWindow[] {
     .map(([a, b]) => (horizontal ? { ...window, x1: a, x2: b } : { ...window, y1: a, y2: b }))
 }
 
-/** The windows as they are now: erasing a wall (or cutting a door into it) takes its window along. */
-export const visibleWindows = (windows: PlanWindow[], walls: Wall[]): PlanWindow[] =>
-  windows.flatMap((w) => spansOf(w, walls))
+/**
+ * The windows as they are now: erasing a wall (or cutting a door into it) takes its window along. A flat
+ * whose main bedroom has a solid side wall (`sideWindow` false) is without that one.
+ */
+export const visibleWindows = (
+  windows: PlanWindow[],
+  walls: Wall[],
+  sideWindow = true,
+): PlanWindow[] => windows.filter((w) => sideWindow || !w.side).flatMap((w) => spansOf(w, walls))

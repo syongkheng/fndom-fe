@@ -130,10 +130,13 @@ h2 {
 @media (max-width: 759px) {
   /* a sheet under the plan: the plan shrinks, nothing covers it */
   .insights {
-    flex: 0 1 46dvh;
+    flex: 0 1 52dvh;
     min-height: 170px;
     border-left: 0;
     border-top: 1px solid var(--color-border);
+  }
+  .head {
+    padding-block: 0;
   }
 }
 </style>

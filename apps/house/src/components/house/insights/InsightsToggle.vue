@@ -3,18 +3,16 @@ import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHouseInsightsStore } from '@/stores/houseInsights'
 
-/** Opens and closes the feng shui and sun panel. Where it stands is up to the parent. */
+/** Opens and closes the feng shui and sun panel. Where it stands is up to the parent, which hides it while open. */
 const { t } = useI18n()
 const insights = useHouseInsightsStore()
 
-// closing the panel hands focus back to whichever of these buttons is on screen
+// closing the panel hands focus back, once the button is on screen again
 const button = ref<HTMLButtonElement>()
 watch(
   () => insights.open,
   (open) => {
-    if (!open) {
-      void nextTick(() => button.value?.offsetParent && button.value.focus({ preventScroll: true }))
-    }
+    if (!open) void nextTick(() => button.value?.focus({ preventScroll: true }))
   },
 )
 </script>

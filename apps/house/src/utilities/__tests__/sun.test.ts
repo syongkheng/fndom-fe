@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hdb5Room } from '@/constants/houseplan/floorplan'
-import { sunPatches, sunPosition } from '@/utilities/sun'
+import { sunPatches, sunPosition, windowsInSun } from '@/utilities/sun'
 
 const { windows, daylight, wallThickness } = hdb5Room
 const patches = (month: number, hour: number, facing: number, mirrored = false) =>
@@ -45,6 +45,20 @@ describe('sunlight through the windows', () => {
     expect(sideLit(12, 10, 90)).toBe(true)
     expect(sideLit(12, 10, 90, true)).toBe(false)
     expect(sideLit(6, 10, 90, true)).toBe(true)
+  })
+
+  it('is on a window even where its light only reaches a wall', () => {
+    // facing north at 8 in March, the low eastern sun looks straight into the side window
+    const on = windowsInSun(windows, sunPosition(3, 8), 0, false)
+    expect(on.map((w) => w.x1)).toEqual([15.1])
+    expect(patches(3, 8, 0)).toEqual([])
+  })
+
+  it('does not count a sun that only grazes a window', () => {
+    // 3° off the line of the top windows' wall, then 10°
+    const on = (facing: number) => windowsInSun(windows, sunPosition(3, 8), facing, false).length
+    expect(on(3)).toBe(1)
+    expect(on(10)).toBe(windows.length)
   })
 
   it('gives nothing at night', () => {

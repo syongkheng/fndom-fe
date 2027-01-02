@@ -15,6 +15,8 @@ export interface InsightDrawing {
 
 export interface InsightLayer {
   show(drawing: InsightDrawing): void
+  /** Runs `take` with the drawing put away: a picture of the plan to save or print leaves it out. */
+  without<T>(take: () => T): T
   dispose(): void
 }
 
@@ -93,6 +95,15 @@ export function createInsightLayer(parent: THREE.Group, onChange: () => void): I
       for (const polygon of sun) group.add(flat(polygon, 0xffb000, 0.55, SUN_Y))
       if (north) drawNorth(north.direction, north.label)
       onChange()
+    },
+    without(take) {
+      group.visible = false
+      try {
+        return take()
+      } finally {
+        group.visible = true
+        onChange()
+      }
     },
     dispose() {
       clear()

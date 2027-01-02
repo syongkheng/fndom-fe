@@ -4,10 +4,17 @@ import { FACING_KEY } from '@/constants/houseplan/storageKeys'
 import { normalizeBearing } from '@/utilities/compass'
 import { findStack } from '@/utilities/railGreen'
 
+/** The ways one flat of the plan differs from another, apart from which way it faces. */
+export interface FlatShape {
+  mirrored: boolean
+  /** the main bedroom has a window in its side wall */
+  sideWindow: boolean
+}
+
 /** What the visitor told us about their flat: a Rail Green 5-room unit, or a direction set by hand. */
 export type FacingChoice =
   | { kind: 'unit'; block: string; unit: string }
-  | { kind: 'manual'; bearing: number | null; mirrored: boolean }
+  | ({ kind: 'manual'; bearing: number | null } & FlatShape)
 
 /** The stack behind a choice, if it is one the planner's floor plan fits. */
 function fiveRoom(block: unknown, unit: unknown) {
@@ -30,12 +37,16 @@ function read(text: string | null): FacingChoice | null {
       kind: 'manual',
       bearing: bearing ? normalizeBearing(raw.bearing as number) : null,
       mirrored: raw.mirrored === true,
+      sideWindow: raw.sideWindow !== false,
     }
   }
   return null
 }
 
-/** Kept in this browser only: never part of a layout or a request. A share link says just whether it is mirrored. */
+/**
+ * Kept in this browser only: never part of a layout or a request. A share link says no more than whether the
+ * flat is mirrored and whether it lacks the side window.
+ */
 export const useHouseFacingStore = defineStore('houseFacing', () => {
   let saved: FacingChoice | null = null
   try {
@@ -64,23 +75,37 @@ export const useHouseFacingStore = defineStore('houseFacing', () => {
   const mirrored = computed(() =>
     choice.value?.kind === 'manual' ? choice.value.mirrored : (unit.value?.mirrored ?? false),
   )
+  /** Shown until the visitor's flat turns out to be without it. */
+  const sideWindow = computed(() =>
+    choice.value?.kind === 'manual' ? choice.value.sideWindow : (unit.value?.sideWindow ?? true),
+  )
 
   function setUnit(block: string, unitNumber: string) {
     if (fiveRoom(block, unitNumber)) choice.value = { kind: 'unit', block, unit: unitNumber }
   }
 
-  /** Setting either by hand keeps the other as it was (also when it came from a unit). */
-  function setBearing(bearing: number | null) {
-    choice.value = { kind: 'manual', bearing, mirrored: mirrored.value }
+  /** Setting one thing by hand keeps the others as they were (also when they came from a unit). */
+  function byHand(change: Partial<{ bearing: number | null } & FlatShape>) {
+    const now = { bearing: facing.value, mirrored: mirrored.value, sideWindow: sideWindow.value }
+    choice.value = { kind: 'manual', ...now, ...change }
   }
-
-  function setMirrored(on: boolean) {
-    choice.value = { kind: 'manual', bearing: facing.value, mirrored: on }
-  }
+  const setBearing = (bearing: number | null) => byHand({ bearing })
+  const setMirrored = (on: boolean) => byHand({ mirrored: on })
+  const setSideWindow = (on: boolean) => byHand({ sideWindow: on })
 
   function clear() {
     choice.value = null
   }
 
-  return { choice, facing, mirrored, setUnit, setBearing, setMirrored, clear }
+  return {
+    choice,
+    facing,
+    mirrored,
+    sideWindow,
+    setUnit,
+    setBearing,
+    setMirrored,
+    setSideWindow,
+    clear,
+  }
 })

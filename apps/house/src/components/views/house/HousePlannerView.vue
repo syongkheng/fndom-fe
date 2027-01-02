@@ -66,7 +66,7 @@ function print() {
       .join(' · '),
     imageUrl: url,
     groups,
-    labels: { furniture: t('house.print.furniture'), total: t('house.print.total'), footer: t('house.print.footer') },
+    labels: { furniture: t('house.print.furniture'), total: (n) => t('house.print.total', { n }), footer: t('house.print.footer') },
   })
 }
 
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
       </section>
       <InsightsPanel v-if="insights.open" @locate="canvas?.zoomToSelection()" />
     </div>
-    <InfoBar @locate="canvas?.zoomToSelection()" />
+    <InfoBar :class="{ 'under-sheet': insights.open }" @locate="canvas?.zoomToSelection()" />
     <FurnitureBuilder v-if="store.builder" />
     <LayoutsDialog />
     <ShareDialog />
@@ -213,23 +213,34 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
 }
-/* phones: the one corner of the plan nothing else uses (the tips are hidden there) */
+/* on the plan, not in the toolbar, where it would push the row onto a second line. This corner is free but
+   for the first-visit tips, which stand above it */
 .stage-insights {
-  display: none;
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 5;
+}
+/* a short, wide screen (a phone on its side): the view buttons reach down into the corner */
+@media (min-width: 760px) and (max-height: 500px) {
+  .stage-insights {
+    left: 50%;
+    translate: -50% 0;
+  }
 }
 @media (max-width: 759px) {
   .workspace {
     flex-direction: column;
   }
   .stage {
-    min-height: 220px; /* on a short screen the sheet gives way, not the plan */
+    min-height: 170px; /* on a short screen the sheet gives way, not the plan */
   }
-  .stage-insights {
-    display: inline-flex;
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    z-index: 5;
+  /* the panel needs the room under the plan more than the idle tip does, and says itself that a flat is
+     mirrored. A selected piece's sizes, the warnings and a measurement stay */
+  .under-sheet :deep(.hint),
+  .under-sheet :deep(.mirror),
+  .under-sheet:not(:has(.size, .jump, .measure)) {
+    display: none;
   }
 }
 </style>

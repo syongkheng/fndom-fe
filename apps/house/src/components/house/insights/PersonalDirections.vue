@@ -79,7 +79,7 @@ const best = computed(() => {
           t('house.fengshui.personal.result', {
             kua,
             trigram: t(`house.fengshui.trigrams.k${kua}`),
-            group: t(`house.fengshui.mansions.groups.${groupOf(kua)}`),
+            group: t(`house.fengshui.personal.groups.${groupOf(kua)}`),
           })
         }}
       </p>
@@ -151,6 +151,7 @@ legend {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 44px; /* the Chinese 男 and 女 are narrower than a finger */
   min-height: 44px;
 }
 .check input {

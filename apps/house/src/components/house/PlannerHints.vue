@@ -69,7 +69,9 @@ const tips = ['resize', 'rotate', 'menu', 'snap', 'help'] as const
 .tips {
   position: absolute;
   left: 8px;
-  bottom: 8px;
+  bottom: 60px; /* above the feng shui and sun button */
+  max-height: calc(100% - 68px); /* and never up over the toolbar */
+  overflow-y: auto;
   z-index: 5;
   max-width: 290px;
   padding: 12px 14px;

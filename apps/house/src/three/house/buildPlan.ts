@@ -7,7 +7,7 @@ export interface PlanObjects {
   group: THREE.Group
   setTheme(dark: boolean): void
   /** Rebuilds the wall boxes (and the windows left on them) from an edited list. */
-  setWalls(walls: Wall[]): void
+  setWalls(walls: Wall[], sideWindow?: boolean): void
   /** Meshes to raycast against; userData.index is the wall's position in the list. */
   wallPickTargets(): THREE.Object3D[]
   /** Tints one wall as the erase target (null clears). */
@@ -64,12 +64,12 @@ export function buildPlan(plan: FloorPlan): PlanObjects {
   const glassMat = new THREE.MeshBasicMaterial({ color: 0x2a8fe0, transparent: true, opacity: 0.45, depthWrite: false })
   const frameMat = new THREE.LineBasicMaterial({ color: 0x2a8fe0 })
 
-  function setWindows(walls: Wall[]) {
+  function setWindows(walls: Wall[], sideWindow: boolean) {
     for (const child of [...windowGroup.children]) {
       windowGroup.remove(child)
       child.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
     }
-    for (const w of visibleWindows(plan.windows, walls)) {
+    for (const w of visibleWindows(plan.windows, walls, sideWindow)) {
       const horizontal = w.y1 === w.y2
       const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1)
       const thick = t + 0.02
@@ -91,8 +91,8 @@ export function buildPlan(plan: FloorPlan): PlanObjects {
   let pickMeshes: THREE.Mesh[] = []
   let hot: THREE.Mesh | null = null
 
-  function setWalls(walls: Wall[]) {
-    setWindows(walls)
+  function setWalls(walls: Wall[], sideWindow = true) {
+    setWindows(walls, sideWindow)
     hot = null
     for (const child of [...wallGroup.children]) {
       wallGroup.remove(child)
