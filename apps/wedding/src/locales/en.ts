@@ -503,7 +503,7 @@ export default {
       exportWithoutNotes: 'The export leaves secret notes out. The couple can include them by unlocking a note first.',
       confirmNoteToo: 'The secret note goes with it.',
       confirmNotesToo: 'The secret notes go with it.',
-      deleteCreatorOnly: 'Only the person who created this guestbook can delete it.',
+      deleteCreatorOnly: 'Only the person who created this guestbook can delete it, while they have an account.',
       privateNote: 'Secret note',
       readNote: 'Read note',
       closeNote: 'Close note',

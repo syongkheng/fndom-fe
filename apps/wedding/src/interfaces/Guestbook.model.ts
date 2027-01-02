@@ -212,6 +212,8 @@ export interface GuestbookSummary extends GuestbookState {
   createdAt: number
   /** False where this account is the couple and someone else made it. */
   isCreator?: boolean
+  /** The creator, or the couple once the creator has no account; absent from a server without it. */
+  canDelete?: boolean
 }
 
 export interface GuestbookAdminEvent extends GuestbookSummary {

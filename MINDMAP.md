@@ -251,7 +251,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │     ones or their own with an icon; POST event `wishes`, null = the standard six, confirmed first if it drops
 │   │     their own words; it and the replay are hidden when the server sends no `wishes`),
 │   │     SessionLinks (guest QR + link and wall link, each in a shared common/Collapsible; Print of the one QR stays
-│   │     outside, `qrcode`), delete (creator only, else greyed).
+│   │     outside, `qrcode`), delete (`canDelete`: the creator, or the couple once the creator has no account;
+│   │     else greyed).
 │   │     meta.bare: App.vue renders only the page + ToastHost, AppInitializer skips the session check
 │   │     (shared composables/useBareRoute). Join token is redacted from analytics (shared utilities/redact).
 │     Bare pages send no analytics (the venue shares one IP limit). /guestbook/privacy is the
@@ -580,6 +581,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     shows them instead (CSS media query only).
 │   │   └── BottomTabBar.vue       — phone tabs (awense.com only)
 │   ├── dialogs/LoadingDialog.vue
+│   ├── dialogs/DeleteAccountDialog.vue — ProfileView danger zone, two steps. GET /auth/account/delete/check lists the
+│   │     guestbooks affected (secret notes: export reminder, links to the manage page, a required tick);
+│   │     password → POST /auth/account/delete/code; the emailed code → POST /auth/account/delete
 │   ├── privacy/ContactForm.vue, ConsentCheckbox.vue, ConsentDialog.vue (see PRIVACY CONSENT)
 │   ├── views/ — LoginView, PrivacyPolicyView, UnauthorizedView, authenticated/ProfileView
 │   └── (apps/main/src/components) cards/flat/{FlatAnalysisCard, BusstopInformationComponent, ResalePriceSection},
@@ -659,7 +663,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── house   — House.model.ts
 │   ├── wedding — Guestbook.model.ts
 │   ├── budget  — ApplePayTransaction.model.ts
-│   └── shared  — forms/LoginForm.model.tsx
+│   └── shared  — forms/LoginForm.model.tsx, AccountDeletion.model.ts
 │
 ├── CONSTANTS
 │   ├── shared  — ApiRoute, Breakpoint (S/M/L/CALENDAR), ContactLimits, Country (197 countries), Regex

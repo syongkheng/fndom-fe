@@ -1322,6 +1322,13 @@ test.describe('owner', () => {
     await expect(page.getByText('Only the person who created')).toBeVisible()
   })
 
+  test('lets the couple delete it once the server says they may', async ({ page }) => {
+    await stubOwner(page, 1, [], { isCreator: false, canDelete: true })
+    await page.goto('/guestbook/5')
+    await expect(page.getByRole('button', { name: 'Delete guestbook' })).toBeEnabled()
+    await expect(page.getByText('Only the person who created')).toHaveCount(0)
+  })
+
   test('says nothing of extras or choices where the server has none', async ({ page }) => {
     await stubOwner(page, 1)
     await page.goto('/guestbook/5')

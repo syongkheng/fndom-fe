@@ -10,8 +10,10 @@ import { getRegisterFormRules } from '@shared/validations/RegisterFormRules'
 import { isPasswordValid } from '@shared/utilities/PasswordUtils'
 import { PRIVACY_POLICY_VERSION } from '@shared/constants/Privacy'
 import type { AxiosError } from 'axios'
+import type { DeletionGuestbook } from '@shared/interfaces/AccountDeletion.model'
 import { i18n } from '@shared/i18n'
 import { Analytics } from '@shared/analytics/events'
+import { StorageKey, StorageUtils } from '@shared/utilities/StorageUtils'
 
 const t = (key: string) => i18n.global.t(key)
 const isNetworkError = (err: AxiosError) => !err.response && !!err.request
@@ -299,17 +301,89 @@ export const useAuthenticationStore = defineStore('authentication', () => {
     userProfile.value = { ...userProfile.value, username: newUsername }
   }
 
-  const handleLogout = () => {
-    Analytics.authLogout()
+  /** Forgets who was signed in, on this page only. */
+  const clearSession = () => {
     isAuthenticated.value = false
     consented.value = null
     userProfile.value = { username: '', roles: [] }
+  }
+
+  const handleLogout = () => {
+    Analytics.authLogout()
+    clearSession()
     useToast().success(t('auth.success.logged_out'))
     // Best-effort — clears the httpOnly cookies server-side; local state above already reflects logout
     HttpClient.post(ApiRoute.AUTHENTICATE.LOGOUT, {}).catch(() => {})
   }
 
+  // ── Account deletion ─────────────────────────────────────────────────────────
+  /** What deleting would reach; null when it could not be found out. */
+  const checkAccountDeletion = async (): Promise<DeletionGuestbook[] | null> => {
+    try {
+      const res = await HttpClient.get(ApiRoute.PROFILE.DELETE_ACCOUNT_CHECK)
+      const guestbooks = res.data?.data?.guestbooks
+      return Array.isArray(guestbooks) ? guestbooks : null
+    } catch {
+      return null
+    }
+  }
+
+  /** Message key of why a deletion step failed. */
+  const deletionFailure = (err: unknown): string => {
+    const e = err as AxiosError<{ data?: { code?: string } }>
+    if (isNetworkError(e)) return 'auth.errors.network'
+    const code = e.response?.data?.data?.code
+    const known: Record<string, string> = {
+      invalid_login_credentials: 'wrongPassword',
+      invalid_request_password: 'wrongPassword',
+      invalid_step_up_code: 'wrongCode',
+      invalid_request_code: 'wrongCode',
+      code_expired: 'codeExpired',
+      max_verify_attempts: 'codeTooManyTries',
+      step_up_cooldown: 'cooldown',
+      step_up_send_failed: 'sendFailed',
+      no_verified_email: 'noEmail',
+      forbidden_access: 'ownerBlocked',
+    }
+    if (code && known[code]) return `profile.delete.${known[code]}`
+    return e.response?.status === HTTP_TOO_MANY_REQUESTS
+      ? 'profile.delete.tooMany'
+      : 'profile.delete.failed'
+  }
+
+  /** The first step: the server checks the password and emails the code. */
+  const requestDeletionCode = async (
+    password: string,
+  ): Promise<{ resendInSeconds: number } | { errorKey: string }> => {
+    try {
+      const res = await HttpClient.post(ApiRoute.PROFILE.DELETE_ACCOUNT_CODE, { password })
+      return { resendInSeconds: res.data?.data?.resendInSeconds ?? 60 }
+    } catch (err) {
+      return { errorKey: deletionFailure(err) }
+    }
+  }
+
+  /**
+   * Deletes the account; returns the message key of what went wrong. The server ends the session itself,
+   * so no logout call and no sign-out event: either would tie this browser to the deleted account again.
+   */
+  const deleteAccount = async (password: string, code: string): Promise<string | null> => {
+    try {
+      await HttpClient.post(ApiRoute.PROFILE.DELETE_ACCOUNT, { password, code })
+    } catch (err) {
+      return deletionFailure(err)
+    }
+    StorageUtils.remove(StorageKey.SS_API_KEY)
+    StorageUtils.resetVisitorSessionId()
+    resetForm()
+    clearSession()
+    return null
+  }
+
   return {
+    checkAccountDeletion,
+    requestDeletionCode,
+    deleteAccount,
     isAuthenticated,
     userProfile,
     turnOffAdminFeatures,

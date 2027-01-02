@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@shared/composables/useToast'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { User, Lock, Check, Location, Edit } from '@element-plus/icons-vue'
 import { useAuthenticationStore } from '@shared/stores/authentication'
@@ -11,6 +11,7 @@ import { isPasswordValid } from '@shared/utilities/PasswordUtils'
 import { useNav } from '@shared/hooks/useNav'
 import { useI18n } from 'vue-i18n'
 import PasswordChecklist from '@shared/components/common/PasswordChecklist.vue'
+import DeleteAccountDialog from '@shared/components/dialogs/DeleteAccountDialog.vue'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -188,6 +189,11 @@ const handleLogout = async () => {
   } catch { }
 }
 
+// Account deletion. The server refuses an owner too.
+const authStore = useAuthenticationStore()
+const isOwner = computed(() => authStore.userProfile.roles?.includes('SYSTEM_R5'))
+const deleteDialog = ref(false)
+
 // Init
 onMounted(async () => {
   const [country, photo] = await Promise.all([
@@ -345,11 +351,21 @@ onMounted(async () => {
           <el-button type="danger" plain @click="handleLogout">
             {{ t('profile.logout.button') }}
           </el-button>
+
+          <div class="delete-account">
+            <p class="delete-hint">{{ t('profile.delete.hint') }}</p>
+            <el-button type="danger" :disabled="isOwner" @click="deleteDialog = true">
+              {{ t('profile.delete.button') }}
+            </el-button>
+            <p v-if="isOwner" class="delete-hint">{{ t('profile.delete.ownerBlocked') }}</p>
+          </div>
         </div>
 
       </div>
 
     </div>
+
+    <DeleteAccountDialog v-model="deleteDialog" />
   </div>
 </template>
 <style scoped>
@@ -623,6 +639,38 @@ onMounted(async () => {
   letter-spacing: 0.08em;
   color: var(--el-color-danger);
   opacity: 0.7;
+}
+
+.delete-account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* The buttons stack full width and tall enough to tap */
+.danger-zone .el-button {
+  min-height: 44px;
+  margin: 0;
+}
+
+/* the app's danger colour: Element's own is too pale behind white text */
+.delete-account .el-button--danger:not(.is-disabled) {
+  --el-button-bg-color: var(--color-danger);
+  --el-button-border-color: var(--color-danger);
+  --el-button-text-color: var(--color-on-primary);
+  --el-button-hover-bg-color: var(--color-danger);
+  --el-button-hover-border-color: var(--color-danger);
+  --el-button-hover-text-color: var(--color-on-primary);
+  --el-button-active-bg-color: var(--color-danger);
+  --el-button-active-border-color: var(--color-danger);
+}
+
+.delete-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--color-text);
 }
 
 /* Mobile */
