@@ -180,11 +180,17 @@ onBeforeUnmount(() => {
         <RoomLegend />
         <FurnitureMenu @locate="canvas?.zoomToSelection()" />
         <PlannerHints />
-        <InsightsToggle v-show="!insights.open" class="stage-insights" />
       </section>
       <InsightsPanel v-if="insights.open" @locate="canvas?.zoomToSelection()" />
     </div>
-    <InfoBar :class="{ 'under-sheet': insights.open }" @locate="canvas?.zoomToSelection()" />
+    <div class="under-plan">
+      <InfoBar :class="{ 'under-sheet': insights.open }" @locate="canvas?.zoomToSelection()" />
+      <!-- beside the line under the plan and never on it, where it covered cards, rooms and walls on a
+           short screen; not in the toolbar either, where it pushed the row onto a second line -->
+      <div v-show="!insights.open" class="beside-info">
+        <InsightsToggle />
+      </div>
+    </div>
     <FurnitureBuilder v-if="store.builder" />
     <LayoutsDialog />
     <ShareDialog />
@@ -213,34 +219,48 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
 }
-/* on the plan, not in the toolbar, where it would push the row onto a second line. This corner is free but
-   for the first-visit tips, which stand above it */
-.stage-insights {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  z-index: 5;
+.under-plan {
+  display: flex;
 }
-/* a short, wide screen (a phone on its side): the view buttons reach down into the corner */
-@media (min-width: 760px) and (max-height: 500px) {
-  .stage-insights {
-    left: 50%;
-    translate: -50% 0;
+.under-plan > .info {
+  flex: 1;
+  min-width: 0;
+}
+.beside-info {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom)) 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background-soft);
+}
+/* the compass alone where the line is needed: for a piece's sizes on a phone, and on the narrowest ones */
+@media (max-width: 759px) {
+  .under-plan:has(.size) :deep(.lbl) {
+    display: none;
   }
 }
-@media (max-width: 759px) {
+@media (max-width: 359px) {
+  .under-plan :deep(.lbl) {
+    display: none;
+  }
+}
+/* the panel needs the room under the plan more than the idle tip does, and says itself that a flat is
+   mirrored. A selected piece's sizes, the warnings, a measurement and a tool's instruction stay */
+@media (max-width: 759px), (max-height: 500px) {
+  .under-sheet :deep(.hint.idle),
+  .under-sheet :deep(.mirror),
+  .under-sheet:not(:has(.size, .jump, .measure, .hint:not(.idle))) {
+    display: none;
+  }
+}
+/* a phone held upright: the panel is a sheet under the plan. On its side there is no height to share, so
+   the panel stays beside the plan */
+@media (max-width: 759px) and (min-height: 501px) {
   .workspace {
     flex-direction: column;
   }
   .stage {
-    min-height: 170px; /* on a short screen the sheet gives way, not the plan */
-  }
-  /* the panel needs the room under the plan more than the idle tip does, and says itself that a flat is
-     mirrored. A selected piece's sizes, the warnings and a measurement stay */
-  .under-sheet :deep(.hint),
-  .under-sheet :deep(.mirror),
-  .under-sheet:not(:has(.size, .jump, .measure)) {
-    display: none;
+    min-height: 170px; /* the sheet gives way, not the plan */
   }
 }
 </style>

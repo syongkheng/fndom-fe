@@ -61,7 +61,7 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
       <span v-if="clashing" class="warn">{{ t('house.info.overlap') }}</span>
       <span v-for="i in issues" :key="i" class="caution">{{ t(`house.info.clearance.${i}`) }}</span>
     </template>
-    <span v-else class="muted hint">
+    <span v-else class="muted hint" :class="{ idle: !store.wallTool && !store.measuring }">
       {{ store.wallTool === 'draw' ? t('house.info.hintWallDraw') : store.wallTool === 'erase' ? t('house.info.hintWallErase') : store.measuring ? t('house.info.hintMeasure') : t('house.info.hintSelect') }}
     </span>
     <span v-if="store.viewMirrored" class="mirror">{{ t('house.fengshui.mirrorTag') }}</span>
@@ -77,6 +77,7 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 14px;
+  align-content: center;
   /* it is the bottom of the screen: its background runs on behind an iPhone's home indicator */
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
@@ -149,12 +150,15 @@ const issues = computed(() => (store.selected ? store.clearance.get(store.select
     padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     min-height: 0;
   }
-  .hint {
+}
+/* one line of the idle tip where room is short: the full tip is in the ? sheet. A tool's instruction wraps */
+@media (max-width: 559px), (max-height: 500px) {
+  .hint.idle {
     flex: 1 1 100%;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap; /* one line: the full tip is in the ? sheet */
+    white-space: nowrap;
   }
 }
 </style>

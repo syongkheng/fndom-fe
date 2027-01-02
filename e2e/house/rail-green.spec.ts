@@ -28,7 +28,9 @@ async function place(page: Page, block: string) {
 }
 
 test.describe('Rail Green page', () => {
-  test('is public, with a footer, a card on the landing page and a menu entry', async ({ page }) => {
+  test('is public, with a footer, a card on the landing page and a menu entry', async ({
+    page,
+  }) => {
     await signedOut(page)
     await page.goto('/')
     await page.getByRole('link', { name: /Rail Green I & II in 3D/ }).click()
@@ -74,7 +76,9 @@ test.describe('Rail Green page', () => {
   })
 
   for (const width of [320, 360]) {
-    test(`keeps the block numbers apart and in view on a ${width}px phone`, async ({ page }) => {
+    test(`keeps the block numbers apart and by their own blocks on a ${width}px phone`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 640 })
       await open(page)
       for (const view of ['Reset view', 'Top view', 'Face north']) {
@@ -93,9 +97,25 @@ test.describe('Rail Green page', () => {
           const numbers = boxes('.site-block-label')
           const others = [...numbers, ...boxes('button')]
           const clashes = numbers.filter((a) => others.some((b) => a !== b && meet(a, b))).length
-          return { numbers: numbers.length, clashes }
+
+          // a tag's own transform says where its block's roof is on screen, wherever the tag has stepped to
+          const tags = [...el.querySelectorAll<HTMLElement>('.site-block-label')]
+          const layer = tags[0]!.parentElement!.getBoundingClientRect()
+          const places = tags.map((tag) => {
+            const [, x, y] = tag.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
+            const r = tag.getBoundingClientRect()
+            return {
+              roof: [Number(x), Number(y)],
+              at: [r.left + r.width / 2 - layer.left, r.top + r.height / 2 - layer.top],
+            }
+          })
+          const far = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)
+          const astray = places.filter((p) =>
+            places.some((o) => far(p.at, o.roof) < far(p.at, p.roof)),
+          ).length
+          return { numbers: numbers.length, clashes, astray }
         })
-        expect(seen, view).toEqual({ numbers: 12, clashes: 0 })
+        expect(seen, view).toEqual({ numbers: 12, clashes: 0, astray: 0 })
       }
     })
   }
@@ -153,7 +173,9 @@ test.describe('Rail Green page', () => {
 
     await page.mouse.move(640, 400)
     await page.mouse.wheel(0, -400)
-    await expect.poll(async () => Math.abs((await place(page, '28A')).x - full.x)).toBeGreaterThan(20)
+    await expect
+      .poll(async () => Math.abs((await place(page, '28A')).x - full.x))
+      .toBeGreaterThan(20)
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
 
     await page.keyboard.press('Escape')

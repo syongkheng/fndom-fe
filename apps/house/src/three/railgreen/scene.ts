@@ -65,8 +65,13 @@ const FRAME_MARGIN = 56
 const TAP_SLOP = 8
 
 /** Where a block number may stand, in its own widths and heights from its roof: nearest first, up before down. */
-const STEPS: [number, number][] = [-3, -2, -1, 0, 1, 2]
-  .flatMap((y) => [-2, -1, -0.5, 0, 0.5, 1, 2].map((x): [number, number] => [x, y]))
+const STEPS: [number, number][] = [-3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2]
+  .flatMap((y) =>
+    [-2, -1.5, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.5, 2].map((x): [number, number] => [
+      x,
+      y,
+    ]),
+  )
   .sort(([ax, ay], [bx, by]) => {
     const far = (x: number, y: number) => Math.hypot(x * 1.6, y) + (y > 0 ? 0.5 : 0)
     return far(ax, ay) - far(bx, by)
@@ -143,7 +148,9 @@ export function createSiteScene(
     ),
   )
   roadGeometry.setIndex(
-    pairs.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]),
+    pairs
+      .slice(1)
+      .flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]),
   )
   roadGeometry.computeVertexNormals()
   const road = new THREE.Mesh(roadGeometry, surface.road)
@@ -176,7 +183,11 @@ export function createSiteScene(
     })
   const plain = new Map(types.map((type) => [type, materialOf(type, 0.08)]))
   const picked = new Map(types.map((type) => [type, materialOf(type, 0.75)]))
-  const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x2a1c16, transparent: true, opacity: 0.45 })
+  const edgeMaterial = new THREE.LineBasicMaterial({
+    color: 0x2a1c16,
+    transparent: true,
+    opacity: 0.45,
+  })
   const windowMaterial = new THREE.LineBasicMaterial({ color: 0x10324c })
   const coreMaterial = new THREE.MeshLambertMaterial({ color: 0x8d8278 })
 
@@ -270,7 +281,9 @@ export function createSiteScene(
   ]
   const [west, east] = [data.context.canal.slice(0, 2), data.context.canal.slice(2).reverse()]
   const canalName = name(
-    [0.5, 0.65, 0.35, 0.8, 0.2].map((f) => average([mix(west[0], west[1], f), mix(east[0], east[1], f)])),
+    [0.5, 0.65, 0.35, 0.8, 0.2].map((f) =>
+      average([mix(west[0], west[1], f), mix(east[0], east[1], f)]),
+    ),
     1,
   )
   const course = data.context.road
@@ -288,20 +301,32 @@ export function createSiteScene(
   })
   const names = [roadName, canalName, ...carParkNames]
 
+  const projected = new THREE.Vector3()
+  /** Where a point of the scene lands in the box, in pixels. */
+  function screen(point: THREE.Vector3): [number, number] {
+    projected.copy(point).project(camera)
+    return [
+      ((projected.x + 1) / 2) * container.clientWidth,
+      ((1 - projected.y) / 2) * container.clientHeight,
+    ]
+  }
+
   /**
    * The room a word takes on screen if it stands at `point`, shifted by so many pixels, or null where it
    * would be cut off.
    */
-  const projected = new THREE.Vector3()
   function room(point: THREE.Vector3, object: CSS2DObject, dx = 0, dy = 0) {
-    projected.copy(point).project(camera)
-    const x = ((projected.x + 1) / 2) * container.clientWidth + dx
-    const y = ((1 - projected.y) / 2) * container.clientHeight + dy
+    const [left, top] = screen(point)
+    const x = left + dx
+    const y = top + dy
     const halfW = object.element.offsetWidth / 2 + 3
     const halfH = object.element.offsetHeight / 2 + 1
     const box = { left: x - halfW, right: x + halfW, top: y - halfH, bottom: y + halfH }
     const inside =
-      box.left >= 0 && box.top >= 0 && box.right <= container.clientWidth && box.bottom <= container.clientHeight
+      box.left >= 0 &&
+      box.top >= 0 &&
+      box.right <= container.clientWidth &&
+      box.bottom <= container.clientHeight
     return inside && projected.z < 1 ? box : null
   }
 
@@ -319,20 +344,31 @@ export function createSiteScene(
       const free =
         !!box &&
         !taken.some(
-          (t) => box.left < t.right && t.left < box.right && box.top < t.bottom && t.top < box.bottom,
+          (t) =>
+            box.left < t.right && t.left < box.right && box.top < t.bottom && t.top < box.bottom,
         )
       if (free) taken.push(box)
       return free
     }
-    for (const number of numbers) {
+    const roofs = numbers.map((number) => screen(number.position))
+    numbers.forEach((number, i) => {
       const { offsetWidth: w, offsetHeight: h } = number.element
-      const step = STEPS.find(([x, y]) => claim(room(number.position, number, x * (w + 6), y * (h + 2))))
+      const shift = ([x, y]: [number, number]): [number, number] => [x * (w + 6), y * (h + 2)]
+      const [left, top] = roofs[i]
+      /** Whether a number so shifted still stands nearer its own roof than any other block's. */
+      const own = ([dx, dy]: [number, number]) =>
+        roofs.every(
+          ([x, y], j) => j === i || Math.hypot(left + dx - x, top + dy - y) > Math.hypot(dx, dy),
+        )
+      const free = (step: [number, number]) => claim(room(number.position, number, ...shift(step)))
+      // where no free place is its own, any free place beats leaving the block unnamed
+      const step = STEPS.find((s) => own(shift(s)) && free(s)) ?? STEPS.find(free)
       // the pivot shifts the tag on screen and leaves it where it is in the scene
-      const [x, y] = step ?? [0, 0]
-      number.center.set(0.5 - (x * (w + 6)) / (w || 1), 0.5 - (y * (h + 2)) / (h || 1))
+      const [dx, dy] = shift(step ?? [0, 0])
+      number.center.set(0.5 - dx / (w || 1), 0.5 - dy / (h || 1))
       // off the edge of the view it is simply cut off; crowded out of every place it is hidden
       number.visible = !!step || !room(number.position, number)
-    }
+    })
     for (const name of names) {
       const free = name.places.find((place) => claim(room(place, name.object)))
       if (free) name.object.position.copy(free)
@@ -410,7 +446,11 @@ export function createSiteScene(
     camera.updateProjectionMatrix()
     const h = THREE.MathUtils.degToRad(heading)
     const e = THREE.MathUtils.degToRad(elevation)
-    const back = new THREE.Vector3(-Math.sin(h) * Math.cos(e), Math.sin(e), Math.cos(h) * Math.cos(e))
+    const back = new THREE.Vector3(
+      -Math.sin(h) * Math.cos(e),
+      Math.sin(e),
+      Math.cos(h) * Math.cos(e),
+    )
     const right = new THREE.Vector3(Math.cos(h), 0, Math.sin(h))
     const up = new THREE.Vector3().crossVectors(back, right)
     const clear = (pixels: number) => Math.max(0.5, 1 - (2 * FRAME_MARGIN) / Math.max(1, pixels))
@@ -436,14 +476,15 @@ export function createSiteScene(
       )
     }
     controls.target.copy(target)
-    camera.position.copy(target).addScaledVector(back, Math.min(distance * 1.04, controls.maxDistance))
+    camera.position
+      .copy(target)
+      .addScaledVector(back, Math.min(distance * 1.04, controls.maxDistance))
     controls.update()
     requestDraw()
   }
 
   // a wide box shows the strip of blocks running across it; a tall one looks down its length
-  const home = () =>
-    camera.aspect >= 1 ? fit(20, HOME_ELEVATION) : fit(135, LONGWAYS_ELEVATION)
+  const home = () => (camera.aspect >= 1 ? fit(20, HOME_ELEVATION) : fit(135, LONGWAYS_ELEVATION))
 
   function resize() {
     const width = Math.max(1, container.clientWidth)

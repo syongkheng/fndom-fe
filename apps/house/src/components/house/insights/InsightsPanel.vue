@@ -127,13 +127,22 @@ h2 {
   color: var(--color-text-secondary);
   font-size: 13px;
 }
-@media (max-width: 759px) {
+@media (max-width: 759px) and (min-height: 501px) {
   /* a sheet under the plan: the plan shrinks, nothing covers it */
   .insights {
     flex: 0 1 52dvh;
     min-height: 170px;
     border-left: 0;
     border-top: 1px solid var(--color-border);
+  }
+  .head {
+    padding-block: 0;
+  }
+}
+@media (max-height: 500px) {
+  /* beside the plan, leaving it some width on a narrow screen held sideways */
+  .insights {
+    flex-basis: min(340px, 55%);
   }
   .head {
     padding-block: 0;

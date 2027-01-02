@@ -9,12 +9,34 @@ const layout = {
   plan: 'HDB 5-room',
   custom: [],
   items: [
-    { uid: 'bed', catalogId: 'king', name: 'King bed', w: 1.83, d: 1.98, h: 0.6, category: 'Bedroom', x: 13.4, y: 1.1, rot: 0 },
+    {
+      uid: 'bed',
+      catalogId: 'king',
+      name: 'King bed',
+      w: 1.83,
+      d: 1.98,
+      h: 0.6,
+      category: 'Bedroom',
+      x: 13.4,
+      y: 1.1,
+      rot: 0,
+    },
   ],
 }
 
 /** A desk in the middle of the living room, away from anything it would snap to. */
-const desk = { uid: 'desk', catalogId: 'desk', name: 'Study desk', w: 1.2, d: 0.6, h: 0.75, category: 'Study', x: 3, y: 4, rot: 0 }
+const desk = {
+  uid: 'desk',
+  catalogId: 'desk',
+  name: 'Study desk',
+  w: 1.2,
+  d: 0.6,
+  h: 0.75,
+  category: 'Study',
+  x: 3,
+  y: 4,
+  rot: 0,
+}
 
 async function openPlanner(page: Page, draft: object = layout) {
   await signedOut(page)
@@ -139,12 +161,136 @@ test.describe('feng shui and sun', () => {
     expect((await picture()).equals(plain)).toBe(true)
   })
 
-  test('stands on the plan, leaving the toolbar on one row', async ({ page }) => {
+  test('leaves the toolbar on one row', async ({ page }) => {
     await page.setViewportSize({ width: 860, height: 700 })
     await openPlanner(page)
-    const planner = page.locator('.house-planner')
-    await expect(planner.locator('.stage').getByRole('button', { name: 'Feng shui & sun' })).toBeVisible()
-    expect((await planner.locator('.toolbar').boundingBox())!.height).toBeLessThan(60)
+    const bar = page.locator('.house-planner .toolbar')
+    await expect(bar.getByRole('button', { name: 'Feng shui & sun' })).toHaveCount(0)
+    expect((await bar.boundingBox())!.height).toBeLessThan(60)
+  })
+
+  test.describe('its button, on a touch screen', () => {
+    test.use({ hasTouch: true })
+
+    /**
+     * What the button is in the way of, or what is in its way. It must stay clear of the whole plan area,
+     * with everything drawn there (the plan, its controls and cards), and of the lines above and below.
+     */
+    const inTheWay = (page: Page) =>
+      toggle(page).evaluate((button) => {
+        const b = button.getBoundingClientRect()
+        const found = [
+          '.house-planner .toolbar',
+          '.house-planner .stage',
+          '.house-planner .info',
+        ].filter((selector) => {
+          const o = document.querySelector(selector)!.getBoundingClientRect()
+          return (
+            b.left < o.right - 0.5 &&
+            o.left < b.right - 0.5 &&
+            b.top < o.bottom - 0.5 &&
+            o.top < b.bottom - 0.5
+          )
+        })
+        for (const [x, y] of [
+          [0.5, 0.5],
+          [0.1, 0.5],
+          [0.9, 0.5],
+          [0.5, 0.1],
+          [0.5, 0.9],
+        ]) {
+          const hit = document.elementFromPoint(b.left + b.width * x, b.top + b.height * y)
+          if (!button.contains(hit)) found.push(`under ${hit?.className ?? 'nothing: off screen'}`)
+        }
+        return found
+      })
+
+    for (const [width, height] of [
+      [320, 640],
+      [375, 667],
+      [390, 844],
+      [568, 320],
+      [667, 375],
+      [780, 360],
+      [812, 375],
+      [844, 390],
+      [896, 414],
+      [932, 430],
+      [768, 1024],
+      [820, 1180],
+      [850, 700],
+      [860, 700],
+      [1280, 450],
+      [1280, 800],
+    ]) {
+      test(`is in nothing’s way at ${width}×${height}, with an empty plan or a furnished one`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: width!, height: height! })
+        await openPlanner(page, { ...layout, items: [] })
+        await expect(toggle(page)).toBeInViewport({ ratio: 1 })
+        expect(await inTheWay(page)).toEqual([])
+
+        // the card's button is all there, and a tap reaches it
+        const sample = page.getByRole('button', { name: 'Sample home' })
+        await expect(sample).toBeInViewport({ ratio: 1 })
+        await sample.tap()
+        await expect(page.getByText('Your plan is empty')).toHaveCount(0)
+        await expect(page.locator('.item-label').first()).toBeAttached()
+        await expect(panel(page)).toHaveCount(0)
+        expect(await inTheWay(page)).toEqual([])
+      })
+    }
+
+    for (const [width, height] of [
+      [568, 320],
+      [667, 375],
+      [844, 390],
+    ]) {
+      test(`opens a panel that can be read and closed on a phone held sideways, ${width}×${height}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: width!, height: height! })
+        await openPlanner(page)
+        await toggle(page).tap()
+
+        await expect(panel(page).getByRole('button', { name: 'Close' })).toBeInViewport({
+          ratio: 1,
+        })
+        const read = await panel(page)
+          .locator('.scroll')
+          .evaluate(
+            (el) =>
+              Math.min(el.getBoundingClientRect().bottom, innerHeight) -
+              el.getBoundingClientRect().top,
+          )
+        expect(read).toBeGreaterThanOrEqual(100)
+        expect(
+          (await page.locator('.house-planner .stage').boundingBox())!.width,
+        ).toBeGreaterThanOrEqual(250)
+      })
+    }
+
+    test('shows the first-visit tips’ button without scrolling on a phone held sideways', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await openPlanner(page, { ...layout, items: [] })
+      await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 })
+    })
+
+    test('keeps a tool’s instruction on screen under the open sheet', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await openPlanner(page)
+      await toggle(page).tap()
+      const info = page.locator('.house-planner .info')
+      await expect(info).toBeHidden()
+
+      await page.locator('.view-panel > button').tap()
+      await page.getByRole('button', { name: 'Measure' }).tap()
+      await expect(info).toContainText('Measure: click two points.')
+      await expect(info.locator('.hint')).toBeInViewport({ ratio: 1 })
+    })
   })
 
   test('keeps the birth year and gender to the page', async ({ page }) => {
@@ -170,7 +316,9 @@ test.describe('feng shui and sun', () => {
     expect(sent.join(' ').toLowerCase()).not.toMatch(/1987|female/)
   })
 
-  test('works on a mirrored flat as it looks, and keeps the plan’s own coordinates', async ({ page }) => {
+  test('works on a mirrored flat as it looks, and keeps the plan’s own coordinates', async ({
+    page,
+  }) => {
     await page.addInitScript(() =>
       localStorage.setItem(
         'fndom-house-facing',
@@ -237,7 +385,10 @@ test.describe('feng shui and sun', () => {
 
     // and a right-click finds the piece under the pointer
     await page.mouse.click(pasted.x, pasted.y, { button: 'right' })
-    await page.getByRole('menu').getByRole('menuitem', { name: /Delete/ }).click()
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /Delete/ })
+      .click()
     await expect(labels).toHaveCount(1)
   })
 
@@ -248,7 +399,9 @@ test.describe('feng shui and sun', () => {
 
     const plan = (await page.locator('.house-planner .stage').boundingBox())!
     expect(plan.height).toBeGreaterThanOrEqual(170)
-    const read = await panel(page).locator('.scroll').evaluate((el) => el.clientHeight)
+    const read = await panel(page)
+      .locator('.scroll')
+      .evaluate((el) => el.clientHeight)
     expect(read).toBeGreaterThanOrEqual(250)
 
     // only the idle tip under the plan gave way: a piece's sizes are there as soon as it is selected
@@ -283,7 +436,9 @@ test.describe('feng shui and sun', () => {
             .map((el) => el.outerHTML.slice(0, 80)),
         )
       expect(short).toEqual([])
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBe(0)
 
       // the panel says for itself that the flat is mirrored, so the line under the plan gives way
       const info = page.locator('.house-planner .info')
@@ -305,14 +460,12 @@ test.describe('feng shui and sun', () => {
       await sheet.locator('.facing select').nth(2).selectOption('180')
       await sheet.locator('.tabs button').nth(1).tap()
 
-      const narrow = await sheet
-        .locator('.personal .check')
-        .evaluateAll((els) =>
-          els
-            .map((el) => el.getBoundingClientRect())
-            .filter((r) => r.width < 44 || r.height < 44)
-            .map((r) => `${r.width}×${r.height}`),
-        )
+      const narrow = await sheet.locator('.personal .check').evaluateAll((els) =>
+        els
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width < 44 || r.height < 44)
+          .map((r) => `${r.width}×${r.height}`),
+      )
       await expect(sheet.locator('.personal .check')).toHaveCount(3)
       expect(narrow).toEqual([])
     })

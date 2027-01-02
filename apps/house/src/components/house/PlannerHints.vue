@@ -46,6 +46,7 @@ const tips = ['resize', 'rotate', 'menu', 'snap', 'help'] as const
   position: absolute;
   inset: 0;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); /* so the card can be held to the plan area's height */
   place-items: center;
   pointer-events: none;
   z-index: 4;
@@ -53,6 +54,8 @@ const tips = ['resize', 'rotate', 'menu', 'snap', 'help'] as const
 .card {
   pointer-events: auto;
   max-width: 320px;
+  max-height: 100%; /* never down over the line under the plan */
+  overflow-y: auto;
   padding: 18px 20px;
   text-align: center;
   background: var(--color-background-soft);
@@ -69,23 +72,39 @@ const tips = ['resize', 'rotate', 'menu', 'snap', 'help'] as const
 .tips {
   position: absolute;
   left: 8px;
-  bottom: 60px; /* above the feng shui and sun button */
-  max-height: calc(100% - 68px); /* and never up over the toolbar */
-  overflow-y: auto;
+  bottom: 8px;
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 16px); /* never up over the toolbar: the list scrolls, the button stays */
   max-width: 290px;
   padding: 12px 14px;
   background: var(--color-background-soft);
   font-size: 12px;
 }
 .tips ul {
+  min-height: 0;
+  overflow-y: auto;
   margin: 6px 0 10px;
   padding-left: 16px;
   line-height: 1.5;
 }
+.tips .small {
+  flex: none;
+  align-self: flex-start;
+}
 .small {
   min-height: 28px;
   padding: 4px 12px;
+}
+/* on a phone held sideways there is room for the card's title and button */
+@media (max-height: 380px) {
+  .card {
+    padding-block: 10px;
+  }
+  .card p {
+    display: none;
+  }
 }
 @media (max-width: 760px) {
   .tips {

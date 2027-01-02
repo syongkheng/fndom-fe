@@ -70,6 +70,7 @@ function pick(it: PlacedItem) {
   align-items: flex-end;
   gap: 6px;
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px); /* never up over the toolbar */
   pointer-events: none;
 }
 .fmenu > * {
@@ -80,6 +81,7 @@ function pick(it: PlacedItem) {
   padding: 4px 10px;
 }
 .body {
+  min-height: 0;
   width: 270px;
   max-width: 100%;
   max-height: min(50vh, 420px);

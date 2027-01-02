@@ -43,6 +43,7 @@ const contents = (id: number) => inRoom(id).map((i) => store.displayName(i.catal
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  max-height: calc(100% - 16px); /* never down over the line under the plan */
   pointer-events: none;
 }
 .legend > * {
@@ -58,6 +59,7 @@ const contents = (id: number) => inRoom(id).map((i) => store.displayName(i.catal
   margin: 0;
   padding: 0;
   font-size: 12px;
+  min-height: 0;
   max-height: 60vh;
   overflow: auto;
 }

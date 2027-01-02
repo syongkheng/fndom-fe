@@ -46,6 +46,7 @@ onBeforeUnmount(() => query.removeEventListener('change', onQuery))
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  max-height: calc(100% - 16px); /* never down over the line under the plan */
   pointer-events: none;
 }
 .view-panel > * {
@@ -60,6 +61,8 @@ onBeforeUnmount(() => query.removeEventListener('change', onQuery))
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
   padding: 6px;
 }
 .seg {
