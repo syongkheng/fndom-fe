@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { FloorPlan, Wall } from '@/constants/houseplan/floorplan'
+import { visibleWindows } from '@/utilities/windows'
 
 export interface PlanObjects {
   group: THREE.Group
   setTheme(dark: boolean): void
-  /** Rebuilds the wall boxes from an edited list. */
+  /** Rebuilds the wall boxes (and the windows left on them) from an edited list. */
   setWalls(walls: Wall[]): void
   /** Meshes to raycast against; userData.index is the wall's position in the list. */
   wallPickTargets(): THREE.Object3D[]
@@ -57,11 +58,41 @@ export function buildPlan(plan: FloorPlan): PlanObjects {
   // walls: boxes lengthened by one thickness so corners and T-joins close up
   const wallGroup = new THREE.Group()
   group.add(wallGroup)
+  // windows: glass a little proud of the wall, with the drafting line along it; never picked
+  const windowGroup = new THREE.Group()
+  group.add(windowGroup)
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0x2a8fe0, transparent: true, opacity: 0.45, depthWrite: false })
+  const frameMat = new THREE.LineBasicMaterial({ color: 0x2a8fe0 })
+
+  function setWindows(walls: Wall[]) {
+    for (const child of [...windowGroup.children]) {
+      windowGroup.remove(child)
+      child.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+    }
+    for (const w of visibleWindows(plan.windows, walls)) {
+      const horizontal = w.y1 === w.y2
+      const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1)
+      const thick = t + 0.02
+      const geo = new THREE.BoxGeometry(horizontal ? len : thick, w.head - w.sill, horizontal ? thick : len)
+      const pane = new THREE.Mesh(geo, glassMat)
+      pane.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), frameMat))
+      pane.position.set((w.x1 + w.x2) / 2, (w.sill + w.head) / 2, (w.y1 + w.y2) / 2)
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(w.x1, w.head + 0.005, w.y1),
+          new THREE.Vector3(w.x2, w.head + 0.005, w.y2),
+        ]),
+        frameMat,
+      )
+      windowGroup.add(pane, line)
+    }
+  }
   const wallHotMat = new THREE.MeshBasicMaterial({ color: 0xe8336d, transparent: true, opacity: 0.55, depthWrite: false })
   let pickMeshes: THREE.Mesh[] = []
   let hot: THREE.Mesh | null = null
 
   function setWalls(walls: Wall[]) {
+    setWindows(walls)
     hot = null
     for (const child of [...wallGroup.children]) {
       wallGroup.remove(child)
@@ -120,6 +151,8 @@ export function buildPlan(plan: FloorPlan): PlanObjects {
     floorMat.color.set(dark ? 0x4a3c33 : 0xebd8c2)
     outlineMat.color.set(dark ? 0xc9b3a2 : 0x6e5648)
     gridMat.color.set(dark ? 0xff6b4a : 0xe8452c)
+    glassMat.color.set(dark ? 0x7cc4ff : 0x2a8fe0)
+    frameMat.color.set(dark ? 0x9ad3ff : 0x1c6cb0)
   }
 
   return { group, setTheme, setWalls, wallPickTargets: () => pickMeshes, highlightWall }

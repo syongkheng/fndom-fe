@@ -16,6 +16,33 @@ export interface DashedLine {
   to: Point
 }
 
+/** An opening along a wall, plan metres. */
+export interface Segment {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+/** A window lies along a wall and is only there while that wall is (utilities/windows). */
+export interface PlanWindow extends Segment {
+  /** heights above the floor */
+  sill: number
+  head: number
+  /** unit vector pointing out of the flat */
+  out: Point
+  /** the numbered room it lights */
+  room: number
+}
+
+export interface PlanDoor extends Segment {
+  /** unit vector: out of the bathroom for a toilet door, into the flat for the main door */
+  faces: Point
+}
+
+/** x0, y0, x1, y1 in plan metres. */
+export type Area = [number, number, number, number]
+
 export interface RoomLabel {
   id: number
   /** i18n key, e.g. house.rooms.r1 */
@@ -31,6 +58,11 @@ export interface FloorPlan {
   doorHeight: number
   wallThickness: number
   walls: Wall[]
+  windows: PlanWindow[]
+  mainDoor: PlanDoor
+  toiletDoors: PlanDoor[]
+  /** where sunlight through a room's windows can fall, by room id; areas of one room don't overlap */
+  daylight: Record<number, Area[]>
   outline: Point[]
   dashed: DashedLine[]
   rooms: RoomLabel[]
@@ -43,6 +75,24 @@ export interface FloorPlan {
 const H = 2.6
 const DH = 2.1
 const PH = 1.0
+/** window sill and head: three-quarter height along the top, and the main bedroom's side window */
+const SILL = 0.5
+const SIDE_SILL = 1.0
+const HEAD = 2.4
+
+/** A window in the top wall (y = 0), from x1 to x2. */
+const topWindow = (x1: number, x2: number, room: number): PlanWindow => ({
+  x1, y1: 0, x2, y2: 0, sill: SILL, head: HEAD, out: [0, -1], room,
+})
+
+/** The open plan: living / dining, the study and the entrance take each other's light. */
+const OPEN_PLAN: Area[] = [
+  [0, 0, 3.4, 4.9],
+  [3.4, 0, 5.8, 3.35],
+  [3.4, 3.35, 8.75, 6.1],
+  [1.75, 4.9, 3.4, 7.7],
+  [3.4, 6.1, 4.575, 7.7],
+]
 
 const W = (x1: number, y1: number, x2: number, y2: number): Wall => ({ x1, y1, x2, y2, zBottom: 0, zTop: H, kind: 'wall' })
 const D = (x1: number, y1: number, x2: number, y2: number): Wall => ({ x1, y1, x2, y2, zBottom: DH, zTop: H, kind: 'door' })
@@ -75,6 +125,26 @@ export const hdb5Room: FloorPlan = {
     W(8.75, 4.45, 8.75, 6.1), W(10.925, 4.45, 10.925, 6.1), W(8.75, 6.1, 13.175, 6.1), // bath block
     P(10.4, 7.0, 13.175, 7.0), P(10.4, 6.1, 10.4, 7.0), P(13.175, 6.1, 13.175, 7.0), // air-con ledge parapet
   ],
+  windows: [
+    topWindow(1.2, 3.1, 1),
+    topWindow(3.6, 5.2, 2),
+    topWindow(6.8, 8.4, 3),
+    topWindow(10.0, 11.5, 4),
+    topWindow(12.2, 14.6, 5),
+    { x1: 15.1, y1: 1.7, x2: 15.1, y2: 3.1, sill: SIDE_SILL, head: HEAD, out: [1, 0], room: 5 },
+  ],
+  mainDoor: { x1: 2.35, y1: 7.7, x2: 3.35, y2: 7.7, faces: [0, -1] },
+  toiletDoors: [
+    { x1: 9.1, y1: 4.45, x2: 9.9, y2: 4.45, faces: [0, -1] },
+    { x1: 11.95, y1: 4.45, x2: 12.65, y2: 4.45, faces: [0, -1] },
+  ],
+  daylight: {
+    1: OPEN_PLAN,
+    2: OPEN_PLAN,
+    3: [[5.8, 0, 8.8, 3.35]],
+    4: [[8.8, 0, 11.8, 3.35]],
+    5: [[11.8, 0, 15.1, 4.45]],
+  },
   outline: [
     [0, 0], [15.1, 0], [15.1, 4.45], [13.175, 4.45], [13.175, 7.0], [10.4, 7.0], [10.4, 6.1],
     [10.18, 6.1], [10.18, 8.95], [4.575, 8.95], [4.575, 7.7], [0, 7.7],
