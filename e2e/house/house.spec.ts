@@ -93,6 +93,7 @@ test.describe('house site', () => {
 
     await expect(menu.getByRole('link')).toHaveText([
       'About this planner',
+      'Rail Green in 3D',
       'Privacy Policy',
       'Back to awense.com',
     ])
@@ -143,6 +144,47 @@ test.describe('house site', () => {
     await expect(page.getByRole('dialog').locator('.made input')).toHaveValue(
       `${baseURL}/house/view/tok123`,
     )
+  })
+
+  test('puts the mirror image, and nothing else about the flat, in a link', async ({
+    page,
+    baseURL,
+  }) => {
+    await stubApi(page, true)
+    await seedDraft(page)
+    await page.addInitScript(() =>
+      localStorage.setItem('fndom-house-facing', '{"kind":"manual","bearing":207,"mirrored":true}'),
+    )
+    await page.goto('/')
+    await page.locator('.toolbar').getByRole('button', { name: 'Share' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create link' }).click()
+
+    await expect(page.getByRole('dialog').locator('.made input')).toHaveValue(
+      `${baseURL}/house/view/tok123?mirrored=1`,
+    )
+  })
+
+  test('opens a mirrored flat mirrored for whoever gets the link', async ({ page }) => {
+    await stubApi(page, false)
+    const bed = page.locator('.shared .item-label')
+    /** Which half of the view the bed's name is in. */
+    const side = async () => {
+      const label = (await bed.boundingBox())!
+      const view = (await page.locator('.shared canvas').boundingBox())!
+      return label.x + label.width / 2 < view.x + view.width / 2 ? 'left' : 'right'
+    }
+
+    await page.goto('/house/view/tok123')
+    await expect(bed).toBeVisible()
+    await expect.poll(side).toBe('right')
+    await expect(page.locator('.shared .mirror')).toHaveCount(0)
+
+    await page.goto('/house/view/tok123?mirrored=1')
+    await expect(page.locator('.shared .mirror')).toHaveText('Mirror image')
+    await expect(bed).toBeVisible()
+    await expect.poll(side).toBe('left')
+    // the visitor has said nothing about their own flat, and still has not
+    expect(await page.evaluate(() => localStorage.getItem('fndom-house-facing'))).toBeNull()
   })
 
   test('speaks Chinese', async ({ page }) => {

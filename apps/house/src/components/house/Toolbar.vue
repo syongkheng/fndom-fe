@@ -320,8 +320,7 @@ async function onImport(e: Event) {
     gap: 6px;
   }
   .end {
-    margin-left: 0;
-    flex-shrink: 0;
+    flex-shrink: 0; /* stays at the right, also on a second row, so the More menu opens on screen */
   }
   .mode .bp-btn {
     padding-inline: 12px;

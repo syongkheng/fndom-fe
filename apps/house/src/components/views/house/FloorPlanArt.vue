@@ -41,6 +41,11 @@ const pieces = couplesHome.items.map((item) => {
       :x2="wall.x2"
       :y2="wall.y2"
     />
+    <!-- windows: the wall opened up and glazed, as on a drawing -->
+    <g v-for="(w, i) in activePlan.windows" :key="`w${i}`" class="window">
+      <line class="glass" :x1="w.x1" :y1="w.y1" :x2="w.x2" :y2="w.y2" />
+      <line class="pane" :x1="w.x1" :y1="w.y1" :x2="w.x2" :y2="w.y2" />
+    </g>
   </svg>
 </template>
 
@@ -73,5 +78,15 @@ const pieces = couplesHome.items.map((item) => {
 .parapet {
   stroke: var(--color-text-tertiary);
   stroke-width: 0.08;
+}
+
+.glass {
+  stroke: #2a8fe0;
+  stroke-width: 0.17;
+}
+
+.pane {
+  stroke: var(--color-background-soft);
+  stroke-width: 0.04;
 }
 </style>

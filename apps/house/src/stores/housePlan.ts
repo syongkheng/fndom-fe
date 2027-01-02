@@ -5,6 +5,7 @@ import { catalogue, categories, type CatalogItem, type Category, type FurnitureP
 import { resolveParts } from '@/constants/houseplan/furnitureModels'
 import { couplesHome } from '@/constants/houseplan/presets'
 import { DRAFT_KEY, TIPS_KEY } from '@/constants/houseplan/storageKeys'
+import { useHouseFacingStore, type FlatShape } from '@/stores/houseFacing'
 import { cleanParts, cloneParts, newPart, normalizeParts, partsSize } from '@/utilities/furniturePartsGeometry'
 import { clearanceIssues, findConflicts, footprint, isQuarterTurn, itemCorners, planSnapPoints, nearestGaps, snapEdge, snapFlush, wallRects } from '@/utilities/houseGeometry'
 import type { ClearanceIssue } from '@/utilities/houseGeometry'
@@ -38,6 +39,8 @@ const WALL_KINDS: Wall['kind'][] = ['wall', 'door', 'parapet']
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const round2 = (v: number) => Math.round(v * 100) / 100
+/** Degrees in 0..360, to 0.1. */
+const cleanRot = (deg: number) => (((Math.round(deg * 10) / 10) % 360) + 360) % 360
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {})
 
@@ -56,7 +59,7 @@ function cleanItem(raw: any): PlacedItem | null {
   if (![w, d, h, x, y].every(isNum) || w <= 0 || d <= 0 || h <= 0) return null
   const category: Category = categories.includes(raw.category) ? raw.category : 'Custom'
   // any angle is kept (to 0.1°); a stray non-number becomes 0
-  const r = isNum(rot) ? (((Math.round(rot * 10) / 10) % 360) + 360) % 360 : 0
+  const r = isNum(rot) ? cleanRot(rot) : 0
   return {
     uid: typeof raw.uid === 'string' && raw.uid ? raw.uid : newUid(),
     catalogId: String(raw.catalogId ?? 'custom'),
@@ -213,6 +216,19 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   const readOnly = ref(false)
   let heldDraft: { items: PlacedItem[]; custom: CatalogItem[]; walls: Wall[]; mode: HouseMode; preset: HousePreset } | null = null
 
+  // ---- mirror image ------------------------------------------------------
+  // A mirrored flat is only *shown* flipped left to right: the layout keeps the plan's own coordinates, so drafts,
+  // saved layouts and share snapshots stay the same. Actions that mean "on screen" (arrows, turning, stepping a
+  // copy) flip with it. Someone else's shared house is shown as their link says, not as this visitor's flat is.
+  const facing = useHouseFacingStore()
+  const sharedShape = ref<FlatShape>({ mirrored: false, sideWindow: true })
+  const viewMirrored = computed(() => (readOnly.value ? sharedShape.value.mirrored : facing.mirrored))
+  const viewSideWindow = computed(() => (readOnly.value ? sharedShape.value.sideWindow : facing.sideWindow))
+  /** +1 or -1: which way along x is "right" on screen. */
+  const right = () => (viewMirrored.value ? -1 : 1)
+  /** An angle as it looks on screen (and back again: mirroring is its own opposite). */
+  const screenRot = (deg: number) => (viewMirrored.value ? cleanRot(-deg) : deg)
+
   function save() {
     if (readOnly.value) return
     try {
@@ -291,7 +307,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
     const it = selected.value
     if (!it || it.locked) return
     commit()
-    it.rot = (it.rot + 90) % 360
+    it.rot = cleanRot(it.rot + 90 * right())
   }
 
   function duplicateSelected() {
@@ -300,7 +316,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
     commit()
     const copy: PlacedItem = {
       ...it, uid: newUid(),
-      x: clamp(round2(it.x + 0.3), 0, plan.width),
+      x: clamp(round2(it.x + 0.3 * right()), 0, plan.width),
       y: clamp(round2(it.y + 0.3), 0, plan.depth),
     }
     delete copy.locked // a copy starts unlocked
@@ -339,7 +355,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
       y = Math.round(at[1] * 20) / 20
     } else {
       pasteStep += 1
-      x = src.x + 0.3 * pasteStep
+      x = src.x + 0.3 * pasteStep * right()
       y = src.y + 0.3 * pasteStep
     }
     const copy: PlacedItem = { ...cloneItem(src), uid: newUid(), x: clamp(round2(x), 0, plan.width), y: clamp(round2(y), 0, plan.depth) }
@@ -377,7 +393,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
     const it = selected.value
     if (!it || it.locked) return
     commit()
-    it.x = clamp(round2(it.x + dx), 0, plan.width)
+    it.x = clamp(round2(it.x + dx * right()), 0, plan.width)
     it.y = clamp(round2(it.y + dy), 0, plan.depth)
   }
 
@@ -407,22 +423,22 @@ export const useHousePlanStore = defineStore('housePlan', () => {
     return [clamp(r6(x + dx), 0, plan.width), clamp(r6(y + dy), 0, plan.depth)]
   }
 
-  /** Sets the selected piece's angle (degrees, clockwise) from the info-bar field; one undo step. */
+  /** Sets the selected piece's angle (degrees clockwise on screen) from the info-bar field; one undo step. */
   function setSelectedRotation(deg: number) {
     const it = selected.value
     if (!it || it.locked || !Number.isFinite(deg)) return
-    const r = (((Math.round(deg * 10) / 10) % 360) + 360) % 360
+    const r = screenRot(cleanRot(deg))
     if (r === it.rot) return
     commit()
     it.rot = r
   }
 
-  /** Turns the selected piece by a relative amount ([ and ] keys: 15 degrees). */
+  /** Turns the selected piece by a relative amount, clockwise on screen ([ and ] keys: 15 degrees). */
   function rotateBy(delta: number) {
     const it = selected.value
     if (!it || it.locked) return
     commit()
-    it.rot = (((it.rot + delta) % 360) + 360) % 360
+    it.rot = cleanRot(it.rot + delta * right())
   }
 
   /** Distances from a piece to the nearest walls / pieces on each side, shown while it is dragged or resized. */
@@ -666,13 +682,15 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   }
 
   // ---- shared (read-only) view ------------------------------------------
-  /** Shows someone's shared layout in the 3D view without touching this browser's own draft. Returns the item count, or null if unusable. */
-  function viewShared(data: unknown): number | null {
+  /** Shows someone's shared layout in the 3D view, in the shape of flat their link says, without touching this
+   *  browser's own draft. Returns the item count, or null if unusable. */
+  function viewShared(data: unknown, shape: FlatShape = { mirrored: false, sideWindow: true }): number | null {
     const parsed = parseLayout(data)
     if (!parsed) return null
     if (!readOnly.value) {
       heldDraft = { items: items.value, custom: custom.value, walls: walls.value, mode: mode.value, preset: preset.value }
     }
+    sharedShape.value = shape
     readOnly.value = true
     items.value = parsed.items
     custom.value = parsed.custom
@@ -741,7 +759,7 @@ export const useHousePlanStore = defineStore('housePlan', () => {
   }
 
   return {
-    readOnly, viewShared, leaveShared, plan, walls, wallsEdited, wallTool, wallKind, planPoints, items, custom, selectedId, selected, mode, preset, presetTick, measuring, measureCm,
+    readOnly, viewShared, leaveShared, viewMirrored, viewSideWindow, screenRot, plan, walls, wallsEdited, wallTool, wallKind, planPoints, items, custom, selectedId, selected, mode, preset, presetTick, measuring, measureCm,
     fullCatalogue, conflicts, canUndo, canRedo, snapPoints,
     displayName, undo, redo, addFromCatalogue, select, rotateSelected, duplicateSelected, clipboard, helpOpen, tipsSeen, dismissTips, roomContents, setSelectedSize, setSelectedRotation, rotateBy, guidesFor, beginRotate, rotateTo, toggleLock, showClearance, clearance, copySelected, cutSelected, paste, deleteSelected, clearAll,
     setWallTool, toggleWallEdit, addWall, removeWall, resetWalls,

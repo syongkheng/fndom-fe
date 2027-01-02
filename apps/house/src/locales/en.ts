@@ -1,5 +1,10 @@
+import fengshuiEn from './fengshui.en'
+import railGreenEn from './railgreen.en'
+
 export default {
   house: {
+    fengshui: fengshuiEn,
+    railGreen: railGreenEn,
     landing: {
       menu: 'About this planner',
       title: 'Try your furniture before you buy it',

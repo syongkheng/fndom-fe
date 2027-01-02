@@ -139,7 +139,7 @@ export function createInteraction(sp: PlannerScene, furniture: FurnitureLayer, h
 
   function floorPoint(e: PointerEvent): Point | null {
     aim(e)
-    return raycaster.ray.intersectPlane(floor, hit) ? [hit.x, hit.z] : null
+    return raycaster.ray.intersectPlane(floor, hit) ? [sp.view.x(hit.x), hit.z] : null
   }
 
   // ---- measure tool ------------------------------------------------------
@@ -164,7 +164,7 @@ export function createInteraction(sp: PlannerScene, furniture: FurnitureLayer, h
     let best: Point | null = null
     let bestDist = MEASURE_SNAP_PX
     for (const c of hooks.snapPoints()) {
-      tmp.set(c[0], 0, c[1]).project(cam)
+      tmp.set(sp.view.x(c[0]), 0, c[1]).project(cam)
       const px = (tmp.x * 0.5 + 0.5) * r.width + r.left
       const py = (-tmp.y * 0.5 + 0.5) * r.height + r.top
       const d = Math.hypot(px - e.clientX, py - e.clientY)

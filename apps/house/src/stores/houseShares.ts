@@ -9,6 +9,10 @@ import { useAuthenticationStore } from '@shared/stores/authentication'
 import { MAX_LAYOUT_NAME } from '@/stores/houseLayouts'
 import { i18n } from '@/i18n'
 
+/** In a link's query, and all a link says about the sharer's flat: it is mirrored, it has no side window. */
+export const MIRRORED_PARAM = 'mirrored'
+export const NO_SIDE_WINDOW_PARAM = 'noSideWindow'
+
 export interface ShareSummary {
   token: string
   name: string
@@ -32,8 +36,14 @@ export const useHouseSharesStore = defineStore('houseShares', () => {
     if (!ok) shares.value = []
   })
 
-  /** The full URL anyone can open. */
-  const urlFor = (token: string) => new URL(`house/view/${token}`, new URL(import.meta.env.BASE_URL, window.location.origin)).href
+  /** The full URL anyone can open. Its snapshot has the plan as drawn, so how the sharer's flat differs goes here. */
+  const urlFor = (token: string) => {
+    const base = new URL(import.meta.env.BASE_URL, window.location.origin)
+    const url = new URL(`house/view/${token}`, base)
+    if (house.viewMirrored) url.searchParams.set(MIRRORED_PARAM, '1')
+    if (!house.viewSideWindow) url.searchParams.set(NO_SIDE_WINDOW_PARAM, '1')
+    return url.href
+  }
 
   async function fetchShares() {
     if (!isAuthenticated.value) return

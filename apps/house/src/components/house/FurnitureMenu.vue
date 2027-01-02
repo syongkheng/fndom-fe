@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { activePlan } from '@/constants/houseplan/floorplan'
 import type { PlacedItem } from '@/constants/houseplan/furniture'
+import { useMakeWayForPanel } from '@/composables/useMakeWayForPanel'
 import { useHousePlanStore } from '@/stores/housePlan'
 import { planSize } from '@/utilities/houseGeometry'
 
@@ -10,6 +11,7 @@ const emit = defineEmits<{ locate: [] }>()
 const { t } = useI18n()
 const store = useHousePlanStore()
 const open = ref(window.innerWidth >= 760)
+useMakeWayForPanel(open)
 
 const cm = (m: number) => Math.round(m * 100)
 /** Width × depth × height as drawn on the plan, in cm (the same figures as the printed list). */
@@ -68,6 +70,7 @@ function pick(it: PlacedItem) {
   align-items: flex-end;
   gap: 6px;
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px); /* never up over the toolbar */
   pointer-events: none;
 }
 .fmenu > * {
@@ -78,6 +81,7 @@ function pick(it: PlacedItem) {
   padding: 4px 10px;
 }
 .body {
+  min-height: 0;
   width: 270px;
   max-width: 100%;
   max-height: min(50vh, 420px);

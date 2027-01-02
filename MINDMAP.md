@@ -80,6 +80,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── house.awense.com ("Awense House", apps/house): the house planner. Routes `/` (views/house/HouseHomeView:
 │   │     the planner, or what it is on a first visit, public), /about (same view, always the explanation),
 │   │     /house/view/:token (HouseSharedView, public; same path as before the move so old links work),
+│   │     /rail-green (the Rail Green I & II page, public),
 │   │     /profile (authGuard), /privacy, /404; every other path, /house included, redirects to `/`. `/` MUST stay
 │   │     unguarded. New share links are on this address (houseShares.urlFor = the page's origin). Header/menu:
 │   │     brand, language, theme, login/profile; the menu (about, privacy, awense.com) is on wide screens too
@@ -180,6 +181,11 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     is its own manualChunk (vendor-three).
 │   │   ├── /about                 (house) about → house/HouseHomeView → HouseLanding, always. PUBLIC.
 │   │   ├── /house/view/:token     (house) house-view → house/HouseSharedView — PUBLIC, read-only shared house.
+│   │   ├── /rail-green            (house) rail-green → railgreen/RailGreenView — PUBLIC, scrolling page with
+│   │   │     footer: Rail Green I & II in 3D (components/house/railgreen/, three/railgreen/scene.ts, lazy
+│   │   │     chunk); data in constants/railgreen/{data,facts}.ts, logic in utilities/{railGreen,siteModel}.ts,
+│   │   │     strings in locales/railgreen.{en,zh}.ts. In the menu (site.ts) and a card on HouseLanding.
+│   │   │     All blocks are treated alike: never preselect or highlight one.
 │   │   ├── /camera                camera → camera/CameraDashboardView — live previews + remote start/stop for
 │   │     phones running the fndom-react-native recorder app. AUTH REQUIRED (authGuard). "Add phone" claims the
 │   │     6-digit code shown on the phone (ApiRoute.CAMERA.CLAIM, rate-limited server-side), grid of
@@ -412,7 +418,10 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │         Shortcuts calls the API directly; this is just for the reveal-once UI)
 │   ├── analytics.ts        — (admin) dashboards and their settings (see ANALYTICS)
 │   ├── houseLayouts.ts     — (house) saved house layouts (see HOUSE PLANNER)
-│   └── houseShares.ts      — (house) share links for a layout (see HOUSE PLANNER)
+│   ├── houseShares.ts      — (house) share links for a layout (see HOUSE PLANNER)
+│   ├── houseFacing.ts      — (house) which way the flat faces, whether it is mirrored and has the side window
+│   │                        (see FENG SHUI & SUN)
+│   └── houseInsights.ts    — (house) state of the feng shui & sun panel (see FENG SHUI & SUN)
 │
 ├── MODULES (pages / views; awense.com, paths under apps/main/src unless said)
 │   │
@@ -459,7 +468,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     fitted_wardrobe / shoe / fridge / washer; 'door' = any piece within 45 cm either side of a door opening (doorZones).
 │   │   │     Shown as an amber model tint (ModelState 'warning', below conflict/selected), info-bar messages + count.
 │   │   ├── DOOR CUT (2026-11-10): drawing a door opening along the inside of an existing wall segment cuts that wall around it
-│   │   │     (housePlan.addWall splits the host into remainders >= 10 cm) - no erase first. (Windows were tried and removed.)
+│   │   │     (housePlan.addWall splits the host into remainders >= 10 cm) - no erase first. Windows are not walls: `FloorPlan.windows` (constants/houseplan/floorplan.ts) is drawn and counted only where a wall still stands under its span (utilities/windows.ts), so stored walls, drafts and share links are unchanged.
 │   │   ├── QoL BATCH (2026-11-11):
 │   │   │     • Size fields: InfoBar W/D/H number inputs (cm, plan orientation) -> housePlan.setSelectedSize (stretches own `parts`, keeps the piece in the plan, disabled when locked).
 │   │   │     • Autosave + status: houseLayouts store tracks `savedSnapshot` (= house.exportJson() at last save/load) -> `dirty`/`status` (local|saved|unsaved|saving|error),
@@ -472,9 +481,21 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     • Rotate handle: `.rotate-handle` CSS2D circle above the selected piece; click = +90 (rotateSelected), drag = free angle (store.beginRotate/rotateTo, one undo step): whole degrees, clicks onto 0/90/180/270 within 4°, Shift = 15° steps, Alt = no snapping. Rotation is any angle (cleanItem keeps 0.1°): InfoBar Rot field (setSelectedRotation), `[` / `]` = ±15° (rotateBy). houseGeometry: isQuarterTurn/planSize (w/d swap only at quarter turns), footprint = bounding box at free angles, itemPolygon + SAT in findConflicts (itemsOverlap/itemHitsRect); frontZone null for free angles (no 'tight' check); corner resize handles hidden for free angles (resizable().quarter).
 │   │   │     • Print / PDF: utilities/housePrint.ts (hidden iframe + window.print): current view image (WebGL canvas only, so no CSS2D labels/room numbers) + furniture list grouped by room.
 │   │   │     • Undo toasts: store.toastUndo on delete / cut / clear all (Undo only acts if that delete is still the latest history entry).
-│   │   ├── SAMPLE HOME (2026-11-07): constants/houseplan/presets.ts `couplesHome` (21 catalogue pieces for two: main bedroom,
+│   │   ├── SAMPLE HOME (2026-11-07): constants/houseplan/presets.ts `couplesHome` (20 catalogue pieces for two: main bedroom,
 │   │   │     gaming room = Bedroom 2, closet room = Bedroom 3, study nook, living/dining, kitchen). Toolbar "Sample home" (More row)
-│   │   │     -> housePlan.applyLayout (one undo step; inline confirm when items exist). Conflict- and clearance-warning-free.
+│   │   │     -> housePlan.applyLayout (one undo step; inline confirm when items exist). Conflict- and clearance-warning-free, with no window blocked.
+│   │   ├── FENG SHUI & SUN (components/house/insights/, stores/{houseFacing,houseInsights}.ts,
+│   │   │     three/house/insights.ts, utilities/{compass,sun,polygon}.ts + utilities/fengshui/): docked panel,
+│   │   │     bottom sheet below 760px on screens over 500px tall (else beside the plan), marked for interest only. The flat faces the side with the living room
+│   │   │     windows; set by Rail Green 5-room unit or by hand, kept in localStorage `fndom-house-facing`. Birth
+│   │   │     year and gender stay inside PersonalDirections.vue; never store or send them. Mirrored flats: the
+│   │   │     scene's plan and overlay groups are flipped on x and pointer positions converted back, so layout data
+│   │   │     stays in plan coordinates. Only Rail Green I's 5-room stacks have the main bedroom's side window
+│   │   │     (`sideWindow` on the stack, `side: true` on the window in floorplan.ts; flats set by hand have a
+│   │   │     switch). A share link carries the flat's shape only (`?mirrored=1` and/or `?noSideWindow=1`, never
+│   │   │     block, unit or direction), and the shared view takes it from the link, never from the visitor's own
+│   │   │     setting. The panel's button stands beside the info line under the plan (never on the plan or in the
+│   │   │     toolbar), and saved or printed pictures leave the panel's drawing out.
 │   │   ├── WALL EDITOR (2026-11-04): store.walls = editable copy of floorplan.walls (axis-aligned only); wallTool
 │   │   │     'draw'|'erase'|null + wallKind (wall|door|parapet), toolbar "Edit walls" + sub-row. interaction.ts: taps
 │   │   │     place start/end (5 cm grid, snaps to wall ends, end aligns to nearby wall coords, chain until the last point
@@ -660,7 +681,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── main    — ResaleTransaction, BusstopInformation, BusRouteInformation, MrtStationInformation,
 │   │     BusArrivalTiming, OneMapResult, Camera (.model.ts)
 │   ├── admin   — analytics, domain, requestLog, user (.model.ts)
-│   ├── house   — House.model.ts
+│   ├── house   — House.model.ts, RailGreen.model.ts
 │   ├── wedding — Guestbook.model.ts
 │   ├── budget  — ApplePayTransaction.model.ts
 │   └── shared  — forms/LoginForm.model.tsx, AccountDeletion.model.ts
