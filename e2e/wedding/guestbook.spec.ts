@@ -1296,7 +1296,7 @@ test.describe('owner', () => {
       canChangeCoupleEmail: false,
     })
     await page.goto('/guestbook/5')
-    await expect(page.getByText('Only the couple can read it.')).toBeVisible()
+    await expect(page.getByText('Only the couple can open it here.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Read note' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Change the couple’s email' })).toBeDisabled()
     await shot(page, 'manage-helper', true)

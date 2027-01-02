@@ -152,3 +152,16 @@ describe('privacy wording — 7-day logs, masking, no heartbeat', () => {
     expect(zh.privacy.sections.analytics.p3).toContain('遮盖')
   })
 })
+
+describe('privacy wording — operator recovery of secret notes', () => {
+  it('says the site can recover them with consent, records it and tells the couple', () => {
+    const { p3, p7 } = en.privacy.sections.guestbook
+    expect(p3).toMatch(/With the couple’s consent/)
+    expect(p3).toMatch(/every recovery is recorded and the couple are told/)
+    expect(p7).toMatch(/proof of consent/)
+    expect(p7).toMatch(/does not remove these records/)
+    expect(zh.privacy.sections.guestbook.p3).toContain('经新人同意')
+    expect(zh.privacy.sections.guestbook.p3).toContain('每次恢复都有记录')
+    expect(zh.privacy.sections.guestbook.p7).toContain('都不会删除这些记录')
+  })
+})
