@@ -486,7 +486,7 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     -> housePlan.applyLayout (one undo step; inline confirm when items exist). Conflict- and clearance-warning-free, with no window blocked.
 │   │   ├── FENG SHUI & SUN (components/house/insights/, stores/{houseFacing,houseInsights}.ts,
 │   │   │     three/house/insights.ts, utilities/{compass,sun,polygon}.ts + utilities/fengshui/): docked panel,
-│   │   │     bottom sheet below 760px, marked for interest only. The flat faces the side with the living room
+│   │   │     bottom sheet below 760px on screens over 500px tall (else beside the plan), marked for interest only. The flat faces the side with the living room
 │   │   │     windows; set by Rail Green 5-room unit or by hand, kept in localStorage `fndom-house-facing`. Birth
 │   │   │     year and gender stay inside PersonalDirections.vue; never store or send them. Mirrored flats: the
 │   │   │     scene's plan and overlay groups are flipped on x and pointer positions converted back, so layout data
@@ -494,8 +494,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     (`sideWindow` on the stack, `side: true` on the window in floorplan.ts; flats set by hand have a
 │   │   │     switch). A share link carries the flat's shape only (`?mirrored=1` and/or `?noSideWindow=1`, never
 │   │   │     block, unit or direction), and the shared view takes it from the link, never from the visitor's own
-│   │   │     setting. The panel's button stands on the plan, not in the toolbar, and saved or printed pictures
-│   │   │     leave the panel's drawing out.
+│   │   │     setting. The panel's button stands beside the info line under the plan (never on the plan or in the
+│   │   │     toolbar), and saved or printed pictures leave the panel's drawing out.
 │   │   ├── WALL EDITOR (2026-11-04): store.walls = editable copy of floorplan.walls (axis-aligned only); wallTool
 │   │   │     'draw'|'erase'|null + wallKind (wall|door|parapet), toolbar "Edit walls" + sub-row. interaction.ts: taps
 │   │   │     place start/end (5 cm grid, snaps to wall ends, end aligns to nearby wall coords, chain until the last point
