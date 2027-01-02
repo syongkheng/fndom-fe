@@ -26,7 +26,7 @@ export const ApiRoute = {
   },
   ADMIN: {
     LIST_USERS: `/auth/admin/users`,
-    UPDATE_USER_ROLES: (id: number) => `/auth/admin/users/${id}/roles`,
+    UPDATE_USER_ROLES: (id: string) => `/auth/admin/users/${id}/roles`,
     REQUEST_LOGS: `/auth/admin/request-logs`,
     REQUEST_LOG_SUMMARY: `/auth/admin/request-logs/summary`,
     /** The emailed code before any owner page: ask for it, then trade it for a token. */

@@ -265,7 +265,7 @@ export default {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: 29 December 2026',
+    lastUpdated: 'Last updated: 31 December 2026',
     summary: {
       title: 'The short version',
       i1: 'We log your IP address (with basic browser info) for analytics, security and troubleshooting.',
@@ -306,8 +306,8 @@ export default {
         i2: 'Your screen size (to check the layout works on phones, tablets and desktops)',
         i3: 'A random session ID created in your browser tab. It is kept in session storage and disappears when you close the tab.',
         i4: 'Your IP address and browser user agent, added by our server from the request',
-        i5: 'Your username, if you are signed in',
-        p3: 'We use this to understand which features are used, count visitors and fix problems. Your IP address is also used to rate-limit requests (for example, too many login attempts) and appears in our server logs, which we use to investigate errors and abuse. Those logs record the address of each request without its query string, never the contents of what you send, and email addresses and phone numbers that appear in error messages are masked. They also note which of our websites, or which app (such as a Siri Shortcut), a request came from. For signed-in requests they also note your account number, and for failed requests the error message.',
+        i5: 'An account reference code (not your username), if you are signed in',
+        p3: 'We use this to understand which features are used, count visitors and fix problems. Your IP address is also used to rate-limit requests (for example, too many login attempts) and appears in our server logs, which we use to investigate errors and abuse. Those logs record the address of each request without its query string, never the contents of what you send, and email addresses and phone numbers that appear in error messages are masked. They also note which of our websites, or which app (such as a Siri Shortcut), a request came from. For signed-in requests they also note your account reference code, and for failed requests the error message.',
         p4: 'We do not use your IP address to build an advertising profile, and we do not sell or share it with anyone for marketing.',
       },
       email: {

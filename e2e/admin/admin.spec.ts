@@ -14,7 +14,7 @@ const log = {
   errorCode: null,
   ms: 41,
   ip: '203.0.113.7',
-  userId: 3,
+  userId: 'Ab3dE9fG',
   error:
     'Error: Connection lost\n    at Query.run (/home/ubuntu/qindom/src/applepay/ApplePay.service.js:41:11)',
 }
@@ -40,6 +40,17 @@ const domains = {
       cloudflare: 'ok',
     },
   ],
+}
+
+const user = {
+  id: log.userId,
+  username: 'a-very-long-username-that-has-to-wrap-on-a-phone',
+  email: 'a-very-long-address-that-has-to-wrap@example.com',
+  system: 'fnd',
+  roles: ['SYSTEM_R5', 'TRAVEL_R4'],
+  state: 'ACTIVE',
+  lastLoggedInDt: null,
+  createdDt: 1,
 }
 
 /** Goes to an owner page the way a fresh tab does: through the emailed code. */
@@ -79,6 +90,7 @@ async function stubApi(page: Page, roles: string[] | null) {
       [STEP_UP_REQUEST]: { sent: true, resendInSeconds: 60 },
       [STEP_UP_VERIFY]: { token: 'stepped-up', expiresAt: Date.now() + 3_600_000 },
       '/domains': domains,
+      '/auth/admin/users': [user],
       '/auth/admin/request-logs': { items: [log], nextCursor: null },
       '/auth/admin/request-logs/summary': {
         days: [{ date: '2026-12-26', total: 9, clientErrors: 1, serverErrors: 1 }],
@@ -209,7 +221,7 @@ for (const width of [320, 390, 800, 1280]) {
     for (const [path, ready] of [
       ['/', '.card'],
       [`/logs?requestId=${log.id}`, '.detail'],
-      ['/users', '.users-counts'],
+      ['/users', '.user-row'],
       ['/domains', '.domain-list'],
     ]) {
       if (path === '/') await page.goto(path)

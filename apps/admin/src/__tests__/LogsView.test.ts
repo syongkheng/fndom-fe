@@ -67,6 +67,13 @@ describe('LogsView', () => {
     expect(wrapper!.find('pre img').exists()).toBe(false)
   })
 
+  it('names the signed-in user by their ID', async () => {
+    page = async () => ({ items: [{ ...log('req_1'), userId: 'Ab3dE9fG' }], nextCursor: null })
+    await open()
+    await wrapper!.find('.log-row').trigger('click')
+    expect(wrapper!.find('.detail dl').text()).toContain(`${t('admin.logs.user')}Ab3dE9fG`)
+  })
+
   it('shows where each request came from, and filters by it', async () => {
     page = async () => ({
       items: [{ ...log('req_1'), source: 'budget' }, log('req_old')],

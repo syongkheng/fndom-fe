@@ -536,8 +536,9 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │       ├── logs/LogsView.vue       (/logs) — qindom's 7-day request log (ApiRoute.ADMIN.REQUEST_LOGS + _SUMMARY):
 │       │     debounced search, status / method / day chips and a source select (which site or caller; other hosts can
 │       │     be typed), errors first, a source column, expandable rows (source, user, IP, error or stack as plain text), copy id, "Show older" by cursor. `?requestId=` finds and opens one request.
-│       ├── users/UserManagementView.vue  (/users) — filter by name/email, role drawer, read-back confirm (the
+│       ├── users/UserManagementView.vue  (/users) — filter by name/email/ID, role drawer, read-back confirm (the
 │       │     button arms after 500 ms); your own SYSTEM_R5 is locked. Role labels: constants/Roles + admin.roles.*.
+│       │     A user's `id` is qindom's 8-character external id, shown on the row: the `userId` in the request log.
 │       ├── domains/DomainsView.vue  (/domains) — awense.com subdomains (ApiRoute.ADMIN.DOMAINS, DELETE_DOMAIN;
 │       │     qindom /domains does the Vercel + Cloudflare calls): status per provider, add, "Finish setup" and
 │       │     retry for half-done changes, remove after typing the name; locked names have no remove. Names being removed are
