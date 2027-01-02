@@ -93,6 +93,7 @@ test.describe('house site', () => {
 
     await expect(menu.getByRole('link')).toHaveText([
       'About this planner',
+      'Rail Green in 3D',
       'Privacy Policy',
       'Back to awense.com',
     ])

@@ -58,7 +58,7 @@ const steps = computed(() =>
       </template>
       <template #cards>
         <a
-          class="bp-panel rail-green"
+          class="bp-panel estate-card"
           href="/rail-green"
           @click.exact.prevent="redirectToTop('/rail-green')"
         >
@@ -79,7 +79,7 @@ const steps = computed(() =>
 </template>
 
 <style scoped>
-.rail-green {
+.estate-card {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -87,31 +87,31 @@ const steps = computed(() =>
   color: var(--color-text);
   text-decoration: none;
 }
-.rail-green:hover {
+.estate-card:hover {
   border-color: var(--color-primary);
 }
-.rail-green:focus-visible {
+.estate-card:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
-.rail-green > :first-child {
+.estate-card > :first-child {
   color: var(--color-primary);
 }
-.rail-green div {
+.estate-card div {
   flex: 1;
   min-width: 0;
 }
-.rail-green h2 {
+.estate-card h2 {
   font-size: 1.1rem;
   font-weight: 800;
   color: var(--color-heading);
 }
-.rail-green p {
+.estate-card p {
   color: var(--color-text-secondary);
   line-height: 1.5;
 }
 @media (max-width: 359px) {
-  .rail-green > :first-child {
+  .estate-card > :first-child {
     display: none; /* the words need the width */
   }
 }
