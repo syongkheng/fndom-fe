@@ -419,7 +419,8 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   ├── analytics.ts        — (admin) dashboards and their settings (see ANALYTICS)
 │   ├── houseLayouts.ts     — (house) saved house layouts (see HOUSE PLANNER)
 │   ├── houseShares.ts      — (house) share links for a layout (see HOUSE PLANNER)
-│   ├── houseFacing.ts      — (house) which way the flat faces and whether it is mirrored (see FENG SHUI & SUN)
+│   ├── houseFacing.ts      — (house) which way the flat faces, whether it is mirrored and has the side window
+│   │                        (see FENG SHUI & SUN)
 │   └── houseInsights.ts    — (house) state of the feng shui & sun panel (see FENG SHUI & SUN)
 │
 ├── MODULES (pages / views; awense.com, paths under apps/main/src unless said)
@@ -489,8 +490,12 @@ fndom (Vue 3 + TypeScript + Vite + Pinia + Element Plus, npm workspaces)
 │   │   │     windows; set by Rail Green 5-room unit or by hand, kept in localStorage `fndom-house-facing`. Birth
 │   │   │     year and gender stay inside PersonalDirections.vue; never store or send them. Mirrored flats: the
 │   │   │     scene's plan and overlay groups are flipped on x and pointer positions converted back, so layout data
-│   │   │     stays in plan coordinates. A share link of a mirrored flat carries `?mirrored=1` (nothing else about
-│   │   │     the flat), and the shared view is mirrored only by that, never by the visitor's own setting.
+│   │   │     stays in plan coordinates. Only Rail Green I's 5-room stacks have the main bedroom's side window
+│   │   │     (`sideWindow` on the stack, `side: true` on the window in floorplan.ts; flats set by hand have a
+│   │   │     switch). A share link carries the flat's shape only (`?mirrored=1` and/or `?noSideWindow=1`, never
+│   │   │     block, unit or direction), and the shared view takes it from the link, never from the visitor's own
+│   │   │     setting. The panel's button stands on the plan, not in the toolbar, and saved or printed pictures
+│   │   │     leave the panel's drawing out.
 │   │   ├── WALL EDITOR (2026-11-04): store.walls = editable copy of floorplan.walls (axis-aligned only); wallTool
 │   │   │     'draw'|'erase'|null + wallKind (wall|door|parapet), toolbar "Edit walls" + sub-row. interaction.ts: taps
 │   │   │     place start/end (5 cm grid, snaps to wall ends, end aligns to nearby wall coords, chain until the last point
